@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Roda migrations + seed + testes num Postgres local (porta 5433, socket /tmp).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -v ON_ERROR_STOP=1 -q"
+$P -U postgres -c "drop database if exists testes" -c "drop role if exists dono" \
+   -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" 2>/dev/null || true
+$P -U postgres -c "create database testes"
+$P -U postgres -d testes -f testes/00_shim_supabase.sql
+for f in supabase/migrations/*.sql supabase/seed.sql; do PGOPTIONS="-c role=dono" $P -U postgres -d testes -f "$f" 2>&1 | grep -v "no privileges could be revoked" || true; done
+PGOPTIONS="-c role=dono" $P -U postgres -d testes -f testes/01_testes_seguranca.sql

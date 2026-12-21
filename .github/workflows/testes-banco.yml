@@ -1,0 +1,23 @@
+name: Testes do banco (seguranca e regras)
+on:
+  push:
+    paths: ['supabase/**', 'testes/**']
+  pull_request:
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar migrations, seed e testes de permissao
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGPASSWORD: postgres
+        run: bash testes/rodar_testes.sh

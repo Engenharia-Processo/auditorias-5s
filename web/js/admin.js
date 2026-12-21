@@ -1,0 +1,839 @@
+// Administracao: todos os cadastros e parametros do app, sem mexer em codigo.
+// O banco confere tudo de novo (RLS + funcoes); esta tela so organiza.
+import {
+  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
+  PAPEIS, fmtNota, fmtPontos, fmtData, abrirModal, mostrarDetalheAuditoria,
+  fmtCompetencia, competenciaAtual, classeNota,
+} from './comum.js';
+
+const raiz = document.getElementById('conteudo');
+let perfil;
+let unidades = [];
+let painel;
+let classificacoes = [];
+let tiposAuditoria = [];
+
+// [id, nome, funcao, so administrador geral?]
+const ABAS = [
+  ['cronograma', 'Cronograma', abaCronograma, false],
+  ['fechamento', 'Fechamento do mês', abaFechamento, false],
+  ['usuarios', 'Usuários', abaUsuarios, false],
+  ['auditores', 'Auditores', abaAuditores, false],
+  ['setores', 'Setores', abaSetores, false],
+  ['areas', 'Áreas comuns', abaAreasComuns, false],
+  ['parametros', 'Parâmetros', abaParametros, false],
+  ['unidades', 'Unidades', abaUnidades, true],
+  ['perguntas', 'Perguntas', abaPerguntas, true],
+  ['auditorias', 'Auditorias', abaAuditorias, false],
+  ['registro', 'Registro de ações', abaRegistro, false],
+];
+
+// Unidades que o usuario administra (admin geral: todas; admin local: as suas)
+const unidadesAdm = () => unidades.filter((u) => perfil.administra(u.id));
+const seletorUnidade = (inicial) => {
+  const sel = h('select', { 'aria-label': 'Unidade' }, unidadesAdm().map((u) => h('option', { value: u.id }, u.nome + (u.ativo ? '' : ' (inativa)'))));
+  if (inicial && unidadesAdm().some((u) => u.id === Number(inicial))) sel.value = String(inicial);
+  return sel;
+};
+
+iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))));
+
+async function iniciar() {
+  trocar(raiz, carregando());
+  perfil = await exigirLogin(raiz, ['admin', 'admin_local']);
+  if (!perfil) return;
+  montarCabecalho(perfil, 'admin.html');
+  await recarregarUnidades();
+  const [rc, rt] = await Promise.all([sb.rpc('classificacoes_area'), sb.rpc('tipos_auditoria')]);
+  classificacoes = rc.data || [];
+  tiposAuditoria = rt.data || [];
+
+  painel = h('div');
+  const botoes = ABAS.filter((a) => !a[3] || perfil.papel === 'admin').map(([id, nome, fn]) => h('button', {
+    class: 'botao', role: 'tab', 'aria-selected': 'false', dataset: { aba: id }, onclick: () => abrir(id, fn),
+  }, nome));
+  trocar(raiz, h('h1', null, 'Administração'), h('div', { class: 'abas', role: 'tablist' }, botoes), painel);
+
+  function abrir(id, fn) {
+    for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id));
+    trocar(painel, carregando());
+    fn().catch((e) => trocar(painel, h('p', { class: 'erro' }, mensagemErro(e))));
+  }
+  abrir(ABAS[0][0], ABAS[0][2]);
+  if (perfil.papel === 'admin_local') aviso(`Você administra: ${unidadesAdm().map((u) => u.nome).join(', ')}.`, 'info');
+}
+
+async function recarregarUnidades() {
+  const { data, error } = await sb.from('unidades').select('id, codigo, nome, ativo, criado_em').order('nome');
+  if (error) throw error;
+  unidades = data;
+}
+
+const nomeUnidade = (id) => unidades.find((u) => u.id === id)?.nome || `#${id}`;
+const campo = (rotulo, controle) => h('label', null, rotulo, controle);
+const td = (rotulo, ...conteudo) => h('td', { 'data-rotulo': rotulo }, ...conteudo);
+const situacao = (ativo, m = 'o') => h('span', { class: `etiqueta ${ativo ? '' : 'inativo'}` }, ativo ? `Ativ${m}` : `Inativ${m}`);
+
+function tabela(cabecalhos, linhas) {
+  if (!linhas.length) return h('p', { class: 'vazio' }, 'Nenhum registro.');
+  return h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+    h('thead', null, h('tr', null, cabecalhos.map((t) => h('th', null, t)))), h('tbody', null, linhas)));
+}
+
+function checksUnidades(selecionadas = []) {
+  const caixas = unidadesAdm().filter((u) => u.ativo || selecionadas.includes(u.id)).map((u) => {
+    const cb = h('input', { type: 'checkbox', value: u.id, checked: selecionadas.includes(u.id) });
+    return { cb, el: h('label', null, cb, u.nome) };
+  });
+  return { el: h('div', { class: 'checks' }, caixas.map((c) => c.el)), valor: () => caixas.filter((c) => c.cb.checked).map((c) => Number(c.cb.value)) };
+}
+
+// Administrador local so concede perfis da propria unidade
+const seletorPerfil = (valor = 'auditor') => h('select', null,
+  Object.entries(PAPEIS).filter(([k]) => perfil.papel === 'admin' || ['gestor', 'auditor', 'leitor'].includes(k) || k === valor)
+    .map(([k, v]) => h('option', { value: k, selected: k === valor, disabled: perfil.papel !== 'admin' && !['gestor', 'auditor', 'leitor'].includes(k) }, v)));
+
+async function erroFuncao(e) {
+  try { const corpo = await e.context?.json?.(); if (corpo?.erro) return corpo.erro; } catch { /* ignore */ }
+  return mensagemErro(e);
+}
+
+function mostrarSenha(titulo, login, senha) {
+  abrirModal(titulo, h('div', null,
+    h('p', null, 'Entregue estes dados à pessoa. A senha é temporária: no primeiro acesso ela escolhe a própria senha.'),
+    h('dl', { class: 'dados' }, h('dt', null, 'Usuário'), h('dd', null, login)),
+    h('p', { class: 'senha-gerada' }, senha),
+    h('p', { class: 'sutil' }, 'Esta senha não fica guardada em lugar nenhum e não será mostrada de novo.')));
+}
+
+// ---------------------------------------------------------------------
+// USUARIOS
+// ---------------------------------------------------------------------
+async function abaUsuarios() {
+  const [r, ra] = await Promise.all([sb.rpc('admin_listar_usuarios'), sb.from('auditores').select('id, nome, usuario_id, ativo').order('nome')]);
+  if (r.error) throw r.error;
+  if (ra.error) throw ra.error;
+  const usuarios = r.data;
+  const auditores = ra.data;
+
+  // Formulario de criacao
+  const nome = h('input', { required: true, maxlength: '120', placeholder: 'Nome completo' });
+  const tipoAcesso = h('select', null, h('option', { value: 'login' }, 'Usuário e senha (nome + crachá)'), h('option', { value: 'email' }, 'E-mail cadastrado (Microsoft ou link)'));
+  const login = h('input', { maxlength: '40', placeholder: 'ex.: joao1234', autocapitalize: 'none', spellcheck: 'false' });
+  const email = h('input', { type: 'email', maxlength: '200', placeholder: 'pessoa@empresa.com.br' });
+  const caixaLogin = campo('Usuário (nome + número do crachá)', login);
+  const caixaEmail = campo('E-mail', email);
+  const perfilSel = seletorPerfil('auditor');
+  const unids = checksUnidades();
+  const auditorSel = h('select', null,
+    h('option', { value: 'novo' }, 'Criar auditor com este nome'), h('option', { value: '' }, 'Não é auditor'),
+    auditores.filter((a) => !a.usuario_id && a.ativo).map((a) => h('option', { value: a.id }, `Vincular a: ${a.nome}`)));
+  const ajustar = () => {
+    caixaLogin.hidden = tipoAcesso.value !== 'login';
+    caixaEmail.hidden = tipoAcesso.value !== 'email';
+  };
+  tipoAcesso.addEventListener('change', ajustar);
+  ajustar();
+  // Sugere o login a partir do nome
+  nome.addEventListener('input', () => {
+    if (login.dataset.editado) return;
+    login.value = nome.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
+  });
+  login.addEventListener('input', () => { login.dataset.editado = '1'; login.value = login.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''); });
+
+  const formNovo = h('form', {
+    class: 'cartao',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const corpo = {
+        acao: 'criar', nome: nome.value.trim(), perfil: perfilSel.value, unidades: unids.valor(),
+        login: tipoAcesso.value === 'login' ? login.value.trim() : null,
+        email: tipoAcesso.value === 'email' ? email.value.trim() : null,
+        auditor: auditorSel.value === 'novo' ? 'novo' : auditorSel.value ? Number(auditorSel.value) : null,
+      };
+      const { data, error } = await sb.functions.invoke('gerenciar-usuario', { body: corpo });
+      if (error) { aviso('Usuário não criado: ' + await erroFuncao(error), 'erro', 9000); return; }
+      if (data?.senha_temporaria) mostrarSenha('Usuário criado', data.login, data.senha_temporaria);
+      else aviso('Convite enviado por e-mail.', 'ok');
+      abaUsuarios();
+    },
+  },
+  h('h2', null, 'Novo usuário'),
+  h('div', { class: 'linha-form' }, campo('Nome', nome), campo('Forma de acesso', tipoAcesso), caixaLogin, caixaEmail,
+    campo('Perfil', perfilSel), campo('Auditor', auditorSel)),
+  h('p', { class: 'sutil' }, 'Unidades (administrador da unidade, gestor, auditor e leitor; administrador geral e consulta veem todas)'), unids.el,
+  h('button', { class: 'botao botao-primario', type: 'submit' }, 'Criar usuário'));
+
+  const busca = h('input', { type: 'search', placeholder: 'Buscar por nome, usuário ou e-mail', 'aria-label': 'Buscar usuário' });
+  const corpo = h('tbody');
+  function desenhar() {
+    const f = busca.value.trim().toLowerCase();
+    trocar(corpo, usuarios.filter((u) => `${u.nome} ${u.login || ''} ${u.email || ''}`.toLowerCase().includes(f)).map((u) => h('tr', null,
+      td('Nome', h('strong', null, u.nome), h('div', { class: 'sutil' }, u.login || u.email)),
+      td('Perfil', PAPEIS[u.perfil]),
+      td('Unidades', ['admin', 'consulta'].includes(u.perfil) ? 'Todas' : (u.unidades || []).map(nomeUnidade).join(', ') || '—'),
+      td('Auditor', u.auditor || '—'),
+      td('Situação', situacao(u.ativo), u.trocar_senha ? h('div', { class: 'sutil' }, 'Aguardando 1º acesso') : null),
+      td('Último acesso', u.ultimo_acesso ? fmtData(u.ultimo_acesso) : 'Nunca'),
+      td('', h('button', { class: 'botao botao-leve', onclick: () => editarUsuario(u, auditores) }, 'Editar')))));
+  }
+  busca.addEventListener('input', desenhar);
+  desenhar();
+
+  trocar(painel, formNovo,
+    h('section', { class: 'cartao' }, h('h2', null, `Usuários (${usuarios.length})`), busca,
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+        h('thead', null, h('tr', null, ['Nome', 'Perfil', 'Unidades', 'Auditor', 'Situação', 'Último acesso', ''].map((t) => h('th', null, t)))), corpo))));
+}
+
+function editarUsuario(u, auditores) {
+  const nome = h('input', { required: true, maxlength: '120', value: u.nome });
+  const perfilSel = seletorPerfil(u.perfil);
+  const ativo = h('input', { type: 'checkbox', checked: u.ativo });
+  const unids = checksUnidades(u.unidades || []);
+  const auditorSel = h('select', null, h('option', { value: '' }, 'Não é auditor'),
+    auditores.filter((a) => !a.usuario_id || a.usuario_id === u.id).map((a) => h('option', { value: a.id, selected: a.id === u.auditor_id }, a.ativo ? a.nome : `${a.nome} (inativo)`)));
+  const fechar = abrirModal(`Usuário: ${u.nome}`, h('div', null,
+    h('form', {
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const { error } = await sb.rpc('admin_salvar_usuario', {
+          p_id: u.id, p_nome: nome.value.trim(), p_perfil: perfilSel.value, p_ativo: ativo.checked,
+          p_unidades: unids.valor(), p_auditor_id: auditorSel.value ? Number(auditorSel.value) : null,
+        });
+        if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+        aviso(ativo.checked ? 'Usuário atualizado.' : 'Usuário desativado: o acesso foi bloqueado e o histórico foi mantido.', 'ok');
+        fechar();
+        abaUsuarios();
+      },
+    },
+    h('p', { class: 'sutil' }, u.login ? `Usuário: ${u.login}` : `E-mail: ${u.email}`),
+    h('div', { class: 'linha-form' }, campo('Nome', nome), campo('Perfil', perfilSel), campo('Auditor vinculado', auditorSel)),
+    h('p', { class: 'sutil' }, 'Unidades'), unids.el,
+    h('div', { class: 'checks' }, h('label', null, ativo, 'Acesso ativo')),
+    h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')),
+    u.login ? h('button', {
+      class: 'botao largo', style: null,
+      onclick: async () => {
+        if (!confirm(`Gerar uma nova senha temporária para ${u.login}?`)) return;
+        const { data, error } = await sb.functions.invoke('gerenciar-usuario', { body: { acao: 'redefinir_senha', usuario_id: u.id } });
+        if (error) { aviso(await erroFuncao(error), 'erro'); return; }
+        fechar();
+        mostrarSenha('Senha redefinida', data.login, data.senha_temporaria);
+      },
+    }, 'Redefinir senha') : null));
+}
+
+// ---------------------------------------------------------------------
+// AUDITORES (com unidades autorizadas)
+// ---------------------------------------------------------------------
+async function abaAuditores() {
+  const [ra, ru] = await Promise.all([
+    sb.from('auditores').select('id, nome, ativo, criado_em, usuario_id').order('nome'),
+    sb.from('auditores_unidades').select('auditor_id, unidade_id'),
+  ]);
+  if (ra.error) throw ra.error;
+  const unidadesDe = (id) => (ru.data || []).filter((x) => x.auditor_id === id).map((x) => x.unidade_id);
+  const meus = ra.data.filter((a) => perfil.papel === 'admin' || unidadesDe(a.id).some((u) => perfil.administra(u)) || !unidadesDe(a.id).length);
+  const nome = h('input', { required: true, maxlength: '120' });
+  const unids = checksUnidades(unidadesAdm().length === 1 ? [unidadesAdm()[0].id] : []);
+  trocar(painel,
+    h('form', {
+      class: 'cartao',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const escolhidas = unids.valor();
+        if (!escolhidas.length) { aviso('Escolha ao menos uma unidade.', 'alerta'); return; }
+        const { data, error } = await sb.from('auditores').insert({ nome: nome.value.trim() }).select('id').single();
+        if (error) { aviso(mensagemErro(error), 'erro'); return; }
+        const { error: e2 } = await sb.from('auditores_unidades').insert(escolhidas.map((u) => ({ auditor_id: data.id, unidade_id: u })));
+        if (e2) { aviso(mensagemErro(e2), 'erro'); return; }
+        aviso('Auditor cadastrado. Vincule-o a um usuário (aba Usuários) para que ele possa registrar auditorias.', 'ok', 7000);
+        abaAuditores();
+      },
+    }, h('h2', null, 'Novo auditor'), h('div', { class: 'linha-form' }, campo('Nome completo', nome)),
+    h('p', { class: 'sutil' }, 'Unidades autorizadas'), unids.el,
+    h('button', { class: 'botao botao-primario', type: 'submit' }, 'Cadastrar')),
+    h('section', { class: 'cartao' }, h('h2', null, `Auditores (${meus.length})`),
+      h('p', { class: 'sutil' }, 'Desativar mantém o histórico. O desempenho de cada auditor está em Gestão > Auditores.'),
+      tabela(['Nome', 'Unidades', 'Usuário', 'Cadastro', 'Situação', ''], meus.map((a) => h('tr', null,
+        td('Nome', a.nome), td('Unidades', unidadesDe(a.id).map(nomeUnidade).join(', ') || '—'),
+        td('Usuário', a.usuario_id ? 'Vinculado' : 'Sem login'), td('Cadastro', fmtData(a.criado_em)), td('Situação', situacao(a.ativo)),
+        td('', h('button', { class: 'botao botao-leve', onclick: () => editarAuditor(a, unidadesDe(a.id)) }, 'Editar')))))));
+}
+
+function editarAuditor(a, atuais) {
+  const nome = h('input', { required: true, maxlength: '120', value: a.nome });
+  const ativo = h('input', { type: 'checkbox', checked: a.ativo });
+  const unids = checksUnidades(atuais);
+  const fechar = abrirModal(`Auditor: ${a.nome}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const { error } = await sb.from('auditores').update({ nome: nome.value.trim(), ativo: ativo.checked }).eq('id', a.id);
+      if (error) { aviso(mensagemErro(error), 'erro'); return; }
+      const novas = unids.valor();
+      const gerenciaveis = unidadesAdm().map((u) => u.id);
+      const remover = atuais.filter((u) => gerenciaveis.includes(u) && !novas.includes(u));
+      const incluir = novas.filter((u) => !atuais.includes(u));
+      for (const u of remover) await sb.from('auditores_unidades').delete().eq('auditor_id', a.id).eq('unidade_id', u);
+      if (incluir.length) {
+        const { error: e2 } = await sb.from('auditores_unidades').insert(incluir.map((u) => ({ auditor_id: a.id, unidade_id: u })));
+        if (e2) { aviso(mensagemErro(e2), 'erro'); return; }
+      }
+      aviso('Auditor salvo.', 'ok');
+      fechar();
+      abaAuditores();
+    },
+  }, h('div', { class: 'linha-form' }, campo('Nome', nome)),
+  h('p', { class: 'sutil' }, 'Unidades autorizadas'), unids.el,
+  h('div', { class: 'checks' }, h('label', null, ativo, 'Auditor ativo')),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// UNIDADES
+// ---------------------------------------------------------------------
+async function abaUnidades() {
+  await recarregarUnidades();
+  const codigo = h('input', { required: true, maxlength: '20', pattern: '[A-Za-z0-9_]{2,20}', placeholder: 'EX: FILIAL_SP' });
+  const nome = h('input', { required: true, maxlength: '80' });
+  trocar(painel,
+    h('form', {
+      class: 'cartao',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const { error } = await sb.from('unidades').insert({ codigo: codigo.value.trim().toUpperCase(), nome: nome.value.trim() });
+        if (error) { aviso(mensagemErro(error), 'erro'); return; }
+        aviso('Unidade cadastrada com a regra padrão de penalização. Ela já aparece nos formulários, filtros, cronograma e painéis.', 'ok', 7000);
+        abaUnidades();
+      },
+    }, h('h2', null, 'Nova unidade'), h('div', { class: 'linha-form' }, campo('Código', codigo), campo('Nome', nome)),
+    h('button', { class: 'botao botao-primario', type: 'submit' }, 'Cadastrar')),
+    h('section', { class: 'cartao' }, h('h2', null, 'Unidades'),
+      tabela(['Código', 'Nome', 'Cadastro', 'Situação', ''], unidades.map((u) => h('tr', null,
+        td('Código', u.codigo), td('Nome', u.nome), td('Cadastro', fmtData(u.criado_em)), td('Situação', situacao(u.ativo, 'a')),
+        td('', h('div', { class: 'acoes' },
+          h('button', { class: 'botao botao-leve', onclick: async () => {
+            const novo = prompt('Nome da unidade', u.nome);
+            if (!novo || novo.trim() === u.nome) return;
+            const { error } = await sb.from('unidades').update({ nome: novo.trim() }).eq('id', u.id);
+            if (error) aviso(mensagemErro(error), 'erro'); else abaUnidades();
+          } }, 'Renomear'),
+          h('button', { class: 'botao botao-leve', onclick: async () => {
+            const { error } = await sb.from('unidades').update({ ativo: !u.ativo }).eq('id', u.id);
+            if (error) aviso(mensagemErro(error), 'erro'); else abaUnidades();
+          } }, u.ativo ? 'Desativar' : 'Ativar'))))))));
+}
+
+// ---------------------------------------------------------------------
+// SETORES (inclui a participacao na regra de penalizacao)
+// ---------------------------------------------------------------------
+async function carregarChecklists() {
+  const { data, error } = await sb.from('perguntas').select('checklist, checklist_nome').eq('ativo', true);
+  if (error) throw error;
+  const m = {};
+  for (const x of data) m[x.checklist] = x.checklist_nome;
+  return m;
+}
+
+async function abaSetores(unidadeInicial) {
+  const [s, checklists] = await Promise.all([
+    sb.from('setores').select('id, unidade_id, codigo, nome, checklist, classificacao, responsavel_padrao, participa_penalizacao, ativo').order('nome'),
+    carregarChecklists(),
+  ]);
+  if (s.error) throw s.error;
+  const filtro = seletorUnidade(unidadeInicial);
+  const lista = h('div');
+
+  function desenhar() {
+    const uid = Number(filtro.value);
+    trocar(lista, tabela(['Setor', 'Classificação', 'Checklist', 'Responsável', 'Penalização', 'Situação', ''],
+      s.data.filter((x) => x.unidade_id === uid).map((x) => h('tr', null,
+        td('Setor', x.codigo ? `${x.codigo} - ${x.nome}` : x.nome),
+        td('Classificação', x.classificacao),
+        td('Checklist', checklists[x.checklist] || x.checklist),
+        td('Responsável', x.responsavel_padrao || '—'),
+        td('Penalização', x.participa_penalizacao ? 'Participa' : 'Não participa'),
+        td('Situação', situacao(x.ativo)),
+        td('', h('button', { class: 'botao botao-leve', onclick: () => formSetor(x, uid, checklists) }, 'Editar'))))));
+  }
+  filtro.addEventListener('change', desenhar);
+  desenhar();
+  trocar(painel, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Setores'),
+      h('button', { class: 'botao botao-primario', onclick: () => formSetor(null, Number(filtro.value), checklists) }, '+ Novo setor')),
+    h('p', { class: 'sutil' }, '"Participa" = o setor recebe a penalização coletiva da unidade quando uma área comum fica abaixo da nota mínima no mês. Classificar um setor como Áreas Comuns o inclui automaticamente na aba Áreas comuns.'),
+    campo('Unidade', filtro), lista));
+}
+
+function formSetor(x, unidadeId, checklists) {
+  const nome = h('input', { required: true, maxlength: '80', value: x?.nome || '' });
+  const codigo = h('input', { maxlength: '20', value: x?.codigo || '' });
+  const checklist = h('select', { required: true }, h('option', { value: '' }, 'Selecione...'),
+    Object.entries(checklists).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => h('option', { value: k, selected: x?.checklist === k }, v)));
+  const resp = h('input', { maxlength: '120', value: x?.responsavel_padrao || '' });
+  const classif = h('select', { required: true }, classificacoes.map((c) => h('option', { value: c, selected: (x?.classificacao || 'Áreas Operacionais') === c }, c)));
+  const participa = h('input', { type: 'checkbox', checked: x ? x.participa_penalizacao : true });
+  const ativo = h('input', { type: 'checkbox', checked: x ? x.ativo : true });
+  const fechar = abrirModal(x ? 'Editar setor' : `Novo setor · ${nomeUnidade(unidadeId)}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const reg = { nome: nome.value.trim(), codigo: codigo.value.trim() || null, checklist: checklist.value, classificacao: classif.value,
+        responsavel_padrao: resp.value.trim() || null, participa_penalizacao: participa.checked, ativo: ativo.checked };
+      const { error } = x ? await sb.from('setores').update(reg).eq('id', x.id) : await sb.from('setores').insert({ ...reg, unidade_id: unidadeId });
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso('Setor salvo.', 'ok');
+      fechar();
+      abaSetores(unidadeId);
+    },
+  },
+  h('div', { class: 'linha-form' }, campo('Nome', nome), campo('Código (opcional)', codigo), campo('Classificação da área', classif),
+    campo('Checklist', checklist), campo('Responsável padrão', resp)),
+  h('div', { class: 'checks' }, h('label', null, participa, 'Participa da regra de penalização'), h('label', null, ativo, 'Setor ativo')),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// AREAS COMUNS
+// ---------------------------------------------------------------------
+async function abaAreasComuns(unidadeInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const lista = h('div');
+  async function desenhar() {
+    const uid = Number(filtro.value);
+    trocar(lista, carregando());
+    const [a, s, p] = await Promise.all([
+      sb.from('areas_comuns').select('id, setor_id, nota_minima, ativo, criado_em, desativado_em').eq('unidade_id', uid),
+      sb.from('setores').select('id, nome, classificacao, ativo').eq('unidade_id', uid).order('nome'),
+      sb.from('parametros_penalizacao').select('nota_minima, pontos, vigencia_inicio').eq('unidade_id', uid).eq('classificacao', 'Áreas Comuns').eq('ativo', true).order('vigencia_inicio', { ascending: false }).limit(1),
+    ]);
+    if (a.error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(a.error))); return; }
+    const setor = (id) => s.data.find((x) => x.id === id);
+    const regra = p.data?.[0];
+    const candidatos = s.data.filter((x) => x.ativo && x.classificacao !== 'Áreas Comuns');
+    const novo = h('select', null, h('option', { value: '' }, 'Escolha um setor...'), candidatos.map((x) => h('option', { value: x.id }, `${x.nome} (${x.classificacao})`)));
+    trocar(lista,
+      h('p', { class: 'sutil' }, regra
+        ? `Regra vigente da unidade: área comum abaixo de ${fmtNota(regra.nota_minima)} na Auditoria do Mês faz todas as demais áreas perderem ${fmtPontos(regra.pontos)} (desde ${fmtCompetencia(regra.vigencia_inicio)}). Altere na aba Parâmetros.`
+        : 'Esta unidade não tem regra de penalização ativa (aba Parâmetros).'),
+      tabela(['Área comum', 'Nota mínima', 'Desde', 'Situação', ''], a.data
+        .sort((x, y) => (setor(x.setor_id)?.nome || '').localeCompare(setor(y.setor_id)?.nome || ''))
+        .map((x) => h('tr', null,
+          td('Área comum', setor(x.setor_id)?.nome ?? '—'),
+          td('Nota mínima', x.nota_minima === null ? `${regra ? fmtNota(regra.nota_minima) : '—'} (da unidade)` : `${fmtNota(x.nota_minima)} (própria)`),
+          td('Desde', fmtData(x.criado_em) + (x.desativado_em ? ` · desativada em ${fmtData(x.desativado_em)}` : '')),
+          td('Situação', situacao(x.ativo, 'a')),
+          td('', h('button', { class: 'botao botao-leve', onclick: () => formArea(x, setor(x.setor_id), uid) }, 'Editar'))))),
+      h('form', {
+        class: 'linha-form', onsubmit: async (ev) => {
+          ev.preventDefault();
+          if (!novo.value) return;
+          const { error } = await sb.from('setores').update({ classificacao: 'Áreas Comuns' }).eq('id', Number(novo.value));
+          if (error) { aviso(mensagemErro(error), 'erro'); return; }
+          aviso('Setor classificado como Área Comum.', 'ok');
+          desenhar();
+        },
+      }, campo('Incluir área comum (reclassifica o setor)', novo), h('div', null, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Incluir'))));
+  }
+  filtro.addEventListener('change', desenhar);
+  trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Áreas comuns'), campo('Unidade', filtro), lista));
+  desenhar();
+}
+
+function formArea(x, setor, uid) {
+  const minima = h('input', { type: 'number', min: '0', max: '10', step: '0.001', value: x.nota_minima ?? '', placeholder: 'Vazio = regra da unidade' });
+  const ativo = h('input', { type: 'checkbox', checked: x.ativo });
+  const fechar = abrirModal(`Área comum: ${setor?.nome ?? ''}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const { error } = await sb.from('areas_comuns').update({ nota_minima: minima.value === '' ? null : Number(minima.value), ativo: ativo.checked }).eq('id', x.id);
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso('Área comum salva. Meses abertos foram recalculados; meses fechados não mudam.', 'ok', 7000);
+      fechar();
+      abaAreasComuns(uid);
+    },
+  }, h('div', { class: 'linha-form' }, campo('Nota mínima própria (opcional)', minima)),
+  h('div', { class: 'checks' }, h('label', null, ativo, 'Participa da regra de penalização')),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// PARAMETROS DE PENALIZACAO
+// ---------------------------------------------------------------------
+async function abaParametros(unidadeInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const lista = h('div');
+  async function desenhar() {
+    const uid = Number(filtro.value);
+    const { data, error } = await sb.from('parametros_penalizacao').select('*').eq('unidade_id', uid).order('vigencia_inicio', { ascending: false });
+    if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+    trocar(lista, tabela(['Classificação gatilho', 'Nota mínima', 'Penalização', 'Vigência', 'Situação', ''], data.map((p) => h('tr', null,
+      td('Classificação gatilho', p.classificacao), td('Nota mínima', `abaixo de ${fmtNota(p.nota_minima)}`),
+      td('Penalização', fmtPontos(p.pontos)),
+      td('Vigência', `${fmtCompetencia(p.vigencia_inicio)} → ${p.vigencia_fim ? fmtCompetencia(p.vigencia_fim) : 'atual'}`),
+      td('Situação', situacao(p.ativo, 'a')),
+      td('', h('button', { class: 'botao botao-leve', onclick: () => formParametro(p, uid) }, 'Editar'))))));
+  }
+  filtro.addEventListener('change', desenhar);
+  trocar(painel, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Parâmetros de penalização'),
+      h('button', { class: 'botao botao-primario', onclick: () => formParametro(null, Number(filtro.value)) }, '+ Nova regra')),
+    h('p', { class: 'sutil' }, 'Regra coletiva: se ao menos uma área da classificação gatilho ficar abaixo da nota mínima na Auditoria do Mês, todas as demais áreas da unidade perdem os pontos uma única vez. A regra vale a partir do mês de início. Mudanças recalculam só meses abertos.'),
+    campo('Unidade', filtro), lista));
+  desenhar();
+}
+
+function formParametro(p, uid) {
+  const classif = h('select', null, classificacoes.map((c) => h('option', { value: c, selected: (p?.classificacao || 'Áreas Comuns') === c }, c)));
+  const minima = h('input', { type: 'number', min: '0', max: '10', step: '0.001', required: true, value: p?.nota_minima ?? 8 });
+  const pontos = h('input', { type: 'number', min: '0', max: '10', step: '0.001', required: true, value: p?.pontos ?? 1 });
+  const inicio = h('input', { type: 'month', required: true, value: (p?.vigencia_inicio || competenciaAtual()).slice(0, 7) });
+  const fim = h('input', { type: 'month', value: p?.vigencia_fim ? p.vigencia_fim.slice(0, 7) : '' });
+  const ativo = h('input', { type: 'checkbox', checked: p ? p.ativo : true });
+  const fechar = abrirModal(p ? 'Editar regra' : `Nova regra · ${nomeUnidade(uid)}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const reg = { classificacao: classif.value, nota_minima: Number(minima.value), pontos: Number(pontos.value),
+        vigencia_inicio: `${inicio.value}-01`, vigencia_fim: fim.value ? `${fim.value}-01` : null, ativo: ativo.checked };
+      const { error } = p ? await sb.from('parametros_penalizacao').update(reg).eq('id', p.id)
+        : await sb.from('parametros_penalizacao').insert({ ...reg, unidade_id: uid });
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso('Regra salva. Meses abertos foram recalculados.', 'ok');
+      fechar();
+      abaParametros(uid);
+    },
+  }, h('div', { class: 'linha-form' }, campo('Classificação gatilho', classif), campo('Nota mínima', minima), campo('Pontos de penalização', pontos),
+    campo('Vale a partir de', inicio), campo('Vale até (opcional)', fim)),
+  h('div', { class: 'checks' }, h('label', null, ativo, 'Regra ativa')),
+  h('p', { class: 'sutil' }, 'Para mudar a regra a partir de um mês, preencha "Vale até" na regra atual e crie uma nova regra começando no mês seguinte.'),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// CRONOGRAMA DE AUDITORIAS
+// ---------------------------------------------------------------------
+async function abaCronograma(unidadeInicial, mesInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const mes = h('input', { type: 'month', value: (mesInicial || competenciaAtual()).slice(0, 7), 'aria-label': 'Mês' });
+  const saida = h('div');
+  async function desenhar() {
+    const uid = Number(filtro.value);
+    const comp = `${mes.value}-01`;
+    trocar(saida, carregando());
+    const [rs, rc, ra, rau, rcomp] = await Promise.all([
+      sb.from('setores').select('id, nome, classificacao, ativo').eq('unidade_id', uid).order('nome'),
+      sb.from('vw_cronograma').select('*').eq('unidade_id', uid).eq('competencia', comp).order('data_programada'),
+      sb.from('auditores').select('id, nome, ativo').eq('ativo', true).order('nome'),
+      sb.from('auditores_unidades').select('auditor_id').eq('unidade_id', uid),
+      sb.from('competencias').select('status').eq('unidade_id', uid).eq('competencia', comp).maybeSingle(),
+    ]);
+    for (const r of [rs, rc, ra, rau]) if (r.error) { trocar(saida, h('p', { class: 'erro' }, mensagemErro(r.error))); return; }
+    const fechado = rcomp.data?.status === 'fechada';
+    const autorizados = new Set(rau.data.map((x) => x.auditor_id));
+    const auditores = ra.data.filter((a) => autorizados.has(a.id));
+    const ativos = rc.data.filter((c) => c.status !== 'cancelada');
+    const cont = (s) => ativos.filter((c) => c.situacao === s).length;
+    const doMes = (sid) => rc.data.filter((c) => c.setor_id === sid);
+    const setores = rs.data.filter((s) => s.ativo || doMes(s.id).length);
+    const sem = setores.filter((s) => s.ativo && !doMes(s.id).some((c) => c.status !== 'cancelada' && c.tipo_auditoria === 'Auditoria do Mês'));
+
+    trocar(saida,
+      h('div', { class: 'kpis' },
+        kpiAdm('Programadas', ativos.length), kpiAdm('Realizadas', cont('Realizada')), kpiAdm('Pendentes', cont('Pendente') + cont('Em andamento')),
+        kpiAdm('Atrasadas', cont('Atrasada')), kpiAdm('Cumprimento', ativos.length ? `${Math.round((cont('Realizada') / ativos.length) * 100)}%` : '—'),
+        kpiAdm('Setores sem agenda', sem.length)),
+      fechado ? h('p', { class: 'aviso-agenda' }, 'Este mês está fechado: o cronograma é só para consulta.') : h('div', { class: 'acoes inicio' },
+        h('button', { class: 'botao botao-primario', disabled: !sem.length || !auditores.length, onclick: () => gerarCronograma(uid, comp, sem, auditores) },
+          `Programar ${sem.length} setor(es) sem agenda`)),
+      !auditores.length ? h('p', { class: 'erro' }, 'Nenhum auditor ativo autorizado nesta unidade (aba Auditores).') : null,
+      tabela(['Setor', 'Classificação', 'Data', 'Auditor', 'Tipo', 'Situação', 'Nota final', ''], setores.flatMap((s) => {
+        const ags = doMes(s.id);
+        if (!ags.length) {
+          return [h('tr', null, td('Setor', s.nome), td('Classificação', s.classificacao), td('Data', '—'), td('Auditor', '—'), td('Tipo', '—'),
+            td('Situação', h('span', { class: 'etiqueta situacao-Nãoauditado' }, 'Sem agenda')), td('Nota final', '—'),
+            td('', !fechado && s.ativo ? h('button', { class: 'botao botao-leve', onclick: () => formAgendamento(null, uid, comp, s, auditores) }, 'Agendar') : null))];
+        }
+        return ags.map((c) => h('tr', null, td('Setor', s.nome), td('Classificação', c.classificacao), td('Data', fmtData(c.data_programada) + (c.reagendamentos ? ` (reagendada ${c.reagendamentos}x)` : '')),
+          td('Auditor', c.auditor), td('Tipo', c.tipo_auditoria),
+          td('Situação', h('span', { class: `etiqueta situacao-${c.situacao.replace(/\s/g, '')}` }, c.situacao),
+            c.data_realizacao ? h('div', { class: 'sutil' }, `em ${fmtData(c.data_realizacao)}`) : null),
+          td('Nota final', c.nota_final !== null && c.nota_final !== undefined ? h('span', { class: `nota ${classeNota(c.nota_final)}` }, fmtNota(c.nota_final)) : '—'),
+          td('', !fechado && !['Realizada', 'Cancelada'].includes(c.situacao)
+            ? h('button', { class: 'botao botao-leve', onclick: () => formAgendamento(c, uid, comp, s, auditores) }, 'Alterar')
+            : c.auditoria_id ? h('button', { class: 'botao botao-leve', onclick: () => mostrarDetalheAuditoria(c.auditoria_id) }, 'Ver') : null)));
+      })));
+  }
+  filtro.addEventListener('change', desenhar);
+  mes.addEventListener('change', desenhar);
+  trocar(painel, h('section', { class: 'cartao' },
+    h('h2', null, 'Cronograma de auditorias'),
+    h('p', { class: 'sutil' }, 'Cada mês tem seu próprio cronograma: trocar o auditor de um mês não altera os anteriores. Auditorias feitas a partir do agendamento são vinculadas automaticamente.'),
+    h('div', { class: 'linha-form' }, campo('Unidade', filtro), campo('Mês', mes)), saida));
+  desenhar();
+}
+
+const kpiAdm = (r, v) => h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, r), h('div', { class: 'valor' }, String(v)));
+
+function formAgendamento(c, uid, comp, setor, auditores) {
+  const ultimo = new Date(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 0).getDate();
+  const data = h('input', { type: 'date', required: true, min: comp, max: `${comp.slice(0, 8)}${String(ultimo).padStart(2, '0')}`, value: c?.data_programada || comp });
+  const auditor = h('select', { required: true }, auditores.map((a) => h('option', { value: a.id, selected: a.id === c?.auditor_id }, a.nome)));
+  const tipo = h('select', { disabled: !!c }, tiposAuditoria.map((t) => h('option', { value: t, selected: t === (c?.tipo_auditoria || 'Auditoria do Mês') }, t)));
+  const obs = h('textarea', { maxlength: '1000', rows: '2', value: c?.observacoes || '' });
+  const fechar = abrirModal(c ? `Agendamento · ${setor.nome}` : `Agendar · ${setor.nome}`, h('div', null,
+    h('form', {
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const reg = { data_programada: data.value, auditor_id: Number(auditor.value), observacoes: obs.value.trim() || null };
+        const { error } = c ? await sb.from('cronograma').update(reg).eq('id', c.id)
+          : await sb.from('cronograma').insert({ ...reg, unidade_id: uid, competencia: comp, setor_id: setor.id, tipo_auditoria: tipo.value });
+        if (error) { aviso(/duplicate|unique/i.test(error.message) ? 'Este setor já tem esse tipo de auditoria agendado no mês.' : mensagemErro(error), 'erro', 7000); return; }
+        aviso(c && c.data_programada !== data.value ? 'Auditoria reagendada.' : 'Agendamento salvo.', 'ok');
+        fechar();
+        abaCronograma(uid, comp);
+      },
+    }, h('div', { class: 'linha-form' }, campo('Data programada', data), campo('Auditor responsável', auditor), campo('Tipo de auditoria', tipo)),
+    campo('Observações', obs),
+    h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')),
+    c ? h('button', {
+      class: 'botao botao-perigo largo',
+      onclick: async () => {
+        const motivo = prompt('Motivo do cancelamento do agendamento:');
+        if (!motivo) return;
+        const { error } = await sb.from('cronograma').update({ status: 'cancelada', observacoes: `${c.observacoes ? c.observacoes + ' | ' : ''}Cancelado: ${motivo}`.slice(0, 1000) }).eq('id', c.id);
+        if (error) { aviso(mensagemErro(error), 'erro'); return; }
+        aviso('Agendamento cancelado.', 'ok');
+        fechar();
+        abaCronograma(uid, comp);
+      },
+    }, 'Cancelar agendamento') : null));
+}
+
+async function gerarCronograma(uid, comp, setores, auditores) {
+  // Sugere o auditor do mes anterior para cada setor (pode ser trocado depois)
+  const ant = new Date(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)) - 2, 1);
+  const compAnt = `${ant.getFullYear()}-${String(ant.getMonth() + 1).padStart(2, '0')}-01`;
+  const { data: anteriores } = await sb.from('cronograma').select('setor_id, auditor_id').eq('unidade_id', uid).eq('competencia', compAnt).neq('status', 'cancelada');
+  const dia = h('input', { type: 'number', min: '1', max: '28', value: '10', required: true });
+  const modo = h('select', null, h('option', { value: 'anterior' }, 'Repetir o auditor do mês anterior (quando houver)'), h('option', { value: 'padrao' }, 'Usar o auditor escolhido abaixo para todos'));
+  const padrao = h('select', null, auditores.map((a) => h('option', { value: a.id }, a.nome)));
+  const fechar = abrirModal(`Programar ${fmtCompetencia(comp)}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const data = `${comp.slice(0, 8)}${String(Math.min(28, Math.max(1, Number(dia.value)))).padStart(2, '0')}`;
+      const linhas = setores.map((s) => {
+        const prev = modo.value === 'anterior' ? (anteriores || []).find((x) => x.setor_id === s.id && auditores.some((a) => a.id === x.auditor_id)) : null;
+        return { unidade_id: uid, competencia: comp, setor_id: s.id, data_programada: data, auditor_id: prev ? prev.auditor_id : Number(padrao.value), tipo_auditoria: 'Auditoria do Mês' };
+      });
+      const { error } = await sb.from('cronograma').insert(linhas);
+      if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+      aviso(`${linhas.length} auditoria(s) programada(s). Ajuste datas e auditores na lista, se precisar.`, 'ok', 7000);
+      fechar();
+      abaCronograma(uid, comp);
+    },
+  }, h('p', null, `Cria a Auditoria do Mês para ${setores.length} setor(es) sem agenda.`),
+  h('div', { class: 'linha-form' }, campo('Dia programado', dia), campo('Auditor', modo), campo('Auditor padrão', padrao)),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Programar')));
+}
+
+// ---------------------------------------------------------------------
+// FECHAMENTO DO MES (competencias)
+// ---------------------------------------------------------------------
+async function abaFechamento(unidadeInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const saida = h('div');
+  async function desenhar() {
+    const uid = Number(filtro.value);
+    trocar(saida, carregando());
+    const [rc, ro, rcr, rp] = await Promise.all([
+      sb.from('competencias').select('*').eq('unidade_id', uid).order('competencia', { ascending: false }).limit(24),
+      sb.from('vw_penalizacao_ocorrencias').select('competencia, setor, nota, nota_minima, areas_penalizadas').eq('unidade_id', uid),
+      sb.from('vw_cronograma').select('competencia, situacao').eq('unidade_id', uid).neq('status', 'cancelada'),
+      sb.from('vw_auditorias').select('competencia, tipo_auditoria').eq('unidade_id', uid).eq('tipo_auditoria', 'Auditoria do Mês'),
+    ]);
+    if (rc.error) { trocar(saida, h('p', { class: 'erro' }, mensagemErro(rc.error))); return; }
+    const comps = rc.data;
+    if (!comps.some((c) => c.competencia === competenciaAtual())) comps.unshift({ competencia: competenciaAtual(), status: 'aberta', resultados_publicados: false, novo: true });
+    trocar(saida, tabela(['Mês', 'Auditorias do Mês', 'Programadas / realizadas', 'Áreas abaixo da nota mínima', 'Situação', 'Painel público', ''],
+      comps.map((c) => {
+        const oc = (ro.data || []).filter((o) => o.competencia === c.competencia);
+        const cr = (rcr.data || []).filter((x) => x.competencia === c.competencia);
+        const feitas = (rp.data || []).filter((x) => x.competencia === c.competencia).length;
+        return h('tr', null,
+          td('Mês', fmtCompetencia(c.competencia)), td('Auditorias do Mês', String(feitas)),
+          td('Programadas / realizadas', `${cr.length} / ${cr.filter((x) => x.situacao === 'Realizada').length}`),
+          td('Áreas abaixo da nota mínima', oc.length ? oc.map((o) => `${o.setor} (${fmtNota(o.nota)})`).join(', ') + ` → ${oc[0].areas_penalizadas} área(s) penalizada(s)` : 'Nenhuma'),
+          td('Situação', h('span', { class: `etiqueta ${c.status === 'fechada' ? 'situacao-Realizada' : 'situacao-Pendente'}` }, c.status === 'fechada' ? `Fechado${c.fechada_em ? ' em ' + fmtData(c.fechada_em) : ''}` : 'Aberto')),
+          td('Painel público', c.resultados_publicados ? 'Notas liberadas' : 'Só andamento'),
+          td('', h('div', { class: 'acoes' },
+            c.status !== 'fechada' ? h('button', { class: 'botao botao-primario', onclick: () => fecharMes(uid, c.competencia, oc) }, 'Fechar mês') : null,
+            h('button', { class: 'botao botao-leve', onclick: async () => {
+              const { error } = await sb.rpc('publicar_resultados', { p_unidade: uid, p_competencia: c.competencia, p_publicar: !c.resultados_publicados });
+              if (error) aviso(mensagemErro(error), 'erro'); else desenhar();
+            } }, c.resultados_publicados ? 'Ocultar notas' : 'Liberar notas'),
+            c.status === 'fechada' && perfil.papel === 'admin' ? h('button', { class: 'botao botao-leve', onclick: async () => {
+              const motivo = prompt('Motivo da reabertura (fica registrado):');
+              if (!motivo) return;
+              const { error } = await sb.rpc('reabrir_competencia', { p_unidade: uid, p_competencia: c.competencia, p_motivo: motivo });
+              if (error) aviso(mensagemErro(error), 'erro'); else { aviso('Mês reaberto e recalculado.', 'ok'); desenhar(); }
+            } }, 'Reabrir') : null)));
+      })));
+  }
+  async function fecharMes(uid, comp, oc) {
+    const publicar = h('input', { type: 'checkbox', checked: true });
+    const fechar = abrirModal(`Fechar ${fmtCompetencia(comp)} · ${nomeUnidade(uid)}`, h('div', null,
+      h('p', null, oc.length ? `Áreas abaixo da nota mínima: ${oc.map((o) => o.setor).join(', ')}. A penalização será congelada como está.` : 'Nenhuma área abaixo da nota mínima: nenhuma penalização.'),
+      h('p', { class: 'sutil' }, 'Depois de fechado, nenhuma auditoria entra ou é cancelada neste mês, e mudanças de parâmetros não alteram as notas. Só o administrador geral reabre.'),
+      h('div', { class: 'checks' }, h('label', null, publicar, 'Liberar as notas no painel público')),
+      h('button', { class: 'botao botao-primario largo', onclick: async () => {
+        const { error } = await sb.rpc('fechar_competencia', { p_unidade: uid, p_competencia: comp, p_publicar: publicar.checked });
+        if (error) { aviso(mensagemErro(error), 'erro'); return; }
+        aviso('Mês fechado.', 'ok');
+        fechar();
+        desenhar();
+      } }, 'Confirmar fechamento')));
+  }
+  filtro.addEventListener('change', desenhar);
+  trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Fechamento do mês'),
+    h('p', { class: 'sutil' }, 'Enquanto o mês está aberto, a penalização coletiva é recalculada a cada auditoria. Ao fechar, notas e penalizações ficam congeladas. As notas só aparecem no painel público quando liberadas.'),
+    campo('Unidade', filtro), saida));
+  desenhar();
+}
+
+// ---------------------------------------------------------------------
+// PERGUNTAS
+// ---------------------------------------------------------------------
+async function abaPerguntas(checklistInicial) {
+  const { data, error } = await sb.from('perguntas')
+    .select('id, checklist, checklist_nome, secao, ordem, texto, instrucao, versao, ativo').order('ordem');
+  if (error) throw error;
+  const checklists = {};
+  for (const p of data) checklists[p.checklist] = p.checklist_nome;
+  const sel = h('select', null, Object.entries(checklists).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => h('option', { value: k }, v)));
+  if (checklistInicial && checklists[checklistInicial]) sel.value = checklistInicial;
+  const verInativas = h('input', { type: 'checkbox' });
+  const lista = h('div');
+
+  async function alternar(p, ativo) {
+    const { error: e } = await sb.from('perguntas').update({ ativo }).eq('id', p.id);
+    if (e) aviso(mensagemErro(e), 'erro', 7000); else abaPerguntas(p.checklist);
+  }
+  function desenhar() {
+    trocar(lista, tabela(['Nº', 'Seção', 'Pergunta', 'Versão', 'Situação', ''],
+      data.filter((p) => p.checklist === sel.value && (verInativas.checked || p.ativo)).map((p) => h('tr', null,
+        td('Nº', String(p.ordem)), td('Seção', p.secao),
+        h('td', { class: 'texto-longo', 'data-rotulo': 'Pergunta' }, p.texto, p.instrucao ? h('div', { class: 'sutil' }, p.instrucao) : null),
+        td('Versão', String(p.versao)), td('Situação', situacao(p.ativo, 'a')),
+        td('', p.ativo ? h('div', { class: 'acoes' },
+          h('button', { class: 'botao botao-leve', onclick: () => formPergunta(p, sel.value, checklists[sel.value]) }, 'Nova versão'),
+          h('button', { class: 'botao botao-leve', onclick: () => alternar(p, false) }, 'Desativar'))
+          : h('button', { class: 'botao botao-leve', onclick: () => alternar(p, true) }, 'Reativar'))))));
+  }
+  sel.addEventListener('change', desenhar);
+  verInativas.addEventListener('change', desenhar);
+  desenhar();
+  trocar(painel, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Perguntas'),
+      h('div', { class: 'acoes' },
+        h('button', { class: 'botao', onclick: () => formPergunta(null, null, null) }, '+ Novo checklist'),
+        h('button', { class: 'botao botao-primario', onclick: () => formPergunta(null, sel.value, checklists[sel.value]) }, '+ Nova pergunta'))),
+    h('p', { class: 'sutil' }, 'Perguntas já respondidas não são editadas: "Nova versão" desativa a atual e cria outra no mesmo número. O histórico guarda o texto que o auditor viu.'),
+    campo('Checklist', sel), h('div', { class: 'checks' }, h('label', null, verInativas, 'Mostrar inativas')), lista));
+}
+
+function formPergunta(p, checklist, checklistNome) {
+  const novoChecklist = !checklist;
+  const cod = h('input', { required: true, pattern: '[a-z0-9_]{2,40}', placeholder: 'ex: areas_externas' });
+  const nomeCk = h('input', { required: true, maxlength: '80' });
+  const secao = h('input', { required: true, maxlength: '80', value: p?.secao || '' });
+  const ordem = h('input', { type: 'number', min: '1', max: '500', required: true, value: p?.ordem || '' });
+  const texto = h('textarea', { required: true, maxlength: '600', rows: '4', value: p?.texto || '' });
+  const instr = h('input', { maxlength: '300', value: p?.instrucao || '' });
+  const fechar = abrirModal(p ? `Nova versão da pergunta ${p.ordem}` : novoChecklist ? 'Novo checklist' : `Nova pergunta · ${checklistNome}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const ck = novoChecklist ? cod.value.trim() : checklist;
+      const reg = { checklist: ck, checklist_nome: novoChecklist ? nomeCk.value.trim() : checklistNome,
+        secao: secao.value.trim(), ordem: Number(ordem.value), texto: texto.value.trim(), instrucao: instr.value.trim() || null,
+        versao: p ? p.versao + 1 : 1 };
+      if (p) {
+        const d = await sb.from('perguntas').update({ ativo: false }).eq('id', p.id);
+        if (d.error) { aviso(mensagemErro(d.error), 'erro'); return; }
+      }
+      const { error } = await sb.from('perguntas').insert(reg);
+      if (error) {
+        if (p) await sb.from('perguntas').update({ ativo: true }).eq('id', p.id);
+        aviso(mensagemErro(error), 'erro', 7000);
+        return;
+      }
+      aviso('Pergunta salva.', 'ok');
+      fechar();
+      abaPerguntas(ck);
+    },
+  },
+  novoChecklist ? h('div', { class: 'linha-form' }, campo('Código do checklist', cod), campo('Nome do checklist', nomeCk)) : null,
+  h('div', { class: 'linha-form' }, campo('Seção', secao), campo('Número', ordem)),
+  campo('Pergunta', texto), campo('Instrução para o auditor (opcional)', instr),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// AUDITORIAS: consulta por numero e cancelamento
+// ---------------------------------------------------------------------
+async function abaAuditorias() {
+  const numero = h('input', { type: 'number', min: '1', required: true, placeholder: 'Nº da auditoria' });
+  const res = h('div');
+  const form = h('form', {
+    class: 'cartao',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      trocar(res, carregando());
+      const { data, error } = await sb.from('auditorias')
+        .select('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome)')
+        .eq('numero', Number(numero.value)).maybeSingle();
+      if (error || !data) { trocar(res, h('p', { class: 'erro' }, error ? mensagemErro(error) : 'Auditoria não encontrada.')); return; }
+      const motivo = h('textarea', { maxlength: '500', rows: '2', required: true, placeholder: 'Motivo do cancelamento' });
+      trocar(res, h('div', { class: 'cartao' },
+        h('dl', { class: 'dados' },
+          h('dt', null, 'Nº'), h('dd', null, String(data.numero)),
+          h('dt', null, 'Unidade / setor'), h('dd', null, `${data.unidades?.nome} / ${data.setores?.nome}`),
+          h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}`),
+          h('dt', null, 'Auditor'), h('dd', null, data.auditores?.nome ?? '—'),
+          h('dt', null, 'Nota final'), h('dd', null, `${fmtNota(data.nota_final)} (nota ${fmtNota(data.nota)} − ${fmtPontos(data.penalizacao)})`)),
+        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id) }, 'Ver detalhe e fotos'),
+        data.cancelada_em
+          ? h('p', { class: 'erro' }, `Cancelada em ${fmtData(data.cancelada_em)} por ${data.cancelada_por}: ${data.motivo_cancelamento}`)
+          : h('form', {
+            onsubmit: async (e2) => {
+              e2.preventDefault();
+              if (!confirm(`Cancelar a auditoria nº ${data.numero}? Ela sai dos painéis, mas fica registrada. Penalizações ligadas a ela são recalculadas.`)) return;
+              const { error: e } = await sb.rpc('cancelar_auditoria', { p_id: data.id, p_motivo: motivo.value });
+              if (e) { aviso(mensagemErro(e), 'erro'); return; }
+              aviso('Auditoria cancelada.', 'ok');
+              form.requestSubmit();
+            },
+          }, h('h3', null, 'Cancelar auditoria'), motivo, h('button', { class: 'botao botao-perigo', type: 'submit' }, 'Cancelar auditoria'))));
+    },
+  }, h('h2', null, 'Buscar auditoria'), h('div', { class: 'linha-form' }, campo('Número', numero)),
+  h('button', { class: 'botao botao-primario', type: 'submit' }, 'Buscar'));
+  trocar(painel, form, res);
+}
+
+// ---------------------------------------------------------------------
+// REGISTRO DE ACOES
+// ---------------------------------------------------------------------
+async function abaRegistro() {
+  const [r, u] = await Promise.all([
+    sb.from('registro_acoes').select('id, usuario_id, acao, tabela, registro_id, criado_em').order('criado_em', { ascending: false }).limit(300),
+    sb.rpc('admin_listar_usuarios'),
+  ]);
+  if (r.error) throw r.error;
+  const nomes = Object.fromEntries((u.data || []).map((x) => [x.id, x.nome]));
+  const ROTULOS = { unidades: 'Unidade', setores: 'Setor', areas_comuns: 'Área comum', auditores: 'Auditor', usuarios: 'Usuário',
+    usuarios_unidades: 'Unidades do usuário', perguntas: 'Pergunta', auditorias: 'Auditoria' };
+  trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Últimas 300 ações'),
+    h('p', { class: 'sutil' }, 'Entradas no sistema, auditorias registradas e canceladas, e toda inclusão ou alteração de cadastro. Este registro não pode ser alterado.'),
+    tabela(['Data', 'Quem', 'Ação', 'Cadastro', 'Registro'], r.data.map((x) => h('tr', null,
+      td('Data', fmtData(x.criado_em)), td('Quem', nomes[x.usuario_id] || (x.usuario_id ? '—' : 'Sistema')),
+      td('Ação', x.acao), td('Cadastro', ROTULOS[x.tabela] || x.tabela || '—'), td('Registro', x.registro_id || '—'))))));
+}

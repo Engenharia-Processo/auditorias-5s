@@ -1,0 +1,13 @@
+{
+  "name": "Auditorias 5S Hennings",
+  "short_name": "5S Hennings",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#F3F5F9",
+  "theme_color": "#0F234E",
+  "icons": [
+    { "src": "img/logo-h.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "img/logo-h-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "img/logo-h-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

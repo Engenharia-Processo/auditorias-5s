@@ -1,0 +1,553 @@
+// Gestao e analise: indicadores do cronograma, notas setoriais, semestres,
+// auditores, conformidade anual, recorrencia, penalizacoes e historico.
+// Todos os numeros vem das views do banco, filtradas pela permissao do usuario.
+import {
+  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local, abrirModal,
+  fmtNota, fmtPct, fmtData, fmtPontos, fmtCompetencia, classeNota, mostrarDetalheAuditoria, carregando, mascote, MESES_LONGOS,
+} from './comum.js';
+
+const raiz = document.getElementById('conteudo');
+const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE', '#B36D0C', '#1B3470'];
+const LOTE = 1000;
+
+let perfil;
+const ref = { unidades: [], setores: [], auditores: [], tipos: [], classificacoes: [] };
+let D = { aud: [], perg: [], crono: [], pen: [], oc: [] };
+let graficos = [];
+let abaAtual = 'geral';
+let carregandoAgora = false;
+const el = {};
+
+iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))));
+
+async function iniciar() {
+  trocar(raiz, carregando());
+  perfil = await exigirLogin(raiz);
+  if (!perfil) return;
+  montarCabecalho(perfil, 'painel.html');
+  Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
+  Chart.defaults.color = '#5B6782';
+
+  const [u, s, a, t, c] = await Promise.all([
+    sb.from('unidades').select('id, nome').order('nome'),
+    sb.from('setores').select('id, nome, unidade_id, classificacao').order('nome'),
+    sb.from('auditores').select('id, nome, ativo').order('nome'),
+    sb.rpc('tipos_auditoria'),
+    sb.rpc('classificacoes_area'),
+  ]);
+  for (const r of [u, s, a, t, c]) if (r.error) throw r.error;
+  Object.assign(ref, { unidades: u.data, setores: s.data, auditores: a.data, tipos: t.data || [], classificacoes: c.data || [] });
+
+  montarTela();
+  await atualizar();
+  setInterval(() => { if (document.visibilityState === 'visible') atualizar(true); }, 5 * 60 * 1000);
+}
+
+// ---------------------------------------------------------------------
+// Filtros e abas
+// ---------------------------------------------------------------------
+const ABAS = [
+  ['geral', 'Visão geral'], ['setores', 'Notas setoriais'], ['semestres', 'Semestres'], ['auditores', 'Auditores'],
+  ['conformidade', 'Conformidade'], ['recorrencia', 'Recorrência'], ['penalizacoes', 'Penalizações'], ['historico', 'Histórico'],
+];
+
+function montarTela() {
+  const salvo = local.ler('filtros-gestao', {});
+  const anoAtual = new Date().getFullYear();
+  const opt = (v, t) => h('option', { value: v }, t);
+  el.unidade = h('select', null, opt('', 'Todas (consolidado)'), ref.unidades.map((x) => opt(x.id, x.nome)));
+  el.ano = h('select', null, Array.from({ length: 6 }, (_, i) => anoAtual - i).map((a) => opt(a, String(a))));
+  el.mes = h('select', null, opt('', 'Todos'), MESES_LONGOS.map((m, i) => opt(i + 1, m)));
+  el.de = h('input', { type: 'month', 'aria-label': 'Período: de' });
+  el.ate = h('input', { type: 'month', 'aria-label': 'Período: até' });
+  el.setor = h('select');
+  el.classif = h('select', null, opt('', 'Todas'), ref.classificacoes.map((c) => opt(c, c)));
+  el.auditor = h('select', null, opt('', 'Todos'), ref.auditores.map((x) => opt(x.id, x.ativo ? x.nome : `${x.nome} (inativo)`)));
+  el.tipo = h('select', null, opt('', 'Todos'), ref.tipos.map((x) => opt(x, x)));
+  el.status = h('select', null, opt('', 'Todos'), ['Realizada', 'Pendente', 'Em andamento', 'Atrasada', 'Cancelada'].map((x) => opt(x, x)));
+  for (const k of ['unidade', 'ano', 'mes', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) if (salvo[k] !== undefined) el[k].value = salvo[k];
+  if (!el.ano.value) el.ano.value = String(anoAtual);
+  preencherSetores(salvo.setor || '');
+
+  for (const c of [el.ano, el.mes, el.de, el.ate, el.setor, el.auditor, el.tipo, el.status]) c.addEventListener('change', () => atualizar());
+  for (const c of [el.unidade, el.classif]) c.addEventListener('change', () => { preencherSetores(''); atualizar(); });
+
+  el.info = h('p', { class: 'sutil' });
+  el.conteudo = h('div');
+  const botoes = ABAS.map(([id, nome]) => h('button', {
+    class: 'botao', role: 'tab', 'aria-selected': String(id === abaAtual), dataset: { aba: id },
+    onclick: () => { abaAtual = id; for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id)); desenhar(); },
+  }, nome));
+
+  trocar(raiz,
+    h('section', { class: 'boas-vindas' }, mascote('', ''),
+      h('div', null, h('h1', null, 'Gestão das auditorias 5S'),
+        h('p', null, perfil.papel === 'admin' || perfil.papel === 'consulta' ? 'Consolidado de todas as unidades ou de uma unidade.' : 'Indicadores das suas unidades.'))),
+    h('details', { class: 'cartao painel-filtros', open: window.matchMedia('(min-width: 720px)').matches },
+      h('summary', { class: 'filtros-topo' }, h('h2', null, 'Filtros'), h('span', { class: 'botao botao-leve' }, 'Mostrar / ocultar')),
+      h('div', { class: 'filtros' },
+        lbl('Unidade', el.unidade), lbl('Ano', el.ano), lbl('Mês', el.mes), lbl('Período: de', el.de), lbl('até', el.ate),
+        lbl('Setor', el.setor), lbl('Classificação', el.classif), lbl('Auditor', el.auditor), lbl('Tipo', el.tipo), lbl('Status do cronograma', el.status),
+        h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: limparFiltros }, 'Limpar filtros')))),
+    el.info,
+    h('div', { class: 'abas', role: 'tablist' }, botoes),
+    el.conteudo);
+}
+
+const lbl = (t, c) => h('label', null, t, c);
+
+function preencherSetores(valor) {
+  const u = el.unidade.value; const c = el.classif.value;
+  const lista = ref.setores.filter((s) => (!u || String(s.unidade_id) === u) && (!c || s.classificacao === c));
+  const nomeU = Object.fromEntries(ref.unidades.map((x) => [x.id, x.nome]));
+  trocar(el.setor, h('option', { value: '' }, 'Todos'), lista.map((s) => h('option', { value: s.id }, u ? s.nome : `${s.nome} (${nomeU[s.unidade_id] || ''})`)));
+  el.setor.value = lista.some((s) => String(s.id) === String(valor)) ? valor : '';
+}
+
+function limparFiltros() {
+  local.apagar('filtros-gestao');
+  for (const k of ['unidade', 'mes', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) el[k].value = '';
+  el.ano.value = String(new Date().getFullYear());
+  preencherSetores('');
+  atualizar();
+}
+
+// Periodo efetivo (competencias de/ate, primeiro dia do mes)
+function periodo() {
+  if (el.de.value || el.ate.value) {
+    return { de: el.de.value ? `${el.de.value}-01` : '2000-01-01', ate: el.ate.value ? `${el.ate.value}-01` : '2100-12-01', rotulo: 'período' };
+  }
+  const a = el.ano.value;
+  if (el.mes.value) { const m = String(el.mes.value).padStart(2, '0'); return { de: `${a}-${m}-01`, ate: `${a}-${m}-01`, rotulo: 'mês' }; }
+  return { de: `${a}-01-01`, ate: `${a}-12-01`, rotulo: 'ano' };
+}
+
+function filtrar(q, campoComp, { auditor = true, tipo = true } = {}) {
+  const p = periodo();
+  q = q.gte(campoComp, p.de).lte(campoComp, p.ate);
+  if (el.unidade.value) q = q.eq('unidade_id', Number(el.unidade.value));
+  if (el.setor.value) q = q.eq('setor_id', Number(el.setor.value));
+  if (el.classif.value) q = q.eq('classificacao', el.classif.value);
+  if (auditor && el.auditor.value) q = q.eq('auditor_id', Number(el.auditor.value));
+  if (tipo && el.tipo.value) q = q.eq('tipo_auditoria', el.tipo.value);
+  return q;
+}
+
+async function buscarTudo(montar) {
+  const linhas = [];
+  for (let de = 0; de < 200000; de += LOTE) {
+    const { data, error } = await montar().range(de, de + LOTE - 1);
+    if (error) throw error;
+    linhas.push(...data);
+    if (data.length < LOTE) break;
+  }
+  return linhas;
+}
+
+async function atualizar(silencioso = false) {
+  if (carregandoAgora) return;
+  carregandoAgora = true;
+  local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
+  if (!silencioso) trocar(el.info, 'Atualizando...');
+  try {
+    const [aud, perg, crono, pen, oc] = await Promise.all([
+      buscarTudo(() => filtrar(sb.from('vw_auditorias').select('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status'), 'competencia')
+        .order('data_auditoria', { ascending: false }).order('numero', { ascending: false })),
+      buscarTudo(() => filtrar(sb.from('vw_conformidade_perguntas').select('unidade_id, unidade, setor_id, setor, classificacao, checklist, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').order('pergunta_id')),
+      perfil.papel === 'consulta' ? Promise.resolve([])
+        : buscarTudo(() => { let q = filtrar(sb.from('vw_cronograma').select('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao'), 'competencia'); if (el.status.value) q = q.eq('situacao', el.status.value); return q.order('id'); }),
+      buscarTudo(() => filtrar(sb.from('vw_penalizacoes').select('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).order('id')),
+      buscarTudo(() => { let q = sb.from('vw_penalizacao_ocorrencias').select('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.gte('competencia', p.de).lte('competencia', p.ate); if (el.unidade.value) q = q.eq('unidade_id', Number(el.unidade.value)); return q.order('id'); }),
+    ]);
+    D = { aud, perg, crono, pen, oc };
+    desenhar();
+    trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${aud.length} auditoria(s) · ${crono.length} agendamento(s) no filtro.`);
+  } catch (e) {
+    trocar(el.info, '');
+    aviso('Não foi possível carregar: ' + mensagemErro(e), 'erro', 8000);
+  } finally {
+    carregandoAgora = false;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Utilitarios
+// ---------------------------------------------------------------------
+const media = (arr) => { const v = arr.filter((x) => x !== null && x !== undefined).map(Number); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+function agrupar(lista, chave) {
+  const m = new Map();
+  for (const x of lista) { const k = typeof chave === 'function' ? chave(x) : x[chave]; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return m;
+}
+const soma = (l, k) => l.reduce((s, x) => s + Number(x[k] || 0), 0);
+const kpi = (r, v, dica) => h('div', { class: 'kpi', title: dica || null }, h('div', { class: 'rotulo' }, r), h('div', { class: 'valor' }, v));
+const cartao = (titulo, ...c) => h('section', { class: 'cartao' }, titulo ? h('h2', null, titulo) : null, ...c);
+const vazio = (t = 'Nenhum dado no filtro selecionado.') => h('p', { class: 'vazio' }, t);
+const notaSpan = (n, titulo) => h('span', { class: `nota ${classeNota(n)}`, title: titulo || null }, fmtNota(n));
+function tabela(cab, linhas, classe = 'responsiva') {
+  if (!linhas.length) return vazio();
+  return h('div', { class: 'tabela-rolagem' }, h('table', { class: classe },
+    h('thead', null, h('tr', null, cab.map(([t, num]) => h('th', { class: num ? 'num' : null }, t)))), h('tbody', null, linhas)));
+}
+const td = (r, v, num) => h('td', { 'data-rotulo': r, class: num ? 'num' : null }, v);
+
+function grafico(tipo, dados, opcoes = {}, altura = 280) {
+  const canvas = h('canvas', { role: 'img', 'aria-label': opcoes.titulo || 'Gráfico' });
+  const caixa = h('div', { class: 'grafico' }, canvas);
+  caixa.style.height = `${altura}px`;
+  requestAnimationFrame(() => {
+    graficos.push(new Chart(canvas, {
+      type: tipo, data: dados,
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, ...(opcoes.plugins || {}) },
+        ...(opcoes.extra || {}),
+      },
+    }));
+  });
+  return caixa;
+}
+
+const rotuloMes = (c) => fmtCompetencia(c);
+function mesesDoPeriodo() {
+  const p = periodo();
+  const fimReal = p.ate > `${new Date().getFullYear() + 1}-01-01` ? `${new Date().getFullYear()}-12-01` : p.ate;
+  const out = [];
+  let d = new Date(Number(p.de.slice(0, 4)), Number(p.de.slice(5, 7)) - 1, 1);
+  const f = new Date(Number(fimReal.slice(0, 4)), Number(fimReal.slice(5, 7)) - 1, 1);
+  while (d <= f && out.length < 120) { out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); }
+  return out;
+}
+
+function desenhar() {
+  for (const g of graficos) g.destroy();
+  graficos = [];
+  const fn = { geral: abaGeral, setores: abaSetores, semestres: abaSemestres, auditores: abaAuditores, conformidade: abaConformidade,
+    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico }[abaAtual];
+  trocar(el.conteudo, fn());
+}
+
+// ---------------------------------------------------------------------
+// 1. VISAO GERAL
+// ---------------------------------------------------------------------
+function indicadoresCronograma(C) {
+  const ativos = C.filter((c) => c.status !== 'cancelada');
+  const n = (s) => ativos.filter((c) => c.situacao === s).length;
+  return { prog: ativos.length, real: n('Realizada'), pend: n('Pendente') + n('Em andamento'), atras: n('Atrasada'), cumpr: ativos.length ? n('Realizada') / ativos.length : null };
+}
+
+function abaGeral() {
+  const A = D.aud.filter((a) => !el.status.value);
+  const ic = indicadoresCronograma(D.crono);
+  const c = soma(D.aud, 'qtd_conforme'); const nc = soma(D.aud, 'qtd_nao_conforme');
+  const porUnidade = [...agrupar(D.aud, 'unidade')].sort((a, b) => a[0].localeCompare(b[0]));
+  const meses = mesesDoPeriodo();
+  const pm = agrupar(D.aud, 'competencia');
+  return h('div', null,
+    h('div', { class: 'kpis' },
+      perfil.papel !== 'consulta' ? [
+        kpi('Auditorias programadas', String(ic.prog)), kpi('Realizadas (agenda)', String(ic.real)), kpi('Pendentes', String(ic.pend)),
+        kpi('Atrasadas', String(ic.atras)), kpi('Cumprimento do cronograma', fmtPct(ic.cumpr))] : null,
+      kpi('Auditorias registradas', String(D.aud.length)),
+      kpi('Nota média geral (final)', fmtNota(media(D.aud.map((a) => a.nota_final)))),
+      kpi('Conformidades', String(c)), kpi('Não conformidades', String(nc)),
+      kpi('% conformidade', fmtPct(c + nc ? c / (c + nc) : null)), kpi('% não conformidade', fmtPct(c + nc ? nc / (c + nc) : null))),
+    h('div', { class: 'graficos' },
+      cartao('Nota média por unidade',
+        porUnidade.length ? grafico('bar', {
+          labels: porUnidade.map(([u]) => u),
+          datasets: [
+            { label: 'Nota original', data: porUnidade.map(([, l]) => media(l.map((a) => a.nota))), backgroundColor: '#8A95AE', borderRadius: 6 },
+            { label: 'Nota final', data: porUnidade.map(([, l]) => media(l.map((a) => a.nota_final))), backgroundColor: '#0F234E', borderRadius: 6 }],
+        }, { extra: { scales: { y: { min: 0, max: 10 } } } }) : vazio()),
+      cartao('Evolução mensal da nota',
+        D.aud.length ? grafico('line', {
+          labels: meses.map(rotuloMes),
+          datasets: [
+            { label: 'Nota original', data: meses.map((m) => media((pm.get(m) || []).map((a) => a.nota))), borderColor: '#8A95AE', backgroundColor: '#8A95AE', spanGaps: true, tension: 0.3 },
+            { label: 'Nota final', data: meses.map((m) => media((pm.get(m) || []).map((a) => a.nota_final))), borderColor: '#D98816', backgroundColor: '#D98816', spanGaps: true, tension: 0.3, borderWidth: 3 }],
+        }, { extra: { scales: { y: { suggestedMin: 5, max: 10 } } } }) : vazio()),
+      perfil.papel !== 'consulta' ? cartao('Andamento do cronograma por unidade', (() => {
+        const pu = [...agrupar(D.crono.filter((x) => x.status !== 'cancelada'), 'unidade')].sort((a, b) => a[0].localeCompare(b[0]));
+        return pu.length ? grafico('bar', {
+          labels: pu.map(([u]) => u),
+          datasets: ['Realizada', 'Pendente', 'Em andamento', 'Atrasada'].map((s, i) => ({
+            label: s, data: pu.map(([, l]) => l.filter((x) => x.situacao === s).length), backgroundColor: ['#1E8A5A', '#4A6FB5', '#D98816', '#C2362F'][i], stack: 'a' })),
+        }, { extra: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } } } }) : vazio('Nenhum agendamento no filtro.');
+      })()) : null,
+      cartao('Conformidade', (c + nc) ? grafico('doughnut', {
+        labels: ['Conformes', 'Não conformes'], datasets: [{ data: [c, nc], backgroundColor: ['#1E8A5A', '#C2362F'] }],
+      }) : vazio())));
+}
+
+// ---------------------------------------------------------------------
+// 2. NOTAS SETORIAIS
+// ---------------------------------------------------------------------
+let modoRanking = 'piores';
+function abaSetores() {
+  const A = D.aud.filter((a) => a.tipo_auditoria === 'Auditoria do Mês' || el.tipo.value);
+  const meses = mesesDoPeriodo();
+  const porSetor = [...agrupar(A, 'setor_id').values()].map((l) => {
+    const pm = agrupar(l, 'competencia');
+    return { setor: l[0].setor, unidade: l[0].unidade, classif: l[0].classificacao, original: media(l.map((a) => a.nota)), final: media(l.map((a) => a.nota_final)), n: l.length,
+      mes: Object.fromEntries(meses.map((m) => [m, pm.has(m) ? { o: media(pm.get(m).map((a) => a.nota)), f: media(pm.get(m).map((a) => a.nota_final)) } : null])) };
+  }).filter((x) => x.final !== null);
+  const ord = [...porSetor].sort((a, b) => a.final - b.final);
+  const rank = modoRanking === 'piores' ? ord.slice(0, 10) : ord.slice(-10).reverse();
+  const variasU = new Set(A.map((a) => a.unidade_id)).size > 1;
+  const btn = (m, t) => h('button', { class: 'botao botao-leve alternar', 'aria-pressed': String(modoRanking === m), onclick: () => { modoRanking = m; desenhar(); } }, t);
+
+  // Comparativo entre unidades por classificacao
+  const unidadesL = [...new Set(A.map((a) => a.unidade))].sort();
+  const chave = agrupar(A, (a) => `${a.unidade}|${a.classificacao}`);
+  // Evolucao anual
+  const anos = agrupar(D.aud, 'ano');
+
+  return h('div', null,
+    h('p', { class: 'sutil' }, el.tipo.value ? `Tipo: ${el.tipo.value}.` : 'Considera a Auditoria do Mês (use o filtro Tipo para ver as Auto Auditorias).'),
+    h('div', { class: 'graficos' },
+      cartao(null, h('div', { class: 'filtros-topo' }, h('h2', null, modoRanking === 'piores' ? 'Setores que precisam melhorar' : 'Melhores setores'),
+        h('div', { class: 'acoes' }, btn('piores', 'Precisam melhorar'), btn('melhores', 'Melhores'))),
+      rank.length ? grafico('bar', {
+        labels: rank.map((x) => (variasU ? `${x.setor} · ${x.unidade}` : x.setor).slice(0, 34)),
+        datasets: [{ label: 'Nota original', data: rank.map((x) => x.original), backgroundColor: '#C9D2E6', borderRadius: 5 },
+          { label: 'Nota final', data: rank.map((x) => x.final), backgroundColor: rank.map((x) => (x.final >= 9 ? '#1E8A5A' : x.final >= 7 ? '#D98816' : '#C2362F')), borderRadius: 5 }],
+      }, { extra: { indexAxis: 'y', scales: { x: { min: 0, max: 10 }, y: { ticks: { autoSkip: false, font: { size: 11 } } } } } }, Math.max(260, rank.length * 34 + 70)) : vazio()),
+      cartao('Comparativo entre unidades por classificação', unidadesL.length ? grafico('bar', {
+        labels: ref.classificacoes,
+        datasets: unidadesL.map((u, i) => ({ label: u, backgroundColor: CORES[i % CORES.length], borderRadius: 5,
+          data: ref.classificacoes.map((c) => (chave.has(`${u}|${c}`) ? media(chave.get(`${u}|${c}`).map((a) => a.nota_final)) : null)) })),
+      }, { extra: { scales: { y: { min: 0, max: 10 } } } }) : vazio()),
+      anos.size > 1 ? cartao('Evolução anual (nota final média)', grafico('bar', {
+        labels: [...anos.keys()].sort(), datasets: [{ label: 'Nota final', data: [...anos.keys()].sort().map((a) => media(anos.get(a).map((x) => x.nota_final))), backgroundColor: '#0F234E', borderRadius: 6 }],
+      }, { extra: { scales: { y: { min: 0, max: 10 } } } })) : null),
+    cartao('Histórico mensal por setor (nota final; passe o mouse para ver a original)',
+      tabela([['Setor'], ['Classificação'], ...meses.map((m) => [rotuloMes(m), true]), ['Média original', true], ['Média final', true]],
+        [...porSetor].sort((a, b) => a.unidade.localeCompare(b.unidade) || a.setor.localeCompare(b.setor)).map((x) => h('tr', null,
+          td('Setor', variasU ? `${x.setor} · ${x.unidade}` : x.setor), td('Classificação', x.classif),
+          meses.map((m) => td(rotuloMes(m), x.mes[m] ? notaSpan(x.mes[m].f, `Original ${fmtNota(x.mes[m].o)}`) : '—', true)),
+          td('Média original', fmtNota(x.original), true), td('Média final', notaSpan(x.final), true))), 'matriz')));
+}
+
+// ---------------------------------------------------------------------
+// 3. SEMESTRES
+// ---------------------------------------------------------------------
+function abaSemestres() {
+  const A = D.aud.filter((a) => a.tipo_auditoria === 'Auditoria do Mês' || el.tipo.value);
+  const anos = [...new Set(A.map((a) => a.ano))].sort();
+  const colunas = anos.flatMap((ano) => [1, 2].map((s) => ({ ano, s, rotulo: `${s}º sem/${ano}` })));
+  const linhaPor = (grupoKey, rotulo) => [...agrupar(A, grupoKey).values()].map((l) => {
+    const v = colunas.map((c) => media(l.filter((a) => a.ano === c.ano && a.semestre === c.s).map((a) => a.nota_final)));
+    const validos = v.filter((x) => x !== null);
+    const variacao = validos.length >= 2 ? validos.at(-1) - validos.at(-2) : null;
+    return { nome: rotulo(l[0]), v, variacao };
+  }).sort((a, b) => a.nome.localeCompare(b.nome));
+  const tab = (titulo, linhas) => cartao(titulo, tabela([[titulo.split(' ')[2] || 'Item'], ...colunas.map((c) => [c.rotulo, true]), ['Variação', true]],
+    linhas.map((x) => h('tr', null, td('Item', x.nome), x.v.map((n, i) => td(colunas[i].rotulo, n === null ? '—' : notaSpan(n), true)),
+      td('Variação', x.variacao === null ? '—' : h('span', { class: x.variacao >= 0 ? 'positivo' : 'negativo' }, `${x.variacao >= 0 ? '+' : ''}${fmtNota(x.variacao)}`), true)))));
+  const penSem = [...agrupar(D.pen, (p) => `${p.competencia.slice(0, 4)}|${Number(p.competencia.slice(5, 7)) <= 6 ? 1 : 2}`)];
+  return h('div', null,
+    h('p', { class: 'sutil' }, '1º semestre: janeiro a junho. 2º semestre: julho a dezembro. Use o filtro de período para comparar vários anos.'),
+    h('div', { class: 'graficos' },
+      cartao('Nota final média por semestre e unidade', colunas.length ? grafico('bar', {
+        labels: colunas.map((c) => c.rotulo),
+        datasets: [...agrupar(A, 'unidade')].sort((a, b) => a[0].localeCompare(b[0])).map(([u, l], i) => ({
+          label: u, backgroundColor: CORES[i % CORES.length], borderRadius: 5,
+          data: colunas.map((c) => media(l.filter((a) => a.ano === c.ano && a.semestre === c.s).map((a) => a.nota_final))) })),
+      }, { extra: { scales: { y: { min: 0, max: 10 } } } }) : vazio()),
+      cartao('Penalizações por semestre', penSem.length ? tabela([['Semestre'], ['Áreas penalizadas', true], ['Pontos descontados', true], ['Unidades', false]],
+        penSem.sort().map(([k, l]) => h('tr', null, td('Semestre', `${k.split('|')[1]}º sem/${k.split('|')[0]}`), td('Áreas penalizadas', String(l.length), true),
+          td('Pontos descontados', fmtNota(soma(l, 'pontos')), true), td('Unidades', [...new Set(l.map((p) => p.unidade))].join(', '))))) : vazio('Nenhuma penalização no período.'))),
+    tab('Nota por unidade', linhaPor('unidade', (a) => a.unidade)),
+    tab('Nota por classificação', linhaPor('classificacao', (a) => a.classificacao)),
+    tab('Nota por setor', linhaPor('setor_id', (a) => `${a.setor} · ${a.unidade}`)));
+}
+
+// ---------------------------------------------------------------------
+// 4. AUDITORES (produtividade; nao confundir com a nota do setor)
+// ---------------------------------------------------------------------
+function abaAuditores() {
+  if (perfil.papel === 'consulta') return vazio('Indicadores de auditores não estão disponíveis para o acesso de consulta.');
+  const nomes = Object.fromEntries(ref.auditores.map((a) => [a.id, a.nome]));
+  const ids = [...new Set([...D.crono.map((c) => c.auditor_id), ...D.aud.map((a) => a.auditor_id)])];
+  const linhas = ids.map((id) => {
+    const C = D.crono.filter((c) => c.auditor_id === id && c.status !== 'cancelada');
+    const A = D.aud.filter((a) => a.auditor_id === id);
+    const n = (s) => C.filter((c) => c.situacao === s).length;
+    return { id, nome: nomes[id] || '—', prog: C.length, real: n('Realizada'), pend: n('Pendente') + n('Em andamento'), atras: n('Atrasada'),
+      cumpr: C.length ? n('Realizada') / C.length : null, total: A.length, fora: A.filter((a) => !D.crono.some((c) => c.auditor_id === id && c.setor_id === a.setor_id && c.competencia === a.competencia)).length,
+      setores: new Set(A.map((a) => a.setor_id)).size, unidades: new Set(A.map((a) => a.unidade_id)).size };
+  }).sort((a, b) => b.real - a.real || b.total - a.total);
+  const meses = mesesDoPeriodo();
+  const top = linhas.slice(0, 8);
+  return h('div', null,
+    h('p', { class: 'sutil' }, 'Produtividade e cumprimento do cronograma. A nota é do setor auditado, não do auditor, por isso não aparece aqui.'),
+    cartao('Desempenho dos auditores', tabela([['Auditor'], ['Programadas', true], ['Realizadas', true], ['Pendentes', true], ['Atrasadas', true], ['Cumprimento', true],
+      ['Total registradas', true], ['Sem agendamento', true], ['Setores', true], ['Unidades', true]],
+    linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Programadas', String(x.prog), true), td('Realizadas', String(x.real), true),
+      td('Pendentes', String(x.pend), true), td('Atrasadas', String(x.atras), true),
+      td('Cumprimento', h('span', { class: `nota ${x.cumpr === null ? 'nota-sem' : x.cumpr >= 0.9 ? 'nota-boa' : x.cumpr >= 0.7 ? 'nota-media' : 'nota-ruim'}` }, fmtPct(x.cumpr)), true),
+      td('Total registradas', String(x.total), true), td('Sem agendamento', String(x.fora), true), td('Setores', String(x.setores), true), td('Unidades', String(x.unidades), true))))),
+    h('div', { class: 'graficos' },
+      cartao('Comparativo de produtividade', top.length ? grafico('bar', {
+        labels: top.map((x) => x.nome),
+        datasets: [{ label: 'Programadas', data: top.map((x) => x.prog), backgroundColor: '#C9D2E6', borderRadius: 5 },
+          { label: 'Realizadas', data: top.map((x) => x.real), backgroundColor: '#0F234E', borderRadius: 5 }],
+      }, { extra: { scales: { y: { ticks: { precision: 0 } } } } }) : vazio()),
+      cartao('Histórico mensal de auditorias realizadas', top.length ? grafico('line', {
+        labels: meses.map(rotuloMes),
+        datasets: top.map((x, i) => ({ label: x.nome, borderColor: CORES[i % CORES.length], backgroundColor: CORES[i % CORES.length], tension: 0.3,
+          data: meses.map((m) => D.aud.filter((a) => a.auditor_id === x.id && a.competencia === m).length) })),
+      }, { extra: { scales: { y: { ticks: { precision: 0 }, beginAtZero: true } } } }) : vazio())));
+}
+
+// ---------------------------------------------------------------------
+// 5. CONFORMIDADE (analise anual)
+// ---------------------------------------------------------------------
+function abaConformidade() {
+  const P = D.perg;
+  const c = soma(P, 'qtd_conforme'); const nc = soma(P, 'qtd_nao_conforme');
+  const resumo = (l) => { const cc = soma(l, 'qtd_conforme'); const nn = soma(l, 'qtd_nao_conforme'); return { cc, nn, taxa: cc + nn ? nn / (cc + nn) : null }; };
+  const porUni = [...agrupar(P, 'unidade')].map(([k, l]) => ({ k, ...resumo(l) })).sort((a, b) => b.nn - a.nn);
+  const porSetor = [...agrupar(P, (x) => `${x.setor} · ${x.unidade}`)].map(([k, l]) => ({ k, id: l[0].setor_id, ...resumo(l) })).sort((a, b) => b.nn - a.nn);
+  const porPerg = [...agrupar(P, 'pergunta_id')].map(([k, l]) => ({ k, l0: l[0], ...resumo(l), meses: new Set(l.filter((x) => Number(x.qtd_nao_conforme) > 0).map((x) => x.competencia)).size, setores: new Set(l.filter((x) => Number(x.qtd_nao_conforme) > 0).map((x) => x.setor_id)).size }))
+    .filter((x) => x.nn > 0).sort((a, b) => b.nn - a.nn);
+  const porItem = [...agrupar(P, (x) => `${x.checklist}|${x.secao}`)].map(([k, l]) => ({ k: `${l[0].secao}`, ck: l[0].checklist, ...resumo(l) })).sort((a, b) => b.nn - a.nn);
+  const meses = mesesDoPeriodo();
+  const pm = agrupar(P, 'competencia');
+  const pode = perfil.papel !== 'consulta';
+  return h('div', null,
+    h('div', { class: 'kpis' }, kpi('Conformidades', String(c)), kpi('Não conformidades', String(nc)),
+      kpi('% conformidade', fmtPct(c + nc ? c / (c + nc) : null)), kpi('% não conformidade', fmtPct(c + nc ? nc / (c + nc) : null)),
+      kpi('Perguntas com NC', String(porPerg.length)), kpi('Setores com NC', String(porSetor.filter((x) => x.nn > 0).length))),
+    h('div', { class: 'graficos' },
+      cartao('Evolução mensal', grafico('bar', {
+        labels: meses.map(rotuloMes),
+        datasets: [{ label: 'Não conformidades', data: meses.map((m) => soma(pm.get(m) || [], 'qtd_nao_conforme')), backgroundColor: '#C2362F', borderRadius: 4, yAxisID: 'y' },
+          { type: 'line', label: '% conformidade', data: meses.map((m) => { const r = resumo(pm.get(m) || []); return r.taxa === null ? null : (1 - r.taxa) * 100; }), borderColor: '#1E8A5A', backgroundColor: '#1E8A5A', yAxisID: 'y1', tension: 0.3, spanGaps: true }],
+      }, { extra: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false } } } } })),
+      cartao('Por unidade', tabela([['Unidade'], ['Conformes', true], ['Não conformes', true], ['% NC', true]],
+        porUni.map((x) => h('tr', null, td('Unidade', x.k), td('Conformes', String(x.cc), true), td('Não conformes', String(x.nn), true), td('% NC', fmtPct(x.taxa), true)))))),
+    cartao('Itens que mais geraram não conformidades', h('p', { class: 'sutil' }, pode ? 'Clique numa pergunta para ver as ocorrências e as fotos.' : ''),
+      tabela([['Pergunta'], ['Seção'], ['Não conformes', true], ['% NC', true], ['Meses com NC', true], ['Setores', true]],
+        porPerg.slice(0, 20).map((x) => h('tr', { class: pode ? 'clicavel' : null, onclick: pode ? () => ocorrenciasPergunta(x.k, x.l0) : null },
+          h('td', { class: 'texto-longo', 'data-rotulo': 'Pergunta' }, `${x.l0.ordem}. ${x.l0.pergunta}`), td('Seção', x.l0.secao),
+          td('Não conformes', String(x.nn), true), td('% NC', fmtPct(x.taxa), true), td('Meses com NC', String(x.meses), true), td('Setores', String(x.setores), true))))),
+    h('div', { class: 'graficos' },
+      cartao('Áreas com maior concentração de problemas', tabela([['Setor'], ['Não conformes', true], ['% NC', true]],
+        porSetor.slice(0, 15).map((x) => h('tr', null, td('Setor', x.k), td('Não conformes', String(x.nn), true), td('% NC', fmtPct(x.taxa), true))))),
+      cartao('Não conformidades por item avaliado (seção)', tabela([['Seção'], ['Não conformes', true], ['% NC', true]],
+        porItem.slice(0, 15).map((x) => h('tr', null, td('Seção', x.k), td('Não conformes', String(x.nn), true), td('% NC', fmtPct(x.taxa), true)))))));
+}
+
+async function ocorrenciasPergunta(perguntaId, p) {
+  const corpo = h('div', null, carregando());
+  abrirModal(`${p.ordem}. ${p.pergunta}`, corpo);
+  const ids = D.aud.map((a) => a.id);
+  const linhas = [];
+  for (let i = 0; i < ids.length && linhas.length < 200; i += 150) {
+    const { data, error } = await sb.from('respostas').select('auditoria_id, observacao').eq('pergunta_id', perguntaId).eq('resultado', 'NC').in('auditoria_id', ids.slice(i, i + 150));
+    if (error) { trocar(corpo, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+    linhas.push(...data);
+  }
+  const porId = Object.fromEntries(D.aud.map((a) => [a.id, a]));
+  trocar(corpo, linhas.length ? h('ul', { class: 'lista-nc' }, linhas.map((r) => {
+    const a = porId[r.auditoria_id];
+    return h('li', { class: 'nc' }, h('strong', null, `${a.setor} · ${a.unidade} · ${fmtData(a.data_auditoria)}`),
+      r.observacao ? h('p', { class: 'comentario' }, r.observacao) : null,
+      h('button', { class: 'botao botao-leve', onclick: () => mostrarDetalheAuditoria(a.id) }, `Abrir auditoria nº ${a.numero} (fotos)`));
+  })) : vazio('Nenhuma ocorrência visível para você.'));
+}
+
+// ---------------------------------------------------------------------
+// 6. RECORRENCIA
+// ---------------------------------------------------------------------
+function abaRecorrencia() {
+  const meses = mesesDoPeriodo();
+  const idx = Object.fromEntries(meses.map((m, i) => [m, i]));
+  const grupos = [...agrupar(D.perg, (x) => `${x.setor_id}|${x.pergunta_id}`).values()].map((l) => {
+    const avaliados = [...new Set(l.map((x) => x.competencia))].sort();
+    const comNc = [...new Set(l.filter((x) => Number(x.qtd_nao_conforme) > 0).map((x) => x.competencia))].sort();
+    // maior sequencia de meses consecutivos com NC
+    let seq = 0; let melhor = 0; let ant = null;
+    for (const m of comNc) { seq = ant !== null && idx[m] === idx[ant] + 1 ? seq + 1 : 1; melhor = Math.max(melhor, seq); ant = m; }
+    const ultimaNc = comNc.at(-1);
+    const depois = ultimaNc ? avaliados.filter((m) => m > ultimaNc).length : 0;
+    return { setor: `${l[0].setor} · ${l[0].unidade}`, setorId: l[0].setor_id, pergunta: `${l[0].ordem}. ${l[0].pergunta}`, meses: comNc.length, seq: melhor, ultimaNc, depois };
+  }).filter((x) => x.meses >= 2).sort((a, b) => b.seq - a.seq || b.meses - a.meses);
+  const porSetor = [...agrupar(grupos, 'setor')].map(([k, l]) => ({ k, n: l.length, persist: l.filter((x) => x.seq >= 3).length })).sort((a, b) => b.n - a.n);
+  const porMes = meses.map((m) => D.perg.filter((x) => x.competencia === m && Number(x.qtd_nao_conforme) > 0
+    && grupos.some((g) => g.setorId === x.setor_id && g.pergunta.startsWith(`${x.ordem}. `))).length);
+  return h('div', null,
+    h('div', { class: 'kpis' }, kpi('Problemas recorrentes', String(grupos.length), 'Mesma pergunta não conforme no mesmo setor em 2 ou mais meses'),
+      kpi('Persistentes (3+ meses seguidos)', String(grupos.filter((x) => x.seq >= 3).length)),
+      kpi('Setores com reincidência', String(porSetor.length)),
+      kpi('Resolvidos depois', String(grupos.filter((x) => x.depois >= 2).length), 'Sem NC nas 2 ou mais últimas auditorias depois da última ocorrência')),
+    h('div', { class: 'graficos' },
+      cartao('Evolução das ocorrências recorrentes', grafico('line', {
+        labels: meses.map(rotuloMes), datasets: [{ label: 'Itens recorrentes com NC no mês', data: porMes, borderColor: '#C2362F', backgroundColor: '#C2362F', tension: 0.3 }],
+      }, { extra: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } })),
+      cartao('Setores com reincidência', tabela([['Setor'], ['Itens recorrentes', true], ['Persistentes', true]],
+        porSetor.slice(0, 15).map((x) => h('tr', null, td('Setor', x.k), td('Itens recorrentes', String(x.n), true), td('Persistentes', String(x.persist), true)))))),
+    cartao('Perguntas com problemas recorrentes',
+      h('p', { class: 'sutil' }, '"Depois da última NC" = auditorias seguintes sem não conformidade nessa pergunta (indica o resultado das ações corretivas).'),
+      tabela([['Setor'], ['Pergunta'], ['Meses com NC', true], ['Maior sequência', true], ['Última NC', true], ['Depois da última NC', true]],
+        grupos.slice(0, 40).map((x) => h('tr', null, td('Setor', x.setor), h('td', { class: 'texto-longo', 'data-rotulo': 'Pergunta' }, x.pergunta),
+          td('Meses com NC', String(x.meses), true), td('Maior sequência', `${x.seq} ${x.seq === 1 ? 'mês' : 'meses'}`, true),
+          td('Última NC', rotuloMes(x.ultimaNc), true),
+          td('Depois da última NC', x.depois ? `${x.depois} sem NC` : 'ainda sem nova auditoria', true))))));
+}
+
+// ---------------------------------------------------------------------
+// 7. PENALIZACOES
+// ---------------------------------------------------------------------
+function abaPenalizacoes() {
+  const unidadesImpactadas = [...agrupar(D.oc, (o) => `${o.unidade}|${o.competencia}`)];
+  return h('div', null,
+    h('div', { class: 'kpis' }, kpi('Áreas abaixo da nota mínima', String(D.oc.length)), kpi('Unidade/mês impactados', String(unidadesImpactadas.length)),
+      kpi('Áreas penalizadas', String(D.pen.length)), kpi('Pontos descontados', fmtNota(soma(D.pen, 'pontos')))),
+    cartao('Áreas comuns abaixo da nota mínima (causas)', tabela([['Mês'], ['Unidade'], ['Área'], ['Nota', true], ['Mínima', true], ['Áreas penalizadas', true], ['Mês fechado']],
+      D.oc.sort((a, b) => b.competencia.localeCompare(a.competencia)).map((o) => h('tr', null, td('Mês', rotuloMes(o.competencia)), td('Unidade', o.unidade), td('Área', o.setor),
+        td('Nota', notaSpan(o.nota), true), td('Mínima', fmtNota(o.nota_minima), true), td('Áreas penalizadas', String(o.areas_penalizadas), true),
+        td('Mês fechado', o.competencia_status === 'fechada' ? 'Sim' : 'Não (pode mudar)')))), ),
+    cartao('Áreas penalizadas', tabela([['Mês'], ['Unidade'], ['Setor'], ['Classificação'], ['Nota original', true], ['Desconto', true], ['Nota final', true], ['Causa']],
+      D.pen.sort((a, b) => b.competencia.localeCompare(a.competencia) || a.setor.localeCompare(b.setor)).map((p) => h('tr', null,
+        td('Mês', rotuloMes(p.competencia)), td('Unidade', p.unidade), td('Setor', p.setor), td('Classificação', p.classificacao),
+        td('Nota original', fmtNota(p.nota_original), true), td('Desconto', `−${fmtPontos(p.pontos)}`, true), td('Nota final', notaSpan(p.nota_final), true),
+        h('td', { class: 'texto-longo', 'data-rotulo': 'Causa' }, p.causas))))));
+}
+
+// ---------------------------------------------------------------------
+// 8. HISTORICO
+// ---------------------------------------------------------------------
+let limite = window.matchMedia('(max-width: 719px)').matches ? 10 : 50;
+function abaHistorico() {
+  const A = D.aud;
+  const lista = A.slice(0, limite);
+  return cartao(null,
+    h('div', { class: 'filtros-topo' }, h('h2', null, `Histórico (${A.length})`), h('button', { class: 'botao', onclick: exportarCsv }, 'Exportar para Excel')),
+    tabela([['Nº'], ['Data'], ['Mês'], ['Unidade'], ['Setor'], ['Classificação'], ['Tipo'], ['Auditor'], ['Nota', true], ['Penal.', true], ['Nota final', true]],
+      lista.map((a) => {
+        const pode = perfil.podeVerDetalhe(a.unidade_id);
+        return h('tr', { class: pode ? 'clicavel' : null, tabindex: pode ? '0' : null, onclick: pode ? () => mostrarDetalheAuditoria(a.id) : null },
+          td('Nº', String(a.numero)), td('Data', fmtData(a.data_auditoria)), td('Mês', rotuloMes(a.competencia)), td('Unidade', a.unidade), td('Setor', a.setor),
+          td('Classificação', a.classificacao), td('Tipo', a.tipo_auditoria), td('Auditor', a.auditor),
+          td('Nota', fmtNota(a.nota), true), td('Penal.', Number(a.penalizacao) ? `−${fmtNota(a.penalizacao)}` : '—', true), td('Nota final', notaSpan(a.nota_final), true));
+      })),
+    A.length > limite ? h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: () => { limite += 50; desenhar(); } }, `Mostrar mais (${limite} de ${A.length})`)) : null);
+}
+
+function exportarCsv() {
+  const A = D.aud;
+  if (!A.length) { aviso('Nada para exportar.', 'alerta'); return; }
+  const cel = (v) => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const num = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+  const cab = ['Numero', 'Data', 'Mes', 'Unidade', 'Setor', 'Classificacao', 'Checklist', 'Tipo', 'Auditor', 'Responsavel', 'Conformes', 'Nao conformes', 'N/A', 'Nota original', 'Penalizacao', 'Nota final'];
+  const linhas = A.map((a) => [a.numero, fmtData(a.data_auditoria), rotuloMes(a.competencia), a.unidade, a.setor, a.classificacao, a.checklist_nome, a.tipo_auditoria,
+    a.auditor, a.responsavel, a.qtd_conforme, a.qtd_nao_conforme, a.qtd_na, num(a.nota), num(a.penalizacao), num(a.nota_final)].map(cel).join(';'));
+  const blob = new Blob(['\ufeff' + [cab.map(cel).join(';'), ...linhas].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: `auditorias_5s_${new Date().toISOString().slice(0, 10)}.csv` });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
