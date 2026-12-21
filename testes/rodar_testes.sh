@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -v ON_ERROR_STOP=1 -q"
-$P -U postgres -c "drop database if exists testes" -c "drop role if exists dono" \
+$P -U postgres -c "drop database if exists destino" -c "drop database if exists testes" -c "drop role if exists dono" \
    -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" 2>/dev/null || true
 $P -U postgres -c "create database testes"
 $P -U postgres -d testes -f testes/00_shim_supabase.sql

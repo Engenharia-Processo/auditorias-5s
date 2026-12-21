@@ -36,6 +36,18 @@ if (/service_role/.test(Buffer.from((chave.split('.')[1] || ''), 'base64').toStr
   process.exit(1);
 }
 
+// CSP: o endereco do provedor precisa estar liberado nos cabecalhos da hospedagem
+const origem = new URL(url).origin;
+const permitido = (fonte) => fonte === origem || (fonte.includes('*.') && new RegExp('^' + fonte.replace(/[.]/g, '\\.').replace('*', '[^.]+') + '$').test(origem));
+try {
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  const csp = JSON.stringify(vercel).match(/connect-src ([^;"]+)/);
+  if (csp && !csp[1].split(/\s+/).some(permitido)) {
+    console.error(`ERRO: ${origem} nao esta liberado em connect-src do vercel.json (Content-Security-Policy). Inclua-o antes de publicar.`);
+    process.exit(1);
+  }
+} catch (e) { if (e.code !== 'ENOENT') throw e; }
+
 const problemas = verificarCamadas();
 if (problemas.length) {
   console.error('Separacao de camadas violada:\n - ' + problemas.join('\n - '));
@@ -84,6 +96,8 @@ for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html
   let html = readFileSync(`web/${pagina}`, 'utf8');
   for (const [orig, novo] of saidaJs) html = html.replace(`js/${orig}`, novo);
   html = html.replace('css/app.css', saidaCss);
+  // CSP da pagina: troca o curinga do provedor de desenvolvimento pelo endereco exato configurado
+  html = html.replaceAll('https://*.supabase.co', origem).replaceAll('wss://*.supabase.co', origem.replace(/^http/, 'ws'));
   html = html.replace(/\n\s*\n/g, '\n');
   writeFileSync(`dist/${pagina}`, html);
 }

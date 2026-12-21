@@ -302,4 +302,11 @@ do $$ begin
   end if;
 end $$;
 
+do $$ begin
+  if has_function_privilege('authenticated', 'public.ultimo_acesso_usuario(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.arquivo_existe(text)', 'execute') then
+    raise exception 'FALHA 20b: funcao interna do modulo de compatibilidade exposta';
+  end if;
+end $$;
+
 select 'TODOS OS TESTES PASSARAM' as resultado;

@@ -53,10 +53,10 @@ as $$ select au.last_sign_in_at from auth.users au where au.id = p_usuario $$;
 comment on function public.ultimo_acesso_usuario(uuid) is
   'COMPATIBILIDADE DO PROVEDOR: ultimo login do usuario. Em outro provedor: ler do servico de autenticacao ou de registro_acoes.';
 
-revoke all on function public.arquivo_existe(text), public.tamanho_arquivo(text), public.ultimo_acesso_usuario(uuid) from public, anon;
+-- arquivo_existe, tamanho_arquivo e ultimo_acesso_usuario so sao chamadas de dentro
+-- das funcoes do sistema (security definer): ninguem as chama direto.
+revoke all on function public.arquivo_existe(text), public.tamanho_arquivo(text), public.ultimo_acesso_usuario(uuid) from public, anon, authenticated;
 grant execute on function public.usuario_atual(), public.email_atual(), public.bucket_fotos() to authenticated, anon;
-grant execute on function public.arquivo_existe(text), public.tamanho_arquivo(text) to authenticated;
--- ultimo_acesso_usuario: so chamada de dentro de admin_listar_usuarios (security definer)
 
 -- ---------------------------------------------------------------------
 -- 2. Funcoes do sistema passam a usar o modulo

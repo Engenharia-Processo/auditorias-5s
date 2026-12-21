@@ -6,17 +6,21 @@ App web de auditorias 5S que substitui o app em Power Apps. Uma única aplicaç�
 - **Banco, login e fotos:** Supabase (PostgreSQL, Auth e Storage).
 - **Código:** GitHub. **Hospedagem:** Vercel (build automático a cada push).
 
-## Estrutura
+## Documentação técnica
 
-```
-supabase/migrations/            tabelas, segurança (RLS), funções, views, storage (rodar em ordem)
-supabase/seed.sql               carga inicial: 3 unidades, 126 setores, 6 checklists (232 perguntas)
-supabase/verificar_estrutura.sql conferência do banco (só leitura): OK / FALTA / ATENÇÃO
-supabase/functions/             gerenciar-usuario (cria usuários e redefine senhas, no servidor)
-web/                            index.html (auditar), painel.html, relatorio.html, admin.html, publico.html
-scripts/                        build de produção e gerador do seed a partir das planilhas
-testes/                         testes de regras e segurança do banco, teste visual das telas
-```
+| Documento | Conteúdo |
+| --- | --- |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Camadas, diretórios, módulos, contrato de dados, como criar um adaptador |
+| [docs/MODELO_DE_DADOS.md](docs/MODELO_DE_DADOS.md) | Diagrama de relacionamentos, tabelas e campos (gerado do banco) |
+| [docs/REGRAS_DE_NEGOCIO.md](docs/REGRAS_DE_NEGOCIO.md) | Regras, onde são garantidas e como são testadas |
+| [docs/CONFIGURACAO.md](docs/CONFIGURACAO.md) | Variáveis de ambiente, GitHub, Supabase, armazenamento de imagens |
+| [docs/MIGRACAO.md](docs/MIGRACAO.md) | Troca do banco, exportação e importação, retorno |
+| [docs/BACKUP.md](docs/BACKUP.md) | Backup e restauração |
+| [docs/TESTES.md](docs/TESTES.md) | Testes automáticos e roteiro pós-migração |
+| [docs/VERSOES.md](docs/VERSOES.md) | Versões estáveis, branches, reversão |
+| [CHANGELOG.md](CHANGELOG.md) | Registro de alterações |
+
+O Supabase é o **primeiro provedor**, não uma dependência definitiva: as telas falam com serviços neutros, e tudo o que é do Supabase fica num adaptador do front e num módulo de 6 funções no banco.
 
 ## Três ambientes
 
@@ -101,7 +105,7 @@ As **notas só aparecem depois que a administração libera o mês** (Admin > Fe
 
 1. Crie um projeto **novo** em supabase.com (região São Paulo).
 2. Rode os arquivos de `supabase/migrations/` **em ordem** e depois o `supabase/seed.sql`, pelo SQL Editor (um de cada vez) ou pela CLI (`supabase link` e `supabase db push`).
-   - Se você já tinha rodado migrations anteriores, rode só as que faltam (06 e 07). Elas preservam os dados existentes.
+   - Se você já tinha rodado migrations anteriores, rode só as que faltam (06, 07 e 08). Elas preservam os dados existentes.
    - A 07 troca a regra antiga do "setor padrinho" pela penalização coletiva e recalcula os meses abertos.
 3. Rode `supabase/verificar_estrutura.sql` e confira se todas as linhas estão OK. Até criar o primeiro administrador (passo 3), as linhas de administrador, auditor e usuário de consulta ainda aparecem como pendentes.
 
@@ -156,9 +160,11 @@ O usuário genérico de consulta é criado do mesmo jeito, com perfil **Consulta
 
 1. Suba esta pasta para um repositório no GitHub.
 2. Na Vercel, **Add New > Project** e escolha o repositório.
-3. Em **Settings > Environment Variables**, crie:
-   - `SUPABASE_URL`;
-   - `SUPABASE_ANON_KEY` (a chave anon/publishable, nunca a service_role).
+3. Em **Settings > Environment Variables**, crie (modelo em `.env.example`):
+   - `DATABASE_URL` (a URL do projeto Supabase);
+   - `DATABASE_PUBLIC_KEY` (a chave anon/publishable, nunca a service_role).
+
+   Quem já tinha `SUPABASE_URL` e `SUPABASE_ANON_KEY` não precisa mudar: os nomes antigos continuam aceitos.
 4. Faça o deploy.
 
 ### 6. Mascote
@@ -192,21 +198,7 @@ Coloque a imagem oficial do leão em `web/img/leao.png` (fundo transparente, cer
 ## Testes
 
 ```bash
-npm run testes-banco   # migrations + seed + 19 grupos de testes de regras e permissões
+npm run testes   # camadas + regras + banco (20 grupos) + equivalência banco × regras + ida e volta de migração
 ```
 
-Os testes conferem, entre outros:
-
-- a penalização coletiva: todas as outras áreas da unidade perdem 1 ponto, uma vez só, mesmo com várias áreas comuns abaixo;
-- que as áreas causadoras, a Auto Auditoria e as outras unidades não são penalizadas;
-- que auditorias feitas depois são penalizadas e que o cancelamento recalcula;
-- que o mês fechado não muda e que, ao reabrir, a regra nova é aplicada;
-- o cronograma: troca de auditor sem mexer no histórico, vínculo automático e agendamento realizado bloqueado;
-- que o administrador da unidade só mexe nas unidades dele;
-- que o auditor só audita onde está autorizado;
-- que as views públicas não expõem dados pessoais;
-- o limite de 20 fotos e o bloqueio de usuário inativo.
-
-O GitHub Actions roda esses mesmos testes a cada mudança em `supabase/`.
-
-O teste visual (`testes/ui_playwright.py`) abre todas as telas em celular e desktop, preenche uma auditoria com fotos, sai, volta, confere que as fotos continuam lá e falha se houver erro de JavaScript.
+Detalhes e roteiro manual pós-migração em [docs/TESTES.md](docs/TESTES.md). O GitHub Actions roda os mesmos testes a cada mudança.
