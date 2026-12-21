@@ -1,0 +1,92 @@
+# =====================================================================
+# BACKUP AUTOMATICO MENSAL - executor agendado
+# O GitHub so EXECUTA o robo: os arquivos vao para o destino externo
+# (BACKUP_DESTINO) e sao apagados do executor. Nenhum backup fica no GitHub.
+#
+# A cada hora, um passo rapido pergunta ao banco se esta na hora
+# (dia/hora configurados pelo administrador em Admin > Backups, nova
+# tentativa apos falha ou pedido manual). So entao o backup roda.
+# Segredos: Settings > Secrets and variables > Actions (ver docs/BACKUP.md).
+# =====================================================================
+name: Backup mensal
+on:
+  schedule:
+    - cron: '7 * * * *'          # a cada hora (minuto 7, UTC); o banco decide se esta na hora
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Executar agora, mesmo fora da data (origem manual)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: backup-mensal
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      devido: ${{ steps.v.outputs.devido }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=optional --no-audit --no-fund
+      - id: v
+        name: Esta na hora do backup?
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          if [ "${{ inputs.forcar }}" = "true" ]; then echo "devido=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          node scripts/backup/executar_backup.mjs --verificar
+
+  backup:
+    needs: verificar
+    if: needs.verificar.outputs.devido == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      # Servidor SEPARADO, descartavel, so para o teste de restauracao (nunca a producao)
+      restauracao:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: restauracao }
+        ports: ['5499:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=optional --no-audit --no-fund
+      - name: Ferramentas (pg_dump 17 compativel com o Supabase, rclone, zip)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 rclone zip unzip
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Executar backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_RESTAURACAO_URL: postgresql://postgres:restauracao@localhost:5499/postgres
+          BACKUP_AMBIENTE: ${{ vars.BACKUP_AMBIENTE || 'PRODUCAO' }}
+          BACKUP_DESTINO_TIPO: ${{ vars.BACKUP_DESTINO_TIPO || 'rclone' }}
+          BACKUP_DESTINO: ${{ secrets.BACKUP_DESTINO }}
+          BACKUP_FOTOS_ORIGEM: ${{ vars.BACKUP_FOTOS_ORIGEM || 'supabase' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_WEBHOOK_URL: ${{ secrets.BACKUP_WEBHOOK_URL }}
+          BACKUP_NOTIFICAR_SUCESSO: ${{ vars.BACKUP_NOTIFICAR_SUCESSO || 'nao' }}
+          # Configuracao do rclone pelo segredo RCLONE_CONF (conteudo do rclone.conf)
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          if [ -n "$RCLONE_CONF" ]; then mkdir -p ~/.config/rclone && printf '%s' "$RCLONE_CONF" > ~/.config/rclone/rclone.conf && chmod 600 ~/.config/rclone/rclone.conf; fi
+          ARGS=""; if [ "${{ inputs.forcar }}" = "true" ]; then ARGS="--forcar"; fi
+          node scripts/backup/executar_backup.mjs $ARGS
+      - name: Limpar credenciais do executor
+        if: always()
+        run: rm -f ~/.config/rclone/rclone.conf

@@ -1,0 +1,9 @@
+[Unit]
+Description=Agenda horaria do backup 5S (o banco decide se esta na hora)
+
+[Timer]
+OnCalendar=*-*-* *:07:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -6,3 +6,12 @@ dist/
 supabase/.temp/
 supabase/.branches/
 !.env.example
+# Backups e exportacoes NUNCA vao para o GitHub (contem dados reais)
+*.dump
+BACKUP_*
+MANIFESTO_*
+backup_*/
+exportacao*/
+*.zip
+fotos/
+rclone.conf

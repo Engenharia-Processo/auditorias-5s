@@ -16,7 +16,9 @@ bash scripts/migracao/exportar.sh "$EXP" > /dev/null
 echo "== Criando destino vazio (estrutura pelas migrations, sem dados)"
 $P -c "drop database if exists destino" -c "create database destino"
 sed -e '/^create role/d' -e '/^grant anon, authenticated to dono/d' -e 's/on database testes/on database destino/' testes/00_shim_supabase.sql | $P -d destino -f - > /dev/null
-for f in supabase/migrations/*.sql; do PGOPTIONS="-c role=dono" $P -d destino -f "$f" 2>&1 | grep -v "no privileges could be revoked" || true; done
+for f in supabase/migrations/*.sql; do
+  saida=$(PGOPTIONS="-c role=dono" $P -d destino -f "$f" 2>&1) || { echo "ERRO ao aplicar $f:"; echo "$saida"; exit 1; }
+done
 
 echo "== Identidades do login e fotos no novo provedor (simulado)"
 $P -d destino -c "\\copy auth.users (id, email, created_at, last_sign_in_at) from '$EXP/usuarios_login.csv' with (format csv, header true)"

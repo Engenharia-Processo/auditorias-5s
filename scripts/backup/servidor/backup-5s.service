@@ -1,0 +1,12 @@
+# Alternativa ao GitHub Actions: executar no SERVIDOR DA EMPRESA (Linux, systemd)
+# Copie para /etc/systemd/system/ junto com backup-5s.timer e ajuste os caminhos.
+# As variaveis ficam em /etc/backup-5s.env (chmod 600, dono root) - ver .env.example
+[Unit]
+Description=Backup mensal - Auditorias 5S (verifica a cada hora; executa quando devido)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/backup-5s.env
+WorkingDirectory=/opt/auditorias-5s
+ExecStart=/usr/bin/node scripts/backup/executar_backup.mjs

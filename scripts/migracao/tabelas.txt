@@ -17,3 +17,5 @@ imagens|id
 penalizacao_ocorrencias|id
 penalizacoes|id
 registro_acoes|id
+configuracao_backup|id
+historico_backups|id

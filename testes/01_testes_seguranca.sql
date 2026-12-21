@@ -309,4 +309,37 @@ do $$ begin
   end if;
 end $$;
 
+-- 21) BACKUP: so o administrador geral consulta e configura; ninguem grava o historico pelo app
+insert into historico_backups (execucao_id, tipo, provedor_origem, competencia, status, concluido_em, nome_arquivo)
+values (gen_random_uuid(), 'banco_dump', 'teste', '2026-11-01', 'concluido', now(), 'x.dump');
+set role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-000000000001');  -- admin da unidade
+do $$ begin
+  if (select count(*) from historico_backups) + (select count(*) from configuracao_backup) + (select count(*) from vw_backup_situacao) <> 0 then raise exception 'FALHA 21a'; end if;
+  begin perform salvar_configuracao_backup(true, 5::smallint, 2::smallint, 3::smallint, null, null); raise exception 'FALHA 21b';
+  exception when insufficient_privilege then null; end;
+  begin perform solicitar_backup(); raise exception 'FALHA 21c'; exception when insufficient_privilege then null; end;
+  begin perform * from backup_devido(); raise exception 'FALHA 21d'; exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');  -- admin geral
+do $$ begin
+  if (select count(*) from historico_backups) <> 1 or (select count(*) from vw_backup_situacao) <> 1 then raise exception 'FALHA 21e'; end if;
+  perform salvar_configuracao_backup(true, 5::smallint, 2::smallint, 4::smallint, 'TI', 'Servidor X');
+  perform solicitar_backup();
+  begin insert into historico_backups (execucao_id, tipo, provedor_origem, competencia) values (gen_random_uuid(), 'banco_dump', 'x', '2026-11-01');
+    raise exception 'FALHA 21f'; exception when insufficient_privilege then null; end;
+  begin update historico_backups set status = 'concluido'; raise exception 'FALHA 21g'; exception when insufficient_privilege then null; end;
+  begin perform salvar_configuracao_backup(true, 31::smallint, 2::smallint, 3::smallint, null, null); raise exception 'FALHA 21h';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select dia_do_mes from configuracao_backup) <> 5 or (select solicitado_em from configuracao_backup) is null then raise exception 'FALHA 21i'; end if;
+  if not exists (select 1 from registro_acoes where acao = 'alterou agendamento do backup') then raise exception 'FALHA 21j'; end if;
+  begin insert into historico_backups (execucao_id, tipo, provedor_origem, competencia, status) values (gen_random_uuid(), 'banco_dump', 'x', '2026-11-01', 'concluido');
+    raise exception 'FALHA 21k'; exception when check_violation then null; end;   -- concluido sem data de conclusao
+end $$;
+update configuracao_backup set dia_do_mes = 1, hora = 3, max_tentativas = 3, solicitado_em = null, responsaveis = null, destino_descricao = null;
+delete from historico_backups;
+
 select 'TODOS OS TESTES PASSARAM' as resultado;

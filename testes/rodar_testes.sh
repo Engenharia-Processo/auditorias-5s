@@ -7,7 +7,10 @@ $P -U postgres -c "drop database if exists destino" -c "drop database if exists 
    -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" 2>/dev/null || true
 $P -U postgres -c "create database testes"
 $P -U postgres -d testes -f testes/00_shim_supabase.sql
-for f in supabase/migrations/*.sql supabase/seed.sql; do PGOPTIONS="-c role=dono" $P -U postgres -d testes -f "$f" 2>&1 | grep -v "no privileges could be revoked" || true; done
+for f in supabase/migrations/*.sql supabase/seed.sql; do
+  saida=$(PGOPTIONS="-c role=dono" $P -U postgres -d testes -f "$f" 2>&1) || { echo "ERRO ao aplicar $f:"; echo "$saida"; exit 1; }
+  echo "$saida" | grep -v "no privileges could be revoked" | grep -v '^$' || true
+done
 PGOPTIONS="-c role=dono" $P -U postgres -d testes -f testes/01_testes_seguranca.sql
 
 # Cenarios aleatorios + equivalencia entre o banco e as regras de referencia
