@@ -9,3 +9,7 @@ $P -U postgres -c "create database testes"
 $P -U postgres -d testes -f testes/00_shim_supabase.sql
 for f in supabase/migrations/*.sql supabase/seed.sql; do PGOPTIONS="-c role=dono" $P -U postgres -d testes -f "$f" 2>&1 | grep -v "no privileges could be revoked" || true; done
 PGOPTIONS="-c role=dono" $P -U postgres -d testes -f testes/01_testes_seguranca.sql
+
+# Cenarios aleatorios + equivalencia entre o banco e as regras de referencia
+$P -U postgres -d testes -At -f testes/02_cenarios_aleatorios.sql | tail -1
+PGHOST=${PGHOST:-/tmp} PGPORT=${PGPORT:-5433} node testes/regras/equivalencia_banco.mjs

@@ -1,7 +1,7 @@
-name: Testes do banco (seguranca e regras)
+name: Testes (camadas, regras, banco e equivalencia)
 on:
   push:
-    paths: ['supabase/**', 'testes/**']
+    paths: ['supabase/**', 'testes/**', 'web/js/**', 'scripts/**']
   pull_request:
 jobs:
   testes:
@@ -15,7 +15,12 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Rodar migrations, seed e testes de permissao
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Separacao de camadas e regras de negocio (sem banco)
+        run: node scripts/verificar_camadas.mjs && node --test testes/regras/regras.test.mjs
+      - name: Rodar migrations, seed, testes de permissao e equivalencia
         env:
           PGHOST: localhost
           PGPORT: 5432
