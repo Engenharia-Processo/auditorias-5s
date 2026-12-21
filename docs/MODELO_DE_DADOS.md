@@ -2,7 +2,7 @@
 
 > Gerado automaticamente do banco por `scripts/gerar_modelo_dados.py`. Nao edite a mao: rode o script de novo apos mudar a estrutura.
 
-17 tabelas, 34 chaves estrangeiras, 8 visoes.
+19 tabelas, 36 chaves estrangeiras, 10 visoes.
 
 ## Padroes adotados
 
@@ -29,6 +29,8 @@ erDiagram
     usuarios ||--o{ auditorias : "usuario_id"
     usuarios ||--o{ competencias : "fechada_por"
     unidades ||--o{ competencias : "unidade_id"
+    usuarios ||--o{ configuracao_backup : "atualizado_por"
+    usuarios ||--o{ configuracao_backup : "solicitado_por"
     auditores ||--o{ cronograma : "auditor_id"
     auditorias ||--o{ cronograma : "auditoria_id"
     setores ||--o{ cronograma : "setor_id, unidade_id"
@@ -148,6 +150,27 @@ Chave primaria: `id`
 | `publicada_em` | timestamp with time zone | nao |  |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
 
+### `configuracao_backup`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | smallint | sim | 1 |  |
+| `ativo` | boolean | sim | true |  |
+| `dia_do_mes` | smallint | sim | 1 |  |
+| `hora` | smallint | sim | 3 |  |
+| `fuso` | text | sim | 'America/Sao_Paulo'::text |  |
+| `max_tentativas` | smallint | sim | 3 |  |
+| `responsaveis` | text | nao |  |  |
+| `destino_descricao` | text | nao |  |  |
+| `solicitado_em` | timestamp with time zone | nao |  |  |
+| `solicitado_por` | uuid | nao |  | usuarios.id |
+| `atualizado_em` | timestamp with time zone | sim | now() |  |
+| `atualizado_por` | uuid | nao |  | usuarios.id |
+
 ### `cronograma`
 
 Auditoria programada: setor, mes, data, auditor, tipo, status. Um cronograma por mes.
@@ -173,6 +196,33 @@ Chave primaria: `id`
 | `reagendamentos` | smallint | sim | 0 |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
 | `atualizado_em` | timestamp with time zone | sim | now() |  |
+
+### `historico_backups`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | bigint | sim | gerado pelo banco (identidade) |  |
+| `execucao_id` | uuid | sim |  |  |
+| `executado_em` | timestamp with time zone | sim | now() |  |
+| `concluido_em` | timestamp with time zone | nao |  |  |
+| `tipo` | text | sim |  |  |
+| `origem_execucao` | text | sim | 'automatico'::text |  |
+| `provedor_origem` | text | sim |  |  |
+| `ambiente` | text | sim | 'producao'::text |  |
+| `competencia` | date | sim |  |  |
+| `versao_app` | text | nao |  |  |
+| `nome_arquivo` | text | nao |  |  |
+| `caminho` | text | nao |  |  |
+| `tamanho_bytes` | bigint | nao |  |  |
+| `sha256` | text | nao |  |  |
+| `status` | text | sim | 'em_andamento'::text |  |
+| `resultado_validacao` | text | nao |  |  |
+| `mensagem_erro` | text | nao |  |  |
+| `tentativa` | smallint | sim | 1 |  |
 
 ### `imagens`
 
@@ -360,6 +410,8 @@ Chave primaria: `usuario_id, unidade_id`
 Usadas pelo painel, relatorios e painel publico. Sao SQL padrao (joins e agregacoes); recriar no novo banco com as mesmas colunas.
 
 - `vw_auditorias`
+- `vw_backup_execucoes`
+- `vw_backup_situacao`
 - `vw_conformidade_perguntas`
 - `vw_cronograma`
 - `vw_dependencias_provedor`

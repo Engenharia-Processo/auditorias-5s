@@ -1,6 +1,6 @@
 {
   "name": "auditorias-5s-hennings",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "App de auditorias 5S multiunidades (HTML/CSS/JS). Banco plugável: primeiro provedor Supabase.",
@@ -18,9 +18,11 @@
     "exportar-fotos": "node scripts/migracao/exportar_fotos.mjs",
     "backup": "node scripts/backup/executar_backup.mjs",
     "backup-verificar": "node scripts/backup/executar_backup.mjs --verificar",
-    "testes-backup": "bash testes/04_teste_backup.sh"
+    "testes-backup": "bash testes/04_teste_backup.sh",
+    "homologacao": "bash testes/homologacao/iniciar.sh && python3 testes/homologacao/homologacao.py && python3 scripts/gerar_relatorio_homologacao.py"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "esbuild": "0.28.2",
     "pg": "^8.23.1"
   }

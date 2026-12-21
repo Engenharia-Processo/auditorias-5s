@@ -18,7 +18,8 @@ ORIG="${1:?Informe a pasta exportada}"
 [ -f "$ORIG/manifesto.json" ] || { echo "manifesto.json nao encontrado em $ORIG"; exit 1; }
 
 ocupadas=""
-while IFS='|' read -r tabela chave; do
+while IFS='|' read -r tabela chave tipo; do
+  [ "${tipo:-}" = "semeada" ] && continue   # linha padrao da migration: substituida abaixo
   n=$(psql "$DESTINO" -At -c "select count(*) from public.$tabela")
   [ "$n" = "0" ] || ocupadas="$ocupadas $tabela($n)"
 done <<< "$TABELAS"
@@ -37,8 +38,9 @@ SQL=$(mktemp)
   if [ -n "$ocupadas" ]; then
     echo "truncate $(echo "$TABELAS" | cut -d'|' -f1 | sed 's/^/public./' | paste -sd, -) cascade;"
   fi
-  while IFS='|' read -r tabela chave; do
+  while IFS='|' read -r tabela chave tipo; do
     cols=$(node -e "const m=require('$(realpath "$ORIG")/manifesto.json');process.stdout.write(m.tabelas['$tabela'].colunas)")
+    [ "${tipo:-}" = "semeada" ] && echo "delete from public.$tabela;"
     echo "create temp table _carga_$tabela as select $cols from public.$tabela with no data;"
     echo "\\copy _carga_$tabela from '$(realpath "$ORIG")/dados/$tabela.csv' with (format csv, header true)"
     echo "insert into public.$tabela ($cols) overriding system value select $cols from _carga_$tabela;"

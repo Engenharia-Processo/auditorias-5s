@@ -1,5 +1,20 @@
 # Registro de alterações
 
+## 1.2.0 - Backup automático mensal e homologação
+
+- **Backup mensal automático** fora do app:
+  - gera `.dump` (pg_dump customizado), `.sql` (estrutura e comandos de restauração), `.zip` das fotografias e as identidades, com nomes que identificam sistema, ambiente, data, competência e versão;
+  - instantâneo consistente;
+  - valida os arquivos;
+  - **testa a restauração num servidor separado** (checksums, relacionamentos, fotos e uma auditoria registrada no banco restaurado);
+  - envia a um destino independente (pasta ou compartilhamento de rede, ou qualquer destino rclone: servidor da empresa, SharePoint, nuvem) e confere a cópia.
+- **Falhas:** registradas, não marcam concluído, avisam no Teams e no Admin, têm novas tentativas automáticas limitadas e aceitam pedido manual.
+- **Tabelas novas** `configuracao_backup` e `historico_backups` (migration 09). Nenhuma tabela existente foi alterada.
+- **Tela Admin > Backups:** último, próximo, falhas, teste de restauração, histórico com filtro, local dos arquivos e agendamento editável.
+- **Execução:** GitHub Actions horário e leve (só executa quando está na hora), com alternativas para servidor Linux (systemd) e Windows (Agendador).
+- **Homologação de ponta a ponta:** réplica local do Supabase (mesmas APIs, RLS real, função real), roteiro completo nas telas de desktop e celular, cenários de penalização entre unidades e acesso indevido. Resultado: 79 aprovados, 0 reprovados e 6 não testados (dependem das contas reais ou de aparelho). Correções: tabela do histórico de backups e menu/abas no celular.
+- **Documentos:** IMPLANTACAO.md e HOMOLOGACAO.md; BACKUP.md e MIGRACAO.md (roteiro para o servidor da empresa) reescritos.
+
 ## 1.1.0 - Arquitetura modular (branch `arquitetura-modular`)
 
 Sem mudança visual nem funcional: telas, identidade, campos, regras, histórico e fluxos preservados.

@@ -15,9 +15,11 @@ App web de auditorias 5S que substitui o app em Power Apps. Uma única aplicaç�
 | [docs/REGRAS_DE_NEGOCIO.md](docs/REGRAS_DE_NEGOCIO.md) | Regras, onde são garantidas e como são testadas |
 | [docs/CONFIGURACAO.md](docs/CONFIGURACAO.md) | Variáveis de ambiente, GitHub, Supabase, armazenamento de imagens |
 | [docs/MIGRACAO.md](docs/MIGRACAO.md) | Troca do banco, exportação e importação, retorno |
-| [docs/BACKUP.md](docs/BACKUP.md) | Backup e restauração |
+| [docs/BACKUP.md](docs/BACKUP.md) | Backup automático mensal, histórico, restauração |
 | [docs/TESTES.md](docs/TESTES.md) | Testes automáticos e roteiro pós-migração |
 | [docs/VERSOES.md](docs/VERSOES.md) | Versões estáveis, branches, reversão |
+| [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md) | Relatório de homologação (testes de ponta a ponta, desktop e celular) |
+| [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md) | Como iniciar os testes reais |
 | [CHANGELOG.md](CHANGELOG.md) | Registro de alterações |
 
 O Supabase é o **primeiro provedor**, não uma dependência definitiva: as telas falam com serviços neutros, e tudo o que é do Supabase fica num adaptador do front e num módulo de 6 funções no banco.
@@ -32,7 +34,7 @@ O Supabase é o **primeiro provedor**, não uma dependência definitiva: as tela
 
 A página `index.html` é onde o auditor faz a auditoria, com a agenda dele do mês.
 
-## Tabelas (17)
+## Tabelas (19)
 
 | Tabela | Uma linha é |
 | --- | --- |
@@ -53,6 +55,8 @@ A página `index.html` é onde o auditor faz a auditoria, com a agenda dele do m
 | `penalizacao_ocorrencias` | Uma área comum que ficou abaixo da nota mínima no mês (a causa) |
 | `penalizacoes` | O desconto aplicado em uma auditoria por causa de uma ocorrência |
 | `registro_acoes` | Um acesso ou ação (login, auditoria, cadastro, fechamento de mês) |
+| `configuracao_backup` | O agendamento do backup automático (dia, hora, tentativas, responsáveis) |
+| `historico_backups` | Cada arquivo de backup gerado e cada teste de restauração ("Historico_Backups") |
 
 ## Regras de negócio
 
@@ -105,7 +109,7 @@ As **notas só aparecem depois que a administração libera o mês** (Admin > Fe
 
 1. Crie um projeto **novo** em supabase.com (região São Paulo).
 2. Rode os arquivos de `supabase/migrations/` **em ordem** e depois o `supabase/seed.sql`, pelo SQL Editor (um de cada vez) ou pela CLI (`supabase link` e `supabase db push`).
-   - Se você já tinha rodado migrations anteriores, rode só as que faltam (06, 07 e 08). Elas preservam os dados existentes.
+   - Se você já tinha rodado migrations anteriores, rode só as que faltam (06, 07, 08 e 09). Elas preservam os dados existentes.
    - A 07 troca a regra antiga do "setor padrinho" pela penalização coletiva e recalcula os meses abertos.
 3. Rode `supabase/verificar_estrutura.sql` e confira se todas as linhas estão OK. Até criar o primeiro administrador (passo 3), as linhas de administrador, auditor e usuário de consulta ainda aparecem como pendentes.
 
@@ -198,7 +202,8 @@ Coloque a imagem oficial do leão em `web/img/leao.png` (fundo transparente, cer
 ## Testes
 
 ```bash
-npm run testes   # camadas + regras + banco (20 grupos) + equivalência banco × regras + ida e volta de migração
+npm run testes        # camadas + regras + banco (21 grupos) + equivalência + migração + backup
+npm run homologacao   # ponta a ponta nas telas (desktop e celular) com banco real; gera docs/HOMOLOGACAO.md
 ```
 
 Detalhes e roteiro manual pós-migração em [docs/TESTES.md](docs/TESTES.md). O GitHub Actions roda os mesmos testes a cada mudança.

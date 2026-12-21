@@ -1,5 +1,5 @@
 # Ordem de exportacao/importacao (pais antes dos filhos).
-# tabela | chave primaria (usada para ordenar e para o checksum)
+# tabela | chave primaria (ordena e assina) | "semeada" = linha padrao criada pela migration, substituida na importacao
 unidades|id
 usuarios|id
 usuarios_unidades|usuario_id, unidade_id
@@ -17,5 +17,5 @@ imagens|id
 penalizacao_ocorrencias|id
 penalizacoes|id
 registro_acoes|id
-configuracao_backup|id
+configuracao_backup|id|semeada
 historico_backups|id

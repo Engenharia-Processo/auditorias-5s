@@ -6,7 +6,8 @@
 with
 tabelas_esperadas(tabela) as (values ('unidades'), ('setores'), ('areas_comuns'), ('parametros_penalizacao'), ('auditores'),
   ('auditores_unidades'), ('usuarios'), ('usuarios_unidades'), ('perguntas'), ('cronograma'), ('competencias'), ('auditorias'),
-  ('respostas'), ('imagens'), ('penalizacao_ocorrencias'), ('penalizacoes'), ('registro_acoes')),
+  ('respostas'), ('imagens'), ('penalizacao_ocorrencias'), ('penalizacoes'), ('registro_acoes'),
+  ('configuracao_backup'), ('historico_backups')),
 
 colunas_esperadas(tabela, coluna) as (values
   ('unidades','id'),('unidades','codigo'),('unidades','nome'),('unidades','ativo'),('unidades','criado_em'),
@@ -45,7 +46,11 @@ colunas_esperadas(tabela, coluna) as (values
   ('penalizacoes','id'),('penalizacoes','auditoria_id'),('penalizacoes','unidade_id'),('penalizacoes','competencia'),
   ('penalizacoes','parametro_id'),('penalizacoes','pontos'),('penalizacoes','calculado_em'),
   ('registro_acoes','id'),('registro_acoes','usuario_id'),('registro_acoes','acao'),('registro_acoes','tabela'),
-  ('registro_acoes','registro_id'),('registro_acoes','detalhes'),('registro_acoes','criado_em')),
+  ('registro_acoes','registro_id'),('registro_acoes','detalhes'),('registro_acoes','criado_em'),
+  ('configuracao_backup','ativo'),('configuracao_backup','dia_do_mes'),('configuracao_backup','hora'),('configuracao_backup','solicitado_em'),
+  ('historico_backups','id'),('historico_backups','execucao_id'),('historico_backups','executado_em'),('historico_backups','tipo'),
+  ('historico_backups','provedor_origem'),('historico_backups','nome_arquivo'),('historico_backups','caminho'),('historico_backups','tamanho_bytes'),
+  ('historico_backups','status'),('historico_backups','resultado_validacao'),('historico_backups','mensagem_erro')),
 
 -- chaves estrangeiras esperadas: tabela, colunas, tabela referenciada, colunas referenciadas
 fks_esperadas(tabela, colunas, ref_tabela, ref_colunas) as (values
@@ -79,13 +84,16 @@ fks_esperadas(tabela, colunas, ref_tabela, ref_colunas) as (values
   ('penalizacao_ocorrencias', 'auditoria_id',             'auditorias',             'id'),
   ('penalizacoes',            'auditoria_id',             'auditorias',             'id'),
   ('penalizacoes',            'parametro_id',             'parametros_penalizacao', 'id'),
-  ('registro_acoes',          'usuario_id',               'usuarios',               'id')),
+  ('registro_acoes',          'usuario_id',               'usuarios',               'id'),
+  ('configuracao_backup',     'solicitado_por',           'usuarios',               'id'),
+  ('configuracao_backup',     'atualizado_por',           'usuarios',               'id')),
 
 pks_esperadas(tabela, colunas) as (values
   ('unidades','id'), ('setores','id'), ('areas_comuns','id'), ('parametros_penalizacao','id'), ('auditores','id'),
   ('auditores_unidades','auditor_id,unidade_id'), ('usuarios','id'), ('usuarios_unidades','usuario_id,unidade_id'),
   ('perguntas','id'), ('cronograma','id'), ('competencias','id'), ('auditorias','id'), ('respostas','auditoria_id,pergunta_id'),
-  ('imagens','id'), ('penalizacao_ocorrencias','id'), ('penalizacoes','id'), ('registro_acoes','id')),
+  ('imagens','id'), ('penalizacao_ocorrencias','id'), ('penalizacoes','id'), ('registro_acoes','id'),
+  ('configuracao_backup','id'), ('historico_backups','id')),
 
 funcoes_esperadas(funcao) as (values
   ('registrar_auditoria'), ('cancelar_auditoria'), ('admin_listar_usuarios'), ('admin_salvar_usuario'),

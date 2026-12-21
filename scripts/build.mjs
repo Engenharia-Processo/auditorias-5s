@@ -40,6 +40,7 @@ if (/service_role/.test(Buffer.from((chave.split('.')[1] || ''), 'base64').toStr
 const origem = new URL(url).origin;
 const permitido = (fonte) => fonte === origem || (fonte.includes('*.') && new RegExp('^' + fonte.replace(/[.]/g, '\\.').replace('*', '[^.]+') + '$').test(origem));
 try {
+  if (env.BUILD_HOMOLOGACAO_LOCAL === 'sim') throw Object.assign(new Error('homologacao local'), { code: 'ENOENT' });
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
   const csp = JSON.stringify(vercel).match(/connect-src ([^;"]+)/);
   if (csp && !csp[1].split(/\s+/).some(permitido)) {

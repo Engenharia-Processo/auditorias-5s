@@ -15,3 +15,7 @@ exportacao*/
 *.zip
 fotos/
 rclone.conf
+testes/homologacao/.chaves.json
+testes/homologacao/.gerenciar-usuario.mjs
+PRINTS_HOMOLOGACAO/
+testes/homologacao/resultados_api.json

@@ -29,7 +29,7 @@ echo "2/4 Dados e assinaturas"
   echo '  "tabelas": {'
 } > "$DEST/manifesto.json"
 primeira=1
-while IFS='|' read -r tabela chave; do
+while IFS='|' read -r tabela chave tipo; do
   cols=$(colunas "$ORIGEM" "$tabela")
   PGOPTIONS="-c timezone=UTC -c datestyle=ISO,YMD -c extra_float_digits=3" psql "$ORIGEM" -v ON_ERROR_STOP=1 -q \
     -c "\\copy (select $cols from public.$tabela order by $chave) to '$DEST/dados/$tabela.csv' with (format csv, header true)"

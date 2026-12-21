@@ -10,6 +10,8 @@ Rode tudo com `npm run testes`. Precisa de PostgreSQL local, configurado em `tes
 | `npm run testes-regras` | As regras puras: nota e arredondamento, nota final, validação, penalização coletiva (sem multiplicar, causadoras, Auto Auditoria, cancelada, última auditoria, nota mínima própria, mês fechado), regra vigente, situação do cronograma e faixas |
 | `npm run testes-banco` | Migrations, seed e os 20 grupos de regras e permissões. Depois, 237 auditorias aleatórias (com cancelamentos, duas regras somadas e notas mínimas próprias) e a **equivalência**: o banco calcula exatamente o mesmo que as regras de referência |
 | `npm run testes-migracao` | Ida e volta: exporta, cria um banco novo só com a estrutura, importa, recusa a segunda importação, valida linhas, checksums, relacionamentos, fotos e contadores, e repete a equivalência no destino |
+| `npm run testes-backup` | Agendamento, falha com aviso e nova tentativa, limite de tentativas, pedido manual, arquivos, histórico, restauração em servidor separado, `restaurar.sh`, destino pasta e rclone |
+| `npm run homologacao` | Roteiro de ponta a ponta nas telas, com banco real (réplica local do Supabase), em desktop e celular. Gera `docs/HOMOLOGACAO.md` e `PRINTS_HOMOLOGACAO/`. |
 | `python3 testes/ui_playwright.py dist ...` | Todas as telas no celular e no desktop, com uma auditoria completa com fotos (sair e voltar sem perder nada). Falha com qualquer erro de JavaScript. |
 
 O GitHub Actions roda esses testes a cada push. O teste visual roda localmente, porque precisa do Chrome.

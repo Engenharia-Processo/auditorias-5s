@@ -26,6 +26,7 @@ const ABAS = [
   ['perguntas', 'Perguntas', abaPerguntas, true],
   ['auditorias', 'Auditorias', abaAuditorias, false],
   ['registro', 'Registro de ações', abaRegistro, false],
+  ['backups', 'Backups', abaBackups, true],
 ];
 
 // Unidades que o usuario administra (admin geral: todas; admin local: as suas)
@@ -835,4 +836,111 @@ async function abaRegistro() {
     tabela(['Data', 'Quem', 'Ação', 'Cadastro', 'Registro'], r.data.map((x) => h('tr', null,
       td('Data', fmtData(x.criado_em)), td('Quem', nomes[x.usuario_id] || (x.usuario_id ? '—' : 'Sistema')),
       td('Ação', x.acao), td('Cadastro', ROTULOS[x.tabela] || x.tabela || '—'), td('Registro', x.registro_id || '—'))))));
+}
+
+// ---------------------------------------------------------------------
+// Backups (somente administrador geral): situacao, agenda, historico
+// O backup roda fora do app (robo agendado); aqui se consulta e configura.
+// ---------------------------------------------------------------------
+const fmtBytes = (n) => {
+  if (n === null || n === undefined) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; let v = Number(n);
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toLocaleString('pt-BR', { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
+};
+const ROTULO_TIPO_BACKUP = { banco_dump: 'Banco (.dump)', banco_sql: 'Estrutura (.sql)', imagens_zip: 'Fotografias (.zip)', identidades: 'Identidades (.csv)', teste_restauracao: 'Teste de restauração' };
+const ROTULO_STATUS_BACKUP = { concluido: 'Concluído', falhou: 'Falhou', em_andamento: 'Em andamento' };
+
+async function abaBackups() {
+  const [rs, rh] = await Promise.all([
+    dados.de('vw_backup_situacao').campos('*').talvezUm(),
+    dados.de('historico_backups').campos('id, execucao_id, executado_em, concluido_em, tipo, origem_execucao, provedor_origem, ambiente, competencia, versao_app, nome_arquivo, caminho, tamanho_bytes, sha256, status, resultado_validacao, mensagem_erro, tentativa')
+      .ordenar('executado_em', { desc: true }).ordenar('id').limite(500),
+  ]);
+  if (rs.error) throw rs.error;
+  if (rh.error) throw rh.error;
+  const s = rs.data || {};
+  const hist = rh.data || [];
+  const ultimoTeste = hist.find((x) => x.tipo === 'teste_restauracao');
+
+  const situacao = s.status_ultima_execucao === 'falhou' ? ['negativo', 'Último backup FALHOU']
+    : s.atrasado ? ['negativo', 'Backup do mês ATRASADO']
+      : !s.ativo ? ['alerta', 'Backup automático DESATIVADO']
+        : s.concluido_no_mes ? ['positivo', 'Backup do mês concluído'] : ['neutro', 'Aguardando a data programada'];
+
+  // ---- configuracao
+  const ativo = h('input', { type: 'checkbox', checked: s.ativo });
+  const dia = h('input', { type: 'number', min: '1', max: '28', value: s.dia_do_mes ?? 1, required: true, inputmode: 'numeric' });
+  const hora = h('input', { type: 'number', min: '0', max: '23', value: s.hora ?? 3, required: true, inputmode: 'numeric' });
+  const tent = h('input', { type: 'number', min: '1', max: '10', value: s.max_tentativas ?? 3, required: true, inputmode: 'numeric' });
+  const resp = h('input', { type: 'text', maxlength: '500', value: s.responsaveis || '', placeholder: 'ex.: TI - ti@hennings.com.br' });
+  const destino = h('input', { type: 'text', maxlength: '300', value: s.destino_descricao || '', placeholder: 'ex.: \\\\servidor\\backups\\5s' });
+
+  // ---- historico com filtro
+  const filtro = h('select', { 'aria-label': 'Filtrar histórico' },
+    h('option', { value: '' }, 'Todos'), h('option', { value: 'concluido' }, 'Concluídos'), h('option', { value: 'falhou' }, 'Com falha'),
+    h('option', { value: 'em_andamento' }, 'Em andamento'));
+  const corpoHist = h('div');
+  const desenharHist = () => {
+    const linhas = hist.filter((x) => !filtro.value || x.status === filtro.value);
+    trocar(corpoHist, linhas.length ? tabela(['Data', 'Tipo', 'Arquivo e local', 'Tamanho', 'Situação', 'Detalhes'], linhas.map((x) => h('tr', null,
+      td('Data', fmtData(x.executado_em)),
+      td('Tipo', `${ROTULO_TIPO_BACKUP[x.tipo] || x.tipo}${x.origem_execucao === 'manual' ? ' · manual' : ''}`),
+      td('Arquivo e local', h('div', { class: 'arquivo-backup' }, x.nome_arquivo || '—'), x.caminho ? h('div', { class: 'caminho-backup', title: x.caminho }, x.caminho) : null),
+      td('Tamanho', fmtBytes(x.tamanho_bytes)),
+      td('Situação', h('span', { class: `etiqueta situacao-${x.status === 'concluido' ? 'Realizada' : x.status === 'falhou' ? 'Atrasada' : 'Emandamento'}` }, ROTULO_STATUS_BACKUP[x.status] || x.status)),
+      td('Detalhes', x.mensagem_erro || x.resultado_validacao
+        ? h('details', { class: 'detalhe-backup' }, h('summary', null, x.mensagem_erro ? 'Ver erro' : 'Ver validação'), h('p', null, x.mensagem_erro || x.resultado_validacao))
+        : '—')))) : h('p', { class: 'vazio' }, 'Nenhum registro com este filtro.'));
+  };
+  filtro.addEventListener('change', desenharHist);
+  desenharHist();
+
+  trocar(painel,
+    h('section', { class: 'cartao' },
+      h('h2', null, 'Backup automático mensal'),
+      h('p', { class: `aviso-backup ${situacao[0]}` }, situacao[1]),
+      s.erro_ultima_execucao && s.status_ultima_execucao === 'falhou' ? h('p', { class: 'erro' }, `Erro: ${s.erro_ultima_execucao}`) : null,
+      h('div', { class: 'kpis' },
+        kpiAdm('Último backup concluído', s.ultimo_concluido ? fmtData(s.ultimo_concluido) : 'nenhum'),
+        kpiAdm('Próximo backup', s.proximo_backup ? fmtData(s.proximo_backup) : '—'),
+        kpiAdm('Falhas neste mês', s.falhas_no_mes ?? 0),
+        kpiAdm('Último teste de restauração', ultimoTeste ? `${ROTULO_STATUS_BACKUP[ultimoTeste.status]} · ${fmtData(ultimoTeste.executado_em)}` : 'nenhum')),
+      ultimoTeste?.resultado_validacao ? h('p', { class: 'sutil' }, `Restauração testada em ambiente separado: ${ultimoTeste.resultado_validacao}`) : null,
+      s.solicitado_em ? h('p', { class: 'aviso-agenda' }, `Execução manual pedida em ${fmtData(s.solicitado_em)}: o robô de backup atende na próxima verificação (até 1 hora).`) : null,
+      h('div', { class: 'acoes' },
+        h('button', {
+          class: 'botao botao-primario',
+          onclick: async () => {
+            if (!confirm('Pedir a execução de um backup completo agora? O robô atende na próxima verificação (até 1 hora).')) return;
+            const { error } = await dados.executar('solicitar_backup');
+            if (error) { aviso(mensagemErro(error), 'erro'); return; }
+            aviso('Backup solicitado.', 'ok'); abaBackups();
+          },
+        }, s.status_ultima_execucao === 'falhou' ? 'Tentar de novo agora' : 'Executar backup agora'))),
+    h('section', { class: 'cartao' },
+      h('h2', null, 'Agendamento'),
+      h('p', { class: 'sutil' }, 'Padrão: dia 1 de cada mês às 03h (horário de Brasília). Cada backup gera o banco completo (.dump), a estrutura (.sql) e as fotografias (.zip), confere os arquivos, testa a restauração num servidor separado e envia para o destino externo.'),
+      h('form', {
+        class: 'form-grade',
+        onsubmit: async (ev) => {
+          ev.preventDefault();
+          const { error } = await dados.executar('salvar_configuracao_backup', {
+            p_ativo: ativo.checked, p_dia: Number(dia.value), p_hora: Number(hora.value), p_max_tentativas: Number(tent.value),
+            p_responsaveis: resp.value, p_destino: destino.value,
+          });
+          if (error) { aviso(mensagemErro(error), 'erro'); return; }
+          aviso('Agendamento salvo.', 'ok'); abaBackups();
+        },
+      },
+      h('label', { class: 'check' }, ativo, 'Backup automático ativo'),
+      h('label', null, 'Dia do mês (1 a 28)', dia),
+      h('label', null, 'Hora (0 a 23)', hora),
+      h('label', null, 'Tentativas automáticas por mês', tent),
+      h('label', null, 'Responsáveis técnicos (avisos)', resp),
+      h('label', null, 'Onde os arquivos ficam', destino),
+      h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar agendamento'))),
+    h('section', { class: 'cartao' },
+      h('div', { class: 'linha-titulo' }, h('h2', null, 'Histórico de backups'), filtro),
+      corpoHist));
 }

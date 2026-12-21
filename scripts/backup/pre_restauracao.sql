@@ -29,4 +29,5 @@ create table if not exists storage.buckets (id text primary key, name text, publ
 create table if not exists storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text, name text, owner uuid,
   metadata jsonb default '{}', created_at timestamptz default now(), updated_at timestamptz default now());
 create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
+create unique index if not exists objects_bucket_nome_uk on storage.objects (bucket_id, name);
 grant select, insert, update, delete on storage.objects to authenticated;

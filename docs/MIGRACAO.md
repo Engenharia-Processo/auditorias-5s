@@ -19,7 +19,27 @@ Este roteiro serve para levar o sistema do Supabase (provedor de desenvolvimento
 >
 > **Telas, formulários, painéis e relatórios não mudam em nenhum dos dois cenários.**
 
-### Passo a passo (os 7 passos do requisito)
+### Roteiro recomendado: Supabase → PostgreSQL no servidor da empresa
+
+Este é o cenário A, o mais simples, e segue a sequência pedida. Ele não reconstrói nada do aplicativo.
+
+| # | Passo | Como fazer | Conferência |
+| --- | --- | --- | --- |
+| 1 | Criar o banco no servidor corporativo | PostgreSQL 15 ou mais recente. Criar o banco `auditorias5s` e um usuário dono sem superusuário. | `psql` conecta |
+| 2 | Preparar a estrutura com os scripts versionados do GitHub | `psql -f scripts/backup/pre_restauracao.sql` (papéis e esquemas mínimos), depois as migrations em ordem e por fim reescrever o **módulo de compatibilidade** (6 funções, seção abaixo) para o login e o armazenamento escolhidos | `verificar_estrutura.sql` sem FALTA |
+| 3 | Backup completo do Supabase | Admin > Backups > **Executar backup agora** (ou `node scripts/backup/executar_backup.mjs --forcar`). Guardar a pasta gerada. | Histórico "Concluído" com teste de restauração OK |
+| 4 | Importar os dados | **Opção A:** restaurar o `.dump` do passo 3 num banco novo com `restaurar.sh`, que leva estrutura e dados juntos e dispensa o passo 2. **Opção B:** sobre a estrutura do passo 2, usar `scripts/migracao/importar.sh` com a exportação do `exportar.sh`. As duas preservam ids, datas e vínculos. | `validar_migracao.mjs` → **MIGRACAO VALIDADA** |
+| 5 | Transferir as fotografias | Descompactar o `BACKUP_IMAGENS_*.zip` no armazenamento novo **com os mesmos caminhos** (pasta no servidor, servida pelo backend, ou SharePoint/Blob) | `fotos_manifesto.csv`: cada sha256 confere |
+| 6 | Preservar identificadores e relacionamentos | Automático nos passos 4 e 5. Ids de usuários: importar as identidades no novo login com os mesmos ids (seção "Login"). | Teste 2 do validador: zero órfãos |
+| 7 | Configurar o novo provedor | Front: adaptador em `web/js/infra/<novo>/` e as variáveis `DATABASE_*`, `STORAGE_*`, `AUTH_*`. Backup: `BACKUP_DATABASE_URL` apontando para o servidor, `BACKUP_FOTOS_ORIGEM=pasta`, destino `pasta`, e o robô no Agendador do servidor. | `npm run build` sem erro |
+| 8 | Validar dados e funcionalidades | Equivalência das regras no novo banco (`PGHOST=... PGDATABASE=... node testes/regras/equivalencia_banco.mjs`) e conferência de relatórios e indicadores de um mês fechado contra o Supabase | Números iguais |
+| 9 | Testes completos | Homologação (`docs/HOMOLOGACAO.md`) e roteiro de TESTES.md com um usuário de cada perfil | Tudo APROVADO |
+| 10 | Aprovar antes de desativar o anterior | O Supabase continua ativo e **somente leitura** durante a validação (retorno abaixo). Desativar só depois do aceite formal e de um último backup. | Ata de aprovação |
+
+> **Opção sem reescrever nada no início:** instalar o **Supabase auto-hospedado** (Docker) no servidor da empresa. Ele tem as mesmas APIs, então o adaptador atual e o módulo de compatibilidade funcionam sem mudança, e a troca vira só mudar o endereço. Depois, se quiser, migra-se o login para o Microsoft Entra ID da Hennings e as fotos para o servidor de arquivos, trocando o adaptador.
+
+### Passo a passo genérico (qualquer banco)
+
 
 1. **Configurar o novo provedor.**
    - Crie o banco, o armazenamento de arquivos e o serviço de login.

@@ -28,6 +28,7 @@ grant execute on function auth.jwt(), auth.uid() to anon, authenticated;
 
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text, name text, owner uuid, metadata jsonb default '{"size": 150000}');
+create unique index if not exists objects_bucket_nome_uk on storage.objects (bucket_id, name);  -- como no Supabase
 alter table storage.objects enable row level security;
 grant select, insert, delete on storage.objects to authenticated;
 reset role;
