@@ -1,0 +1,49 @@
+# Publica o app no GitHub Pages a cada envio para a branch main.
+# Os valores abaixo sao PUBLICOS (URL da API e chave publishable do Supabase).
+# Nunca coloque aqui a service_role, senhas ou a conexao direta do banco.
+name: Publicar site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DATABASE_PROVIDER: supabase
+      DATABASE_URL: ${{ vars.DATABASE_URL || 'https://gonbdlgqgdxesjlqzevt.supabase.co' }}
+      DATABASE_PUBLIC_KEY: ${{ vars.DATABASE_PUBLIC_KEY || 'sb_publishable_EOzn8i92Vq1slmiSm_lioA_9BSiWTnC' }}
+      DATABASE_SCHEMA: public
+      STORAGE_PROVIDER: supabase
+      STORAGE_BUCKET: fotos
+      AUTH_PROVIDER: supabase
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: node scripts/verificar_camadas.mjs
+      - run: npm run build
+      - run: touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
