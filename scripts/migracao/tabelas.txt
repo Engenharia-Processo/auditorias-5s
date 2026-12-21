@@ -1,0 +1,19 @@
+# Ordem de exportacao/importacao (pais antes dos filhos).
+# tabela | chave primaria (usada para ordenar e para o checksum)
+unidades|id
+usuarios|id
+usuarios_unidades|usuario_id, unidade_id
+auditores|id
+auditores_unidades|auditor_id, unidade_id
+setores|id
+areas_comuns|id
+parametros_penalizacao|id
+perguntas|id
+competencias|id
+cronograma|id
+auditorias|id
+respostas|auditoria_id, pergunta_id
+imagens|id
+penalizacao_ocorrencias|id
+penalizacoes|id
+registro_acoes|id

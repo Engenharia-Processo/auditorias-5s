@@ -26,3 +26,9 @@ jobs:
           PGPORT: 5432
           PGPASSWORD: postgres
         run: bash testes/rodar_testes.sh
+      - name: Teste de migracao (exportar, banco novo, importar, validar)
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGPASSWORD: postgres
+        run: bash testes/03_teste_migracao.sh

@@ -7,12 +7,15 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "seed": "python3 scripts/gerar_seed.py checklists",
-    "testes": "npm run testes-camadas && npm run testes-regras && npm run testes-banco",
+    "testes": "npm run testes-camadas && npm run testes-regras && npm run testes-banco && npm run testes-migracao",
     "testes-camadas": "node scripts/verificar_camadas.mjs",
     "testes-regras": "node --test testes/regras/regras.test.mjs",
     "testes-banco": "bash testes/rodar_testes.sh",
     "exportar": "bash scripts/migracao/exportar.sh",
-    "validar-migracao": "node scripts/migracao/validar_migracao.mjs"
+    "validar-migracao": "node scripts/migracao/validar_migracao.mjs",
+    "testes-migracao": "bash testes/03_teste_migracao.sh",
+    "importar": "bash scripts/migracao/importar.sh",
+    "exportar-fotos": "node scripts/migracao/exportar_fotos.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
