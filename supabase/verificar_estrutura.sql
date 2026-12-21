@@ -259,6 +259,24 @@ itens as (
   where p.schemaname = 'storage' and p.tablename = 'objects' and p.policyname in ('fotos_enviar', 'fotos_ver', 'fotos_apagar')
 
   union all
+  -- 13b. Arquitetura modular: dependencias do provedor so no modulo de compatibilidade
+  select 13, 'Portabilidade', 'modulo de compatibilidade do provedor', '6 funcoes',
+         (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
+            and proname in ('usuario_atual', 'email_atual', 'bucket_fotos', 'arquivo_existe', 'tamanho_arquivo', 'ultimo_acesso_usuario'))::text,
+         case when (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
+            and proname in ('usuario_atual', 'email_atual', 'bucket_fotos', 'arquivo_existe', 'tamanho_arquivo', 'ultimo_acesso_usuario')) = 6 then 'OK' else 'FALTA' end
+  union all
+  select 13, 'Portabilidade', 'funcoes/politicas usando auth.* ou storage.* fora do modulo', '0',
+         ((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+            and p.proname not in ('usuario_atual', 'email_atual', 'bucket_fotos', 'arquivo_existe', 'tamanho_arquivo', 'ultimo_acesso_usuario')
+            and (p.prosrc ~ '\mauth\.' or p.prosrc ~ '\mstorage\.'))
+          + (select count(*) from pg_policies where schemaname = 'public' and (coalesce(qual, '') ~ '\mauth\.' or coalesce(with_check, '') ~ '\mauth\.')))::text,
+         case when (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+            and p.proname not in ('usuario_atual', 'email_atual', 'bucket_fotos', 'arquivo_existe', 'tamanho_arquivo', 'ultimo_acesso_usuario')
+            and (p.prosrc ~ '\mauth\.' or p.prosrc ~ '\mstorage\.'))
+          + (select count(*) from pg_policies where schemaname = 'public' and (coalesce(qual, '') ~ '\mauth\.' or coalesce(with_check, '') ~ '\mauth\.')) = 0
+              then 'OK' else 'ATENCAO' end
+  union all
   -- 14. Carga inicial
   select 14, 'Dados', 'unidades', '3', (select count(*) from public.unidades)::text,
          case when (select count(*) from public.unidades) >= 3 then 'OK' else 'FALTA' end

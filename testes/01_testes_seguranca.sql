@@ -293,4 +293,13 @@ do $$ begin
 end $$;
 
 reset role;
+
+-- 20) Arquitetura modular: nada fora do modulo de compatibilidade depende do provedor
+do $$ begin
+  if exists (select 1 from vw_dependencias_provedor where not modulo_compatibilidade) then
+    raise exception 'FALHA 20: dependencia do provedor fora do modulo: %',
+      (select string_agg(nome, ', ') from vw_dependencias_provedor where not modulo_compatibilidade);
+  end if;
+end $$;
+
 select 'TODOS OS TESTES PASSARAM' as resultado;
