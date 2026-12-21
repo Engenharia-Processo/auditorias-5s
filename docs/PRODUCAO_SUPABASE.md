@@ -40,7 +40,7 @@ O site é publicado pelo workflow `.github/workflows/publicar-site.yml` a cada e
 2. Envie o código para `main`. Na aba **Actions**, o workflow "Publicar site" gera e publica.
 3. No Supabase:
    - em **Authentication > URL Configuration**, coloque o endereço do Pages como Site URL;
-   - em **Edge Functions > Secrets**, cadastre `SITE_URL` com o endereço do Pages, sem a barra final e sem o caminho. Exemplo: `https://usuario.github.io`. O CORS compara só a origem.
+   - em **Edge Functions > Secrets**, cadastre `SITE_URL` com o endereço completo do app: `https://engenharia-processo.github.io/auditorias-5s/`. A função usa só a origem para o CORS.
 
 Diferença em relação à Vercel: o GitHub Pages não permite cabeçalhos HTTP próprios. A política de segurança (CSP) continua valendo pela tag `<meta>` em cada página. HSTS e HTTPS são aplicados pelo próprio GitHub. Ficam de fora o bloqueio de abrir o site dentro de outro site (`frame-ancestors` / `X-Frame-Options`) e os cabeçalhos extras (Referrer-Policy, Permissions-Policy). Os dados continuam protegidos do mesmo jeito: quem garante o acesso é o RLS do Supabase, não o servidor do site.
 

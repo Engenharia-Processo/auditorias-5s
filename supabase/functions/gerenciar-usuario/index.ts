@@ -11,13 +11,16 @@
 // Segredos: supabase secrets set SITE_URL=https://seu-app.vercel.app LOGIN_DOMINIO=login.hennings.com.br
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// SITE_URL = endereco completo do app (ex.: https://usuario.github.io/auditorias-5s/).
+// O CORS usa so a origem (protocolo + dominio); o convite por e-mail volta para o endereco completo.
 const SITE_URL = Deno.env.get('SITE_URL') ?? '';
+const SITE_ORIGEM = (() => { try { return new URL(SITE_URL).origin; } catch { return ''; } })();
 const LOGIN_DOMINIO = Deno.env.get('LOGIN_DOMINIO') ?? 'login.hennings.com.br';
 const PERFIS = ['admin', 'admin_local', 'gestor', 'auditor', 'leitor', 'consulta'];
 const PERFIS_ADMIN_LOCAL = ['gestor', 'auditor', 'leitor'];
 
 const cors = {
-  'Access-Control-Allow-Origin': SITE_URL || 'null',
+  'Access-Control-Allow-Origin': SITE_ORIGEM || 'null',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
