@@ -2,7 +2,7 @@
 // Le somente as views publicas (andamento, setores, datas e - quando liberadas
 // pela administracao - as notas). Nada de nomes de pessoas, observacoes ou fotos.
 import { CONFIG } from './config.js';
-import { sb, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
+import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
 
 const raiz = document.getElementById('conteudo');
 const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE'];
@@ -19,7 +19,7 @@ async function iniciar() {
   montarCabecalho();
   Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
   Chart.defaults.color = '#5B6782';
-  const { data, error } = await sb.from('vw_publico_unidades').select('id, nome').order('nome');
+  const { data, error } = await dados.de('vw_publico_unidades').campos('id, nome').ordenar('nome');
   if (error) throw error;
   unidades = data;
   montarTela();
@@ -67,7 +67,7 @@ async function carregar(silencioso = false) {
     const ini = `${desde.getFullYear()}-${String(desde.getMonth() + 1).padStart(2, '0')}-01`;
     const todos = [];
     for (let de = 0; de < 50000; de += 1000) {
-      const { data, error } = await sb.from('vw_publico_setores').select('*').gte('competencia', ini).order('competencia').order('setor').range(de, de + 999);
+      const { data, error } = await dados.de('vw_publico_setores').campos('*').maiorIgual('competencia', ini).ordenar('competencia').ordenar('setor').faixa(de, de + 999);
       if (error) throw error;
       todos.push(...data);
       if (data.length < 1000) break;

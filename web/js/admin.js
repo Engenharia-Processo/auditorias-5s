@@ -1,7 +1,7 @@
 // Administracao: todos os cadastros e parametros do app, sem mexer em codigo.
 // O banco confere tudo de novo (RLS + funcoes); esta tela so organiza.
 import {
-  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
+  dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
   PAPEIS, fmtNota, fmtPontos, fmtData, abrirModal, mostrarDetalheAuditoria,
   fmtCompetencia, competenciaAtual, classeNota,
 } from './comum.js';
@@ -44,7 +44,7 @@ async function iniciar() {
   if (!perfil) return;
   montarCabecalho(perfil, 'admin.html');
   await recarregarUnidades();
-  const [rc, rt] = await Promise.all([sb.rpc('classificacoes_area'), sb.rpc('tipos_auditoria')]);
+  const [rc, rt] = await Promise.all([dados.executar('classificacoes_area'), dados.executar('tipos_auditoria')]);
   classificacoes = rc.data || [];
   tiposAuditoria = rt.data || [];
 
@@ -64,7 +64,7 @@ async function iniciar() {
 }
 
 async function recarregarUnidades() {
-  const { data, error } = await sb.from('unidades').select('id, codigo, nome, ativo, criado_em').order('nome');
+  const { data, error } = await dados.de('unidades').campos('id, codigo, nome, ativo, criado_em').ordenar('nome');
   if (error) throw error;
   unidades = data;
 }
@@ -94,7 +94,6 @@ const seletorPerfil = (valor = 'auditor') => h('select', null,
     .map(([k, v]) => h('option', { value: k, selected: k === valor, disabled: perfil.papel !== 'admin' && !['gestor', 'auditor', 'leitor'].includes(k) }, v)));
 
 async function erroFuncao(e) {
-  try { const corpo = await e.context?.json?.(); if (corpo?.erro) return corpo.erro; } catch { /* ignore */ }
   return mensagemErro(e);
 }
 
@@ -110,7 +109,7 @@ function mostrarSenha(titulo, login, senha) {
 // USUARIOS
 // ---------------------------------------------------------------------
 async function abaUsuarios() {
-  const [r, ra] = await Promise.all([sb.rpc('admin_listar_usuarios'), sb.from('auditores').select('id, nome, usuario_id, ativo').order('nome')]);
+  const [r, ra] = await Promise.all([dados.executar('admin_listar_usuarios'), dados.de('auditores').campos('id, nome, usuario_id, ativo').ordenar('nome')]);
   if (r.error) throw r.error;
   if (ra.error) throw ra.error;
   const usuarios = r.data;
@@ -151,7 +150,7 @@ async function abaUsuarios() {
         email: tipoAcesso.value === 'email' ? email.value.trim() : null,
         auditor: auditorSel.value === 'novo' ? 'novo' : auditorSel.value ? Number(auditorSel.value) : null,
       };
-      const { data, error } = await sb.functions.invoke('gerenciar-usuario', { body: corpo });
+      const { data, error } = await dados.servico('gerenciar-usuario', corpo);
       if (error) { aviso('Usuário não criado: ' + await erroFuncao(error), 'erro', 9000); return; }
       if (data?.senha_temporaria) mostrarSenha('Usuário criado', data.login, data.senha_temporaria);
       else aviso('Convite enviado por e-mail.', 'ok');
@@ -197,7 +196,7 @@ function editarUsuario(u, auditores) {
     h('form', {
       onsubmit: async (ev) => {
         ev.preventDefault();
-        const { error } = await sb.rpc('admin_salvar_usuario', {
+        const { error } = await dados.executar('admin_salvar_usuario', {
           p_id: u.id, p_nome: nome.value.trim(), p_perfil: perfilSel.value, p_ativo: ativo.checked,
           p_unidades: unids.valor(), p_auditor_id: auditorSel.value ? Number(auditorSel.value) : null,
         });
@@ -216,7 +215,7 @@ function editarUsuario(u, auditores) {
       class: 'botao largo', style: null,
       onclick: async () => {
         if (!confirm(`Gerar uma nova senha temporária para ${u.login}?`)) return;
-        const { data, error } = await sb.functions.invoke('gerenciar-usuario', { body: { acao: 'redefinir_senha', usuario_id: u.id } });
+        const { data, error } = await dados.servico('gerenciar-usuario', { acao: 'redefinir_senha', usuario_id: u.id });
         if (error) { aviso(await erroFuncao(error), 'erro'); return; }
         fechar();
         mostrarSenha('Senha redefinida', data.login, data.senha_temporaria);
@@ -229,8 +228,8 @@ function editarUsuario(u, auditores) {
 // ---------------------------------------------------------------------
 async function abaAuditores() {
   const [ra, ru] = await Promise.all([
-    sb.from('auditores').select('id, nome, ativo, criado_em, usuario_id').order('nome'),
-    sb.from('auditores_unidades').select('auditor_id, unidade_id'),
+    dados.de('auditores').campos('id, nome, ativo, criado_em, usuario_id').ordenar('nome'),
+    dados.de('auditores_unidades').campos('auditor_id, unidade_id'),
   ]);
   if (ra.error) throw ra.error;
   const unidadesDe = (id) => (ru.data || []).filter((x) => x.auditor_id === id).map((x) => x.unidade_id);
@@ -244,9 +243,9 @@ async function abaAuditores() {
         ev.preventDefault();
         const escolhidas = unids.valor();
         if (!escolhidas.length) { aviso('Escolha ao menos uma unidade.', 'alerta'); return; }
-        const { data, error } = await sb.from('auditores').insert({ nome: nome.value.trim() }).select('id').single();
+        const { data, error } = await dados.de('auditores').inserir({ nome: nome.value.trim() }).campos('id').um();
         if (error) { aviso(mensagemErro(error), 'erro'); return; }
-        const { error: e2 } = await sb.from('auditores_unidades').insert(escolhidas.map((u) => ({ auditor_id: data.id, unidade_id: u })));
+        const { error: e2 } = await dados.de('auditores_unidades').inserir(escolhidas.map((u) => ({ auditor_id: data.id, unidade_id: u })));
         if (e2) { aviso(mensagemErro(e2), 'erro'); return; }
         aviso('Auditor cadastrado. Vincule-o a um usuário (aba Usuários) para que ele possa registrar auditorias.', 'ok', 7000);
         abaAuditores();
@@ -269,15 +268,15 @@ function editarAuditor(a, atuais) {
   const fechar = abrirModal(`Auditor: ${a.nome}`, h('form', {
     onsubmit: async (ev) => {
       ev.preventDefault();
-      const { error } = await sb.from('auditores').update({ nome: nome.value.trim(), ativo: ativo.checked }).eq('id', a.id);
+      const { error } = await dados.de('auditores').atualizar({ nome: nome.value.trim(), ativo: ativo.checked }).igual('id', a.id);
       if (error) { aviso(mensagemErro(error), 'erro'); return; }
       const novas = unids.valor();
       const gerenciaveis = unidadesAdm().map((u) => u.id);
       const remover = atuais.filter((u) => gerenciaveis.includes(u) && !novas.includes(u));
       const incluir = novas.filter((u) => !atuais.includes(u));
-      for (const u of remover) await sb.from('auditores_unidades').delete().eq('auditor_id', a.id).eq('unidade_id', u);
+      for (const u of remover) await dados.de('auditores_unidades').excluir().igual('auditor_id', a.id).igual('unidade_id', u);
       if (incluir.length) {
-        const { error: e2 } = await sb.from('auditores_unidades').insert(incluir.map((u) => ({ auditor_id: a.id, unidade_id: u })));
+        const { error: e2 } = await dados.de('auditores_unidades').inserir(incluir.map((u) => ({ auditor_id: a.id, unidade_id: u })));
         if (e2) { aviso(mensagemErro(e2), 'erro'); return; }
       }
       aviso('Auditor salvo.', 'ok');
@@ -302,7 +301,7 @@ async function abaUnidades() {
       class: 'cartao',
       onsubmit: async (ev) => {
         ev.preventDefault();
-        const { error } = await sb.from('unidades').insert({ codigo: codigo.value.trim().toUpperCase(), nome: nome.value.trim() });
+        const { error } = await dados.de('unidades').inserir({ codigo: codigo.value.trim().toUpperCase(), nome: nome.value.trim() });
         if (error) { aviso(mensagemErro(error), 'erro'); return; }
         aviso('Unidade cadastrada com a regra padrão de penalização. Ela já aparece nos formulários, filtros, cronograma e painéis.', 'ok', 7000);
         abaUnidades();
@@ -316,11 +315,11 @@ async function abaUnidades() {
           h('button', { class: 'botao botao-leve', onclick: async () => {
             const novo = prompt('Nome da unidade', u.nome);
             if (!novo || novo.trim() === u.nome) return;
-            const { error } = await sb.from('unidades').update({ nome: novo.trim() }).eq('id', u.id);
+            const { error } = await dados.de('unidades').atualizar({ nome: novo.trim() }).igual('id', u.id);
             if (error) aviso(mensagemErro(error), 'erro'); else abaUnidades();
           } }, 'Renomear'),
           h('button', { class: 'botao botao-leve', onclick: async () => {
-            const { error } = await sb.from('unidades').update({ ativo: !u.ativo }).eq('id', u.id);
+            const { error } = await dados.de('unidades').atualizar({ ativo: !u.ativo }).igual('id', u.id);
             if (error) aviso(mensagemErro(error), 'erro'); else abaUnidades();
           } }, u.ativo ? 'Desativar' : 'Ativar'))))))));
 }
@@ -329,7 +328,7 @@ async function abaUnidades() {
 // SETORES (inclui a participacao na regra de penalizacao)
 // ---------------------------------------------------------------------
 async function carregarChecklists() {
-  const { data, error } = await sb.from('perguntas').select('checklist, checklist_nome').eq('ativo', true);
+  const { data, error } = await dados.de('perguntas').campos('checklist, checklist_nome').igual('ativo', true);
   if (error) throw error;
   const m = {};
   for (const x of data) m[x.checklist] = x.checklist_nome;
@@ -338,7 +337,7 @@ async function carregarChecklists() {
 
 async function abaSetores(unidadeInicial) {
   const [s, checklists] = await Promise.all([
-    sb.from('setores').select('id, unidade_id, codigo, nome, checklist, classificacao, responsavel_padrao, participa_penalizacao, ativo').order('nome'),
+    dados.de('setores').campos('id, unidade_id, codigo, nome, checklist, classificacao, responsavel_padrao, participa_penalizacao, ativo').ordenar('nome'),
     carregarChecklists(),
   ]);
   if (s.error) throw s.error;
@@ -380,7 +379,7 @@ function formSetor(x, unidadeId, checklists) {
       ev.preventDefault();
       const reg = { nome: nome.value.trim(), codigo: codigo.value.trim() || null, checklist: checklist.value, classificacao: classif.value,
         responsavel_padrao: resp.value.trim() || null, participa_penalizacao: participa.checked, ativo: ativo.checked };
-      const { error } = x ? await sb.from('setores').update(reg).eq('id', x.id) : await sb.from('setores').insert({ ...reg, unidade_id: unidadeId });
+      const { error } = x ? await dados.de('setores').atualizar(reg).igual('id', x.id) : await dados.de('setores').inserir({ ...reg, unidade_id: unidadeId });
       if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
       aviso('Setor salvo.', 'ok');
       fechar();
@@ -403,9 +402,9 @@ async function abaAreasComuns(unidadeInicial) {
     const uid = Number(filtro.value);
     trocar(lista, carregando());
     const [a, s, p] = await Promise.all([
-      sb.from('areas_comuns').select('id, setor_id, nota_minima, ativo, criado_em, desativado_em').eq('unidade_id', uid),
-      sb.from('setores').select('id, nome, classificacao, ativo').eq('unidade_id', uid).order('nome'),
-      sb.from('parametros_penalizacao').select('nota_minima, pontos, vigencia_inicio').eq('unidade_id', uid).eq('classificacao', 'Áreas Comuns').eq('ativo', true).order('vigencia_inicio', { ascending: false }).limit(1),
+      dados.de('areas_comuns').campos('id, setor_id, nota_minima, ativo, criado_em, desativado_em').igual('unidade_id', uid),
+      dados.de('setores').campos('id, nome, classificacao, ativo').igual('unidade_id', uid).ordenar('nome'),
+      dados.de('parametros_penalizacao').campos('nota_minima, pontos, vigencia_inicio').igual('unidade_id', uid).igual('classificacao', 'Áreas Comuns').igual('ativo', true).ordenar('vigencia_inicio', { desc: true }).limite(1),
     ]);
     if (a.error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(a.error))); return; }
     const setor = (id) => s.data.find((x) => x.id === id);
@@ -428,7 +427,7 @@ async function abaAreasComuns(unidadeInicial) {
         class: 'linha-form', onsubmit: async (ev) => {
           ev.preventDefault();
           if (!novo.value) return;
-          const { error } = await sb.from('setores').update({ classificacao: 'Áreas Comuns' }).eq('id', Number(novo.value));
+          const { error } = await dados.de('setores').atualizar({ classificacao: 'Áreas Comuns' }).igual('id', Number(novo.value));
           if (error) { aviso(mensagemErro(error), 'erro'); return; }
           aviso('Setor classificado como Área Comum.', 'ok');
           desenhar();
@@ -446,7 +445,7 @@ function formArea(x, setor, uid) {
   const fechar = abrirModal(`Área comum: ${setor?.nome ?? ''}`, h('form', {
     onsubmit: async (ev) => {
       ev.preventDefault();
-      const { error } = await sb.from('areas_comuns').update({ nota_minima: minima.value === '' ? null : Number(minima.value), ativo: ativo.checked }).eq('id', x.id);
+      const { error } = await dados.de('areas_comuns').atualizar({ nota_minima: minima.value === '' ? null : Number(minima.value), ativo: ativo.checked }).igual('id', x.id);
       if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
       aviso('Área comum salva. Meses abertos foram recalculados; meses fechados não mudam.', 'ok', 7000);
       fechar();
@@ -465,7 +464,7 @@ async function abaParametros(unidadeInicial) {
   const lista = h('div');
   async function desenhar() {
     const uid = Number(filtro.value);
-    const { data, error } = await sb.from('parametros_penalizacao').select('*').eq('unidade_id', uid).order('vigencia_inicio', { ascending: false });
+    const { data, error } = await dados.de('parametros_penalizacao').campos('*').igual('unidade_id', uid).ordenar('vigencia_inicio', { desc: true });
     if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
     trocar(lista, tabela(['Classificação gatilho', 'Nota mínima', 'Penalização', 'Vigência', 'Situação', ''], data.map((p) => h('tr', null,
       td('Classificação gatilho', p.classificacao), td('Nota mínima', `abaixo de ${fmtNota(p.nota_minima)}`),
@@ -495,8 +494,8 @@ function formParametro(p, uid) {
       ev.preventDefault();
       const reg = { classificacao: classif.value, nota_minima: Number(minima.value), pontos: Number(pontos.value),
         vigencia_inicio: `${inicio.value}-01`, vigencia_fim: fim.value ? `${fim.value}-01` : null, ativo: ativo.checked };
-      const { error } = p ? await sb.from('parametros_penalizacao').update(reg).eq('id', p.id)
-        : await sb.from('parametros_penalizacao').insert({ ...reg, unidade_id: uid });
+      const { error } = p ? await dados.de('parametros_penalizacao').atualizar(reg).igual('id', p.id)
+        : await dados.de('parametros_penalizacao').inserir({ ...reg, unidade_id: uid });
       if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
       aviso('Regra salva. Meses abertos foram recalculados.', 'ok');
       fechar();
@@ -521,11 +520,11 @@ async function abaCronograma(unidadeInicial, mesInicial) {
     const comp = `${mes.value}-01`;
     trocar(saida, carregando());
     const [rs, rc, ra, rau, rcomp] = await Promise.all([
-      sb.from('setores').select('id, nome, classificacao, ativo').eq('unidade_id', uid).order('nome'),
-      sb.from('vw_cronograma').select('*').eq('unidade_id', uid).eq('competencia', comp).order('data_programada'),
-      sb.from('auditores').select('id, nome, ativo').eq('ativo', true).order('nome'),
-      sb.from('auditores_unidades').select('auditor_id').eq('unidade_id', uid),
-      sb.from('competencias').select('status').eq('unidade_id', uid).eq('competencia', comp).maybeSingle(),
+      dados.de('setores').campos('id, nome, classificacao, ativo').igual('unidade_id', uid).ordenar('nome'),
+      dados.de('vw_cronograma').campos('*').igual('unidade_id', uid).igual('competencia', comp).ordenar('data_programada'),
+      dados.de('auditores').campos('id, nome, ativo').igual('ativo', true).ordenar('nome'),
+      dados.de('auditores_unidades').campos('auditor_id').igual('unidade_id', uid),
+      dados.de('competencias').campos('status').igual('unidade_id', uid).igual('competencia', comp).talvezUm(),
     ]);
     for (const r of [rs, rc, ra, rau]) if (r.error) { trocar(saida, h('p', { class: 'erro' }, mensagemErro(r.error))); return; }
     const fechado = rcomp.data?.status === 'fechada';
@@ -585,8 +584,8 @@ function formAgendamento(c, uid, comp, setor, auditores) {
       onsubmit: async (ev) => {
         ev.preventDefault();
         const reg = { data_programada: data.value, auditor_id: Number(auditor.value), observacoes: obs.value.trim() || null };
-        const { error } = c ? await sb.from('cronograma').update(reg).eq('id', c.id)
-          : await sb.from('cronograma').insert({ ...reg, unidade_id: uid, competencia: comp, setor_id: setor.id, tipo_auditoria: tipo.value });
+        const { error } = c ? await dados.de('cronograma').atualizar(reg).igual('id', c.id)
+          : await dados.de('cronograma').inserir({ ...reg, unidade_id: uid, competencia: comp, setor_id: setor.id, tipo_auditoria: tipo.value });
         if (error) { aviso(/duplicate|unique/i.test(error.message) ? 'Este setor já tem esse tipo de auditoria agendado no mês.' : mensagemErro(error), 'erro', 7000); return; }
         aviso(c && c.data_programada !== data.value ? 'Auditoria reagendada.' : 'Agendamento salvo.', 'ok');
         fechar();
@@ -600,7 +599,7 @@ function formAgendamento(c, uid, comp, setor, auditores) {
       onclick: async () => {
         const motivo = prompt('Motivo do cancelamento do agendamento:');
         if (!motivo) return;
-        const { error } = await sb.from('cronograma').update({ status: 'cancelada', observacoes: `${c.observacoes ? c.observacoes + ' | ' : ''}Cancelado: ${motivo}`.slice(0, 1000) }).eq('id', c.id);
+        const { error } = await dados.de('cronograma').atualizar({ status: 'cancelada', observacoes: `${c.observacoes ? c.observacoes + ' | ' : ''}Cancelado: ${motivo}`.slice(0, 1000) }).igual('id', c.id);
         if (error) { aviso(mensagemErro(error), 'erro'); return; }
         aviso('Agendamento cancelado.', 'ok');
         fechar();
@@ -613,7 +612,7 @@ async function gerarCronograma(uid, comp, setores, auditores) {
   // Sugere o auditor do mes anterior para cada setor (pode ser trocado depois)
   const ant = new Date(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)) - 2, 1);
   const compAnt = `${ant.getFullYear()}-${String(ant.getMonth() + 1).padStart(2, '0')}-01`;
-  const { data: anteriores } = await sb.from('cronograma').select('setor_id, auditor_id').eq('unidade_id', uid).eq('competencia', compAnt).neq('status', 'cancelada');
+  const { data: anteriores } = await dados.de('cronograma').campos('setor_id, auditor_id').igual('unidade_id', uid).igual('competencia', compAnt).diferente('status', 'cancelada');
   const dia = h('input', { type: 'number', min: '1', max: '28', value: '10', required: true });
   const modo = h('select', null, h('option', { value: 'anterior' }, 'Repetir o auditor do mês anterior (quando houver)'), h('option', { value: 'padrao' }, 'Usar o auditor escolhido abaixo para todos'));
   const padrao = h('select', null, auditores.map((a) => h('option', { value: a.id }, a.nome)));
@@ -625,7 +624,7 @@ async function gerarCronograma(uid, comp, setores, auditores) {
         const prev = modo.value === 'anterior' ? (anteriores || []).find((x) => x.setor_id === s.id && auditores.some((a) => a.id === x.auditor_id)) : null;
         return { unidade_id: uid, competencia: comp, setor_id: s.id, data_programada: data, auditor_id: prev ? prev.auditor_id : Number(padrao.value), tipo_auditoria: 'Auditoria do Mês' };
       });
-      const { error } = await sb.from('cronograma').insert(linhas);
+      const { error } = await dados.de('cronograma').inserir(linhas);
       if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
       aviso(`${linhas.length} auditoria(s) programada(s). Ajuste datas e auditores na lista, se precisar.`, 'ok', 7000);
       fechar();
@@ -646,10 +645,10 @@ async function abaFechamento(unidadeInicial) {
     const uid = Number(filtro.value);
     trocar(saida, carregando());
     const [rc, ro, rcr, rp] = await Promise.all([
-      sb.from('competencias').select('*').eq('unidade_id', uid).order('competencia', { ascending: false }).limit(24),
-      sb.from('vw_penalizacao_ocorrencias').select('competencia, setor, nota, nota_minima, areas_penalizadas').eq('unidade_id', uid),
-      sb.from('vw_cronograma').select('competencia, situacao').eq('unidade_id', uid).neq('status', 'cancelada'),
-      sb.from('vw_auditorias').select('competencia, tipo_auditoria').eq('unidade_id', uid).eq('tipo_auditoria', 'Auditoria do Mês'),
+      dados.de('competencias').campos('*').igual('unidade_id', uid).ordenar('competencia', { desc: true }).limite(24),
+      dados.de('vw_penalizacao_ocorrencias').campos('competencia, setor, nota, nota_minima, areas_penalizadas').igual('unidade_id', uid),
+      dados.de('vw_cronograma').campos('competencia, situacao').igual('unidade_id', uid).diferente('status', 'cancelada'),
+      dados.de('vw_auditorias').campos('competencia, tipo_auditoria').igual('unidade_id', uid).igual('tipo_auditoria', 'Auditoria do Mês'),
     ]);
     if (rc.error) { trocar(saida, h('p', { class: 'erro' }, mensagemErro(rc.error))); return; }
     const comps = rc.data;
@@ -668,13 +667,13 @@ async function abaFechamento(unidadeInicial) {
           td('', h('div', { class: 'acoes' },
             c.status !== 'fechada' ? h('button', { class: 'botao botao-primario', onclick: () => fecharMes(uid, c.competencia, oc) }, 'Fechar mês') : null,
             h('button', { class: 'botao botao-leve', onclick: async () => {
-              const { error } = await sb.rpc('publicar_resultados', { p_unidade: uid, p_competencia: c.competencia, p_publicar: !c.resultados_publicados });
+              const { error } = await dados.executar('publicar_resultados', { p_unidade: uid, p_competencia: c.competencia, p_publicar: !c.resultados_publicados });
               if (error) aviso(mensagemErro(error), 'erro'); else desenhar();
             } }, c.resultados_publicados ? 'Ocultar notas' : 'Liberar notas'),
             c.status === 'fechada' && perfil.papel === 'admin' ? h('button', { class: 'botao botao-leve', onclick: async () => {
               const motivo = prompt('Motivo da reabertura (fica registrado):');
               if (!motivo) return;
-              const { error } = await sb.rpc('reabrir_competencia', { p_unidade: uid, p_competencia: c.competencia, p_motivo: motivo });
+              const { error } = await dados.executar('reabrir_competencia', { p_unidade: uid, p_competencia: c.competencia, p_motivo: motivo });
               if (error) aviso(mensagemErro(error), 'erro'); else { aviso('Mês reaberto e recalculado.', 'ok'); desenhar(); }
             } }, 'Reabrir') : null)));
       })));
@@ -686,7 +685,7 @@ async function abaFechamento(unidadeInicial) {
       h('p', { class: 'sutil' }, 'Depois de fechado, nenhuma auditoria entra ou é cancelada neste mês, e mudanças de parâmetros não alteram as notas. Só o administrador geral reabre.'),
       h('div', { class: 'checks' }, h('label', null, publicar, 'Liberar as notas no painel público')),
       h('button', { class: 'botao botao-primario largo', onclick: async () => {
-        const { error } = await sb.rpc('fechar_competencia', { p_unidade: uid, p_competencia: comp, p_publicar: publicar.checked });
+        const { error } = await dados.executar('fechar_competencia', { p_unidade: uid, p_competencia: comp, p_publicar: publicar.checked });
         if (error) { aviso(mensagemErro(error), 'erro'); return; }
         aviso('Mês fechado.', 'ok');
         fechar();
@@ -704,8 +703,8 @@ async function abaFechamento(unidadeInicial) {
 // PERGUNTAS
 // ---------------------------------------------------------------------
 async function abaPerguntas(checklistInicial) {
-  const { data, error } = await sb.from('perguntas')
-    .select('id, checklist, checklist_nome, secao, ordem, texto, instrucao, versao, ativo').order('ordem');
+  const { data, error } = await dados.de('perguntas')
+    .campos('id, checklist, checklist_nome, secao, ordem, texto, instrucao, versao, ativo').ordenar('ordem');
   if (error) throw error;
   const checklists = {};
   for (const p of data) checklists[p.checklist] = p.checklist_nome;
@@ -715,7 +714,7 @@ async function abaPerguntas(checklistInicial) {
   const lista = h('div');
 
   async function alternar(p, ativo) {
-    const { error: e } = await sb.from('perguntas').update({ ativo }).eq('id', p.id);
+    const { error: e } = await dados.de('perguntas').atualizar({ ativo }).igual('id', p.id);
     if (e) aviso(mensagemErro(e), 'erro', 7000); else abaPerguntas(p.checklist);
   }
   function desenhar() {
@@ -757,12 +756,12 @@ function formPergunta(p, checklist, checklistNome) {
         secao: secao.value.trim(), ordem: Number(ordem.value), texto: texto.value.trim(), instrucao: instr.value.trim() || null,
         versao: p ? p.versao + 1 : 1 };
       if (p) {
-        const d = await sb.from('perguntas').update({ ativo: false }).eq('id', p.id);
+        const d = await dados.de('perguntas').atualizar({ ativo: false }).igual('id', p.id);
         if (d.error) { aviso(mensagemErro(d.error), 'erro'); return; }
       }
-      const { error } = await sb.from('perguntas').insert(reg);
+      const { error } = await dados.de('perguntas').inserir(reg);
       if (error) {
-        if (p) await sb.from('perguntas').update({ ativo: true }).eq('id', p.id);
+        if (p) await dados.de('perguntas').atualizar({ ativo: true }).igual('id', p.id);
         aviso(mensagemErro(error), 'erro', 7000);
         return;
       }
@@ -788,9 +787,9 @@ async function abaAuditorias() {
     onsubmit: async (ev) => {
       ev.preventDefault();
       trocar(res, carregando());
-      const { data, error } = await sb.from('auditorias')
-        .select('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome)')
-        .eq('numero', Number(numero.value)).maybeSingle();
+      const { data, error } = await dados.de('auditorias')
+        .campos('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome)')
+        .igual('numero', Number(numero.value)).talvezUm();
       if (error || !data) { trocar(res, h('p', { class: 'erro' }, error ? mensagemErro(error) : 'Auditoria não encontrada.')); return; }
       const motivo = h('textarea', { maxlength: '500', rows: '2', required: true, placeholder: 'Motivo do cancelamento' });
       trocar(res, h('div', { class: 'cartao' },
@@ -807,7 +806,7 @@ async function abaAuditorias() {
             onsubmit: async (e2) => {
               e2.preventDefault();
               if (!confirm(`Cancelar a auditoria nº ${data.numero}? Ela sai dos painéis, mas fica registrada. Penalizações ligadas a ela são recalculadas.`)) return;
-              const { error: e } = await sb.rpc('cancelar_auditoria', { p_id: data.id, p_motivo: motivo.value });
+              const { error: e } = await dados.executar('cancelar_auditoria', { p_id: data.id, p_motivo: motivo.value });
               if (e) { aviso(mensagemErro(e), 'erro'); return; }
               aviso('Auditoria cancelada.', 'ok');
               form.requestSubmit();
@@ -824,8 +823,8 @@ async function abaAuditorias() {
 // ---------------------------------------------------------------------
 async function abaRegistro() {
   const [r, u] = await Promise.all([
-    sb.from('registro_acoes').select('id, usuario_id, acao, tabela, registro_id, criado_em').order('criado_em', { ascending: false }).limit(300),
-    sb.rpc('admin_listar_usuarios'),
+    dados.de('registro_acoes').campos('id, usuario_id, acao, tabela, registro_id, criado_em').ordenar('criado_em', { desc: true }).limite(300),
+    dados.executar('admin_listar_usuarios'),
   ]);
   if (r.error) throw r.error;
   const nomes = Object.fromEntries((u.data || []).map((x) => [x.id, x.nome]));

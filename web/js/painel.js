@@ -2,7 +2,7 @@
 // auditores, conformidade anual, recorrencia, penalizacoes e historico.
 // Todos os numeros vem das views do banco, filtradas pela permissao do usuario.
 import {
-  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local, abrirModal,
+  dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local, abrirModal,
   fmtNota, fmtPct, fmtData, fmtPontos, fmtCompetencia, classeNota, mostrarDetalheAuditoria, carregando, mascote, MESES_LONGOS,
 } from './comum.js';
 
@@ -29,11 +29,11 @@ async function iniciar() {
   Chart.defaults.color = '#5B6782';
 
   const [u, s, a, t, c] = await Promise.all([
-    sb.from('unidades').select('id, nome').order('nome'),
-    sb.from('setores').select('id, nome, unidade_id, classificacao').order('nome'),
-    sb.from('auditores').select('id, nome, ativo').order('nome'),
-    sb.rpc('tipos_auditoria'),
-    sb.rpc('classificacoes_area'),
+    dados.de('unidades').campos('id, nome').ordenar('nome'),
+    dados.de('setores').campos('id, nome, unidade_id, classificacao').ordenar('nome'),
+    dados.de('auditores').campos('id, nome, ativo').ordenar('nome'),
+    dados.executar('tipos_auditoria'),
+    dados.executar('classificacoes_area'),
   ]);
   for (const r of [u, s, a, t, c]) if (r.error) throw r.error;
   Object.assign(ref, { unidades: u.data, setores: s.data, auditores: a.data, tipos: t.data || [], classificacoes: c.data || [] });
@@ -124,19 +124,19 @@ function periodo() {
 
 function filtrar(q, campoComp, { auditor = true, tipo = true } = {}) {
   const p = periodo();
-  q = q.gte(campoComp, p.de).lte(campoComp, p.ate);
-  if (el.unidade.value) q = q.eq('unidade_id', Number(el.unidade.value));
-  if (el.setor.value) q = q.eq('setor_id', Number(el.setor.value));
-  if (el.classif.value) q = q.eq('classificacao', el.classif.value);
-  if (auditor && el.auditor.value) q = q.eq('auditor_id', Number(el.auditor.value));
-  if (tipo && el.tipo.value) q = q.eq('tipo_auditoria', el.tipo.value);
+  q = q.maiorIgual(campoComp, p.de).menorIgual(campoComp, p.ate);
+  if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+  if (el.setor.value) q = q.igual('setor_id', Number(el.setor.value));
+  if (el.classif.value) q = q.igual('classificacao', el.classif.value);
+  if (auditor && el.auditor.value) q = q.igual('auditor_id', Number(el.auditor.value));
+  if (tipo && el.tipo.value) q = q.igual('tipo_auditoria', el.tipo.value);
   return q;
 }
 
 async function buscarTudo(montar) {
   const linhas = [];
   for (let de = 0; de < 200000; de += LOTE) {
-    const { data, error } = await montar().range(de, de + LOTE - 1);
+    const { data, error } = await montar().faixa(de, de + LOTE - 1);
     if (error) throw error;
     linhas.push(...data);
     if (data.length < LOTE) break;
@@ -151,13 +151,13 @@ async function atualizar(silencioso = false) {
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
     const [aud, perg, crono, pen, oc] = await Promise.all([
-      buscarTudo(() => filtrar(sb.from('vw_auditorias').select('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status'), 'competencia')
-        .order('data_auditoria', { ascending: false }).order('numero', { ascending: false })),
-      buscarTudo(() => filtrar(sb.from('vw_conformidade_perguntas').select('unidade_id, unidade, setor_id, setor, classificacao, checklist, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').order('pergunta_id')),
+      buscarTudo(() => filtrar(dados.de('vw_auditorias').campos('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status'), 'competencia')
+        .ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true })),
+      buscarTudo(() => filtrar(dados.de('vw_conformidade_perguntas').campos('unidade_id, unidade, setor_id, setor, classificacao, checklist, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').ordenar('pergunta_id')),
       perfil.papel === 'consulta' ? Promise.resolve([])
-        : buscarTudo(() => { let q = filtrar(sb.from('vw_cronograma').select('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao'), 'competencia'); if (el.status.value) q = q.eq('situacao', el.status.value); return q.order('id'); }),
-      buscarTudo(() => filtrar(sb.from('vw_penalizacoes').select('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).order('id')),
-      buscarTudo(() => { let q = sb.from('vw_penalizacao_ocorrencias').select('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.gte('competencia', p.de).lte('competencia', p.ate); if (el.unidade.value) q = q.eq('unidade_id', Number(el.unidade.value)); return q.order('id'); }),
+        : buscarTudo(() => { let q = filtrar(dados.de('vw_cronograma').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao'), 'competencia'); if (el.status.value) q = q.igual('situacao', el.status.value); return q.ordenar('id'); }),
+      buscarTudo(() => filtrar(dados.de('vw_penalizacoes').campos('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).ordenar('id')),
+      buscarTudo(() => { let q = dados.de('vw_penalizacao_ocorrencias').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('id'); }),
     ]);
     D = { aud, perg, crono, pen, oc };
     desenhar();
@@ -446,7 +446,7 @@ async function ocorrenciasPergunta(perguntaId, p) {
   const ids = D.aud.map((a) => a.id);
   const linhas = [];
   for (let i = 0; i < ids.length && linhas.length < 200; i += 150) {
-    const { data, error } = await sb.from('respostas').select('auditoria_id, observacao').eq('pergunta_id', perguntaId).eq('resultado', 'NC').in('auditoria_id', ids.slice(i, i + 150));
+    const { data, error } = await dados.de('respostas').campos('auditoria_id, observacao').igual('pergunta_id', perguntaId).igual('resultado', 'NC').em('auditoria_id', ids.slice(i, i + 150));
     if (error) { trocar(corpo, h('p', { class: 'erro' }, mensagemErro(error))); return; }
     linhas.push(...data);
   }

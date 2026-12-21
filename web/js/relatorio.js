@@ -2,7 +2,7 @@
 // Organizado por unidade > setor > auditoria > pergunta. As fotos ficam sempre
 // com a sua auditoria e pergunta (nunca misturadas). Imprime ou salva em PDF.
 import {
-  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
+  dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, fmtCompetencia, classeNota, carregando, mascote, urlsAssinadas, galeria, MESES_LONGOS,
 } from './comum.js';
 
@@ -20,10 +20,10 @@ async function iniciar() {
   montarCabecalho(perfil, 'relatorio.html');
 
   const [u, s, t, c] = await Promise.all([
-    sb.from('unidades').select('id, nome').order('nome'),
-    sb.from('setores').select('id, nome, unidade_id, classificacao').order('nome'),
-    sb.rpc('tipos_auditoria'),
-    sb.rpc('classificacoes_area'),
+    dados.de('unidades').campos('id, nome').ordenar('nome'),
+    dados.de('setores').campos('id, nome, unidade_id, classificacao').ordenar('nome'),
+    dados.executar('tipos_auditoria'),
+    dados.executar('classificacoes_area'),
   ]);
   for (const r of [u, s, t, c]) if (r.error) throw r.error;
   const unidades = u.data.filter((x) => perfil.podeVerDetalhe(x.id));
@@ -97,20 +97,20 @@ function intervalo() {
 
 function aplicar(q, campoComp = 'competencia') {
   const p = intervalo();
-  q = q.gte(campoComp, p.de).lte(campoComp, p.ate);
-  if (el.unidade.value) q = q.eq('unidade_id', Number(el.unidade.value));
-  if (el.setor.value) q = q.eq('setor_id', Number(el.setor.value));
+  q = q.maiorIgual(campoComp, p.de).menorIgual(campoComp, p.ate);
+  if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+  if (el.setor.value) q = q.igual('setor_id', Number(el.setor.value));
   return q;
 }
 
 async function buscarAuditorias() {
   const linhas = [];
   for (let de = 0; de < 10000; de += 200) {
-    let q = aplicar(sb.from('auditorias')
-      .select('id, numero, unidade_id, setor_id, data_auditoria, competencia, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome, classificacao), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
-      .is('cancelada_em', null)).order('competencia').order('data_auditoria').order('numero');
-    if (el.tipo.value) q = q.eq('tipo_auditoria', el.tipo.value);
-    const { data, error } = await q.range(de, de + 199);
+    let q = aplicar(dados.de('auditorias')
+      .campos('id, numero, unidade_id, setor_id, data_auditoria, competencia, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome, classificacao), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
+      .nulo('cancelada_em')).ordenar('competencia').ordenar('data_auditoria').ordenar('numero');
+    if (el.tipo.value) q = q.igual('tipo_auditoria', el.tipo.value);
+    const { data, error } = await q.faixa(de, de + 199);
     if (error) throw error;
     linhas.push(...data);
     if (data.length < 200) break;
@@ -135,9 +135,9 @@ async function gerar() {
     const auds = await buscarAuditorias();
     const ids = auds.map((a) => a.id);
     const [imagens, penal, ocorr] = await Promise.all([
-      el.fotos.checked ? emLotes(ids, (lote) => sb.from('imagens').select('auditoria_id, pergunta_id, caminho, legenda, criado_em').in('auditoria_id', lote).order('criado_em')) : Promise.resolve([]),
-      emLotes(ids, (lote) => sb.from('vw_penalizacoes').select('auditoria_id, unidade, competencia, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status').in('auditoria_id', lote)),
-      (async () => { const { data, error } = await aplicar(sb.from('vw_penalizacao_ocorrencias').select('unidade, competencia, setor, nota, nota_minima, areas_penalizadas, competencia_status')); if (error) throw error; return data; })(),
+      el.fotos.checked ? emLotes(ids, (lote) => dados.de('imagens').campos('auditoria_id, pergunta_id, caminho, legenda, criado_em').em('auditoria_id', lote).ordenar('criado_em')) : Promise.resolve([]),
+      emLotes(ids, (lote) => dados.de('vw_penalizacoes').campos('auditoria_id, unidade, competencia, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status').em('auditoria_id', lote)),
+      (async () => { const { data, error } = await aplicar(dados.de('vw_penalizacao_ocorrencias').campos('unidade, competencia, setor, nota, nota_minima, areas_penalizadas, competencia_status')); if (error) throw error; return data; })(),
     ]);
     const urls = imagens.length ? await urlsAssinadas(imagens.map((i) => i.caminho), 3600) : {};
     desenhar(auds, imagens, penal, ocorr, urls);

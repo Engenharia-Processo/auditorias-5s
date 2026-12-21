@@ -1,20 +1,44 @@
 // Build de producao: junta e minifica o JavaScript e o CSS em dist/.
 // - Remove comentarios, nomes internos e console.* do codigo
 // - Nao gera sourcemaps (o codigo original nao vai para o navegador)
-// - Injeta SUPABASE_URL e SUPABASE_ANON_KEY das variaveis de ambiente
-// Uso: SUPABASE_URL=... SUPABASE_ANON_KEY=... node scripts/build.mjs
+// - Injeta a configuracao central (provedores, URL publica, chave publica)
+//   a partir das variaveis de ambiente (ver .env.example e docs/CONFIGURACAO.md)
+// - Confere a separacao em camadas antes de gerar (scripts/verificar_camadas.mjs)
+// Uso: DATABASE_URL=... DATABASE_PUBLIC_KEY=... node scripts/build.mjs
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { verificarCamadas } from './verificar_camadas.mjs';
 
-const url = process.env.SUPABASE_URL;
-const chave = process.env.SUPABASE_ANON_KEY;
+const env = process.env;
+// Nomes antigos (SUPABASE_URL / SUPABASE_ANON_KEY) continuam aceitos
+const cfg = {
+  DATABASE_PROVIDER: env.DATABASE_PROVIDER || 'supabase',
+  DATABASE_URL: env.DATABASE_URL || env.SUPABASE_URL,
+  DATABASE_PUBLIC_KEY: env.DATABASE_PUBLIC_KEY || env.SUPABASE_ANON_KEY,
+  DATABASE_SCHEMA: env.DATABASE_SCHEMA || 'public',
+  STORAGE_PROVIDER: env.STORAGE_PROVIDER || env.DATABASE_PROVIDER || 'supabase',
+  STORAGE_BUCKET: env.STORAGE_BUCKET || 'fotos',
+  AUTH_PROVIDER: env.AUTH_PROVIDER || env.DATABASE_PROVIDER || 'supabase',
+};
+const url = cfg.DATABASE_URL;
+const chave = cfg.DATABASE_PUBLIC_KEY;
 if (!url || !chave) {
-  console.error('Defina SUPABASE_URL e SUPABASE_ANON_KEY (Vercel > Settings > Environment Variables).');
+  console.error('Defina DATABASE_URL e DATABASE_PUBLIC_KEY (Vercel > Settings > Environment Variables). Veja .env.example.');
+  process.exit(1);
+}
+if (/^postgres(ql)?:\/\//i.test(url)) {
+  console.error('ERRO: DATABASE_URL do front e a URL PUBLICA da API, nunca a conexao direta do banco (postgres://).');
   process.exit(1);
 }
 if (/service_role/.test(Buffer.from((chave.split('.')[1] || ''), 'base64').toString()) || chave.startsWith('sb_secret_')) {
   console.error('ERRO: a chave informada e a service_role/secret. Use a chave anon/publishable.');
+  process.exit(1);
+}
+
+const problemas = verificarCamadas();
+if (problemas.length) {
+  console.error('Separacao de camadas violada:\n - ' + problemas.join('\n - '));
   process.exit(1);
 }
 
@@ -37,10 +61,7 @@ const js = await build({
   target: ['es2020', 'safari15', 'chrome90', 'firefox90'],
   sourcemap: false,
   metafile: true,
-  define: {
-    __SUPABASE_URL__: JSON.stringify(url),
-    __SUPABASE_ANON_KEY__: JSON.stringify(chave),
-  },
+  define: Object.fromEntries(Object.entries(cfg).map(([k, v]) => [`__${k}__`, JSON.stringify(v)])),
 });
 
 // CSS minificado

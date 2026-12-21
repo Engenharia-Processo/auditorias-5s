@@ -1,15 +1,14 @@
-// Funcoes compartilhadas: cliente Supabase, login, perfil, elementos de tela.
+// Funcoes compartilhadas de tela: login, perfil, elementos, formatacao.
+// Nao conhece o banco: usa os servicos (servicos/dados, arquivos, autenticacao).
 // Regra de seguranca do front: nenhum dado vindo do banco e inserido como HTML.
 // Tudo passa por h(), que usa textContent.
 import { CONFIG } from './config.js';
 
-if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-  throw new Error('Biblioteca do Supabase nao carregou (vendor/supabase.js).');
-}
+import { dados } from './servicos/dados.js';
+import { arquivos } from './servicos/arquivos.js';
+import { autenticacao } from './servicos/autenticacao.js';
 
-export const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
-});
+export { dados, arquivos, autenticacao };
 
 export const PAPEIS = {
   admin: 'Administrador geral',
@@ -95,9 +94,10 @@ export function aviso(msg, tipo = 'info', ms = 5000) {
 
 export function mensagemErro(e) {
   const m = (e && (e.message || e.error_description || e.msg)) || String(e || 'Erro desconhecido');
-  if (/JWT expired|invalid JWT|Sessao expirada/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão com a internet ou com o servidor.';
-  if (/permission denied|row-level security/i.test(m)) return 'Você não tem permissão para esta ação.';
+  const c = e && e.codigo;
+  if (c === 'sessao_expirada' || /JWT expired|invalid JWT|Sessao expirada/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
+  if (c === 'sem_conexao' || /Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão com a internet ou com o servidor.';
+  if (c === 'sem_permissao' || /permission denied|row-level security/i.test(m)) return 'Você não tem permissão para esta ação.';
   return m;
 }
 
@@ -172,13 +172,13 @@ function montarPerfil(p) {
 
 // Garante usuario logado, ativo e com perfil. Renderiza login/troca de senha se preciso.
 export async function exigirLogin(raiz, papeisPermitidos) {
-  const { data: { session } } = await sb.auth.getSession();
+  const session = await autenticacao.sessao();
   if (!session) { telaLogin(raiz); return null; }
   document.body.classList.remove('pagina-login');
 
-  const { data, error } = await sb.rpc('meu_perfil');
+  const { data, error } = await dados.executar('meu_perfil');
   if (error) {
-    if (/JWT|expired|401/i.test(error.message || '')) { await sb.auth.signOut(); telaLogin(raiz); return null; }
+    if (error.codigo === 'sessao_expirada') { await autenticacao.sair(); telaLogin(raiz); return null; }
     throw error;
   }
   const linha = Array.isArray(data) ? data[0] : data;
@@ -206,21 +206,19 @@ export async function exigirLogin(raiz, papeisPermitidos) {
 
   // Registra o acesso uma vez por sessao do navegador
   try {
-    if (sessionStorage.getItem('5s:acesso') !== session.user.id) {
-      sessionStorage.setItem('5s:acesso', session.user.id);
-      sb.rpc('registrar_acesso');
+    if (sessionStorage.getItem('5s:acesso') !== session.usuarioId) {
+      sessionStorage.setItem('5s:acesso', session.usuarioId);
+      dados.executar('registrar_acesso');
     }
   } catch { /* navegador sem sessionStorage */ }
 
-  sb.auth.onAuthStateChange((evento) => {
-    if (evento === 'SIGNED_OUT') location.replace(location.pathname);
-  });
+  autenticacao.aoSair(() => location.replace(location.pathname));
   return perfil;
 }
 
 export async function sair() {
   try { sessionStorage.removeItem('5s:acesso'); } catch { /* ignore */ }
-  await sb.auth.signOut();
+  await autenticacao.sair();
   location.replace(location.pathname);
 }
 
@@ -228,11 +226,6 @@ function urlRetorno() {
   return location.origin + location.pathname;
 }
 
-// Usuario sem "@" vira o e-mail interno do login (nome + cracha)
-function emailDoLogin(usuario) {
-  const u = usuario.trim().toLowerCase();
-  return u.includes('@') ? u : `${u}@${CONFIG.LOGIN_DOMINIO}`;
-}
 
 function telaLogin(raiz) {
   const status = h('p', { class: 'status', role: 'status' });
@@ -249,7 +242,7 @@ function telaLogin(raiz) {
         ev.preventDefault();
         botao.disabled = true;
         trocar(status, 'Entrando...');
-        const { error } = await sb.auth.signInWithPassword({ email: emailDoLogin(usuario.value), password: senha.value });
+        const { error } = await autenticacao.entrarComSenha(usuario.value, senha.value);
         senha.value = '';
         botao.disabled = false;
         if (error) trocar(status, 'Usuário ou senha incorretos.');
@@ -263,9 +256,7 @@ function telaLogin(raiz) {
     outros.push(h('button', {
       class: 'botao largo',
       onclick: async () => {
-        const { error } = await sb.auth.signInWithOAuth({
-          provider: 'azure', options: { scopes: 'email openid profile', redirectTo: urlRetorno() },
-        });
+        const { error } = await autenticacao.entrarComMicrosoft(urlRetorno());
         if (error) trocar(status, mensagemErro(error));
       },
     }, 'Entrar com conta Microsoft'));
@@ -277,8 +268,8 @@ function telaLogin(raiz) {
       onsubmit: async (ev) => {
         ev.preventDefault();
         trocar(status, 'Enviando...');
-        // shouldCreateUser: false -> so e-mails ja cadastrados recebem o link
-        await sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: false, emailRedirectTo: urlRetorno() } });
+        // so e-mails ja cadastrados recebem o link (o provedor nao cria usuarios)
+        await autenticacao.enviarLinkAcesso(email.value, urlRetorno());
         trocar(status, 'Se o e-mail estiver cadastrado, você vai receber um link de acesso.');
       },
     }, h('label', null, 'Receber link de acesso por e-mail', email),
@@ -317,10 +308,10 @@ function telaTrocarSenha(raiz, perfil) {
           trocar(status, 'Use ao menos 8 caracteres, com letras e números.'); return;
         }
         trocar(status, 'Salvando...');
-        const { error } = await sb.auth.updateUser({ password: s1.value });
+        const { error } = await autenticacao.trocarSenha(s1.value);
         s1.value = ''; s2.value = '';
         if (error) { trocar(status, /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da temporária.' : 'Não foi possível salvar a senha.'); return; }
-        await sb.rpc('confirmar_troca_senha');
+        await dados.executar('confirmar_troca_senha');
         location.reload();
       },
     }, h('label', null, 'Nova senha', s1), h('label', null, 'Repita a nova senha', s2),
@@ -372,13 +363,7 @@ export function abrirModal(titulo, conteudo) {
 // Fotos: links temporarios (5 min) em lote, so para quem pode ver
 // ---------------------------------------------------------------------
 export async function urlsAssinadas(caminhos, segundos = 300) {
-  const mapa = {};
-  for (let i = 0; i < caminhos.length; i += 100) {
-    const lote = caminhos.slice(i, i + 100);
-    const { data } = await sb.storage.from('fotos').createSignedUrls(lote, segundos);
-    for (const x of data || []) if (x.signedUrl) mapa[x.path] = x.signedUrl;
-  }
-  return mapa;
+  return arquivos.urlsTemporarias(caminhos, segundos);
 }
 
 export function galeria(imagens, urls) {
@@ -401,11 +386,11 @@ export async function mostrarDetalheAuditoria(id) {
   const corpo = h('div', null, carregando());
   abrirModal('Detalhe da auditoria', corpo);
   const [ra, ri, rp] = await Promise.all([
-    sb.from('auditorias')
-      .select('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
-      .eq('id', id).maybeSingle(),
-    sb.from('imagens').select('pergunta_id, caminho, legenda, criado_em').eq('auditoria_id', id).order('criado_em'),
-    sb.from('vw_penalizacoes').select('causas, pontos, nota_minima_regra, classificacao_gatilho, competencia_status').eq('auditoria_id', id),
+    dados.de('auditorias')
+      .campos('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
+      .igual('id', id).talvezUm(),
+    dados.de('imagens').campos('pergunta_id, caminho, legenda, criado_em').igual('auditoria_id', id).ordenar('criado_em'),
+    dados.de('vw_penalizacoes').campos('causas, pontos, nota_minima_regra, classificacao_gatilho, competencia_status').igual('auditoria_id', id),
   ]);
   const a = ra.data;
   if (ra.error || !a) { trocar(corpo, h('p', null, ra.error ? mensagemErro(ra.error) : 'Auditoria não encontrada.')); return; }

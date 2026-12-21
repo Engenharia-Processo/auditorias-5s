@@ -1,10 +1,11 @@
 // Fluxo de auditoria: unidade -> setor -> (historico) -> tipo/responsavel -> formulario -> envio
 import { CONFIG } from './config.js';
 import {
-  sb, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
+  dados, arquivos, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, classeNota, mostrarDetalheAuditoria, mascote, carregando, fmtCompetencia, competenciaAtual,
 } from './comum.js';
 import { rascunho } from './rascunho.js';
+import { contarResultados, calcularNota, validarAuditoria, MAX_FOTOS_POR_PERGUNTA } from './regras/index.js';
 
 const raiz = document.getElementById('conteudo');
 let perfil;
@@ -20,8 +21,8 @@ async function iniciar() {
   montarCabecalho(perfil, 'index.html');
 
   const [u, t] = await Promise.all([
-    sb.from('unidades').select('id, nome').eq('ativo', true).order('nome'),
-    sb.rpc('tipos_auditoria'),
+    dados.de('unidades').campos('id, nome').igual('ativo', true).ordenar('nome'),
+    dados.executar('tipos_auditoria'),
   ]);
   if (u.error) throw u.error;
   if (t.error) throw t.error;
@@ -62,10 +63,10 @@ async function telaSetores(unidade) {
   trocar(raiz, carregando('Carregando setores...'));
   const comp = competenciaAtual();
   const [rs, rc] = await Promise.all([
-    sb.from('setores').select('id, nome, codigo, checklist, responsavel_padrao, classificacao')
-      .eq('unidade_id', unidade.id).eq('ativo', true).order('nome'),
-    sb.from('vw_cronograma').select('id, setor_id, setor, data_programada, auditor_id, auditor, tipo_auditoria, situacao')
-      .eq('unidade_id', unidade.id).eq('competencia', comp).neq('status', 'cancelada').order('data_programada'),
+    dados.de('setores').campos('id, nome, codigo, checklist, responsavel_padrao, classificacao')
+      .igual('unidade_id', unidade.id).igual('ativo', true).ordenar('nome'),
+    dados.de('vw_cronograma').campos('id, setor_id, setor, data_programada, auditor_id, auditor, tipo_auditoria, situacao')
+      .igual('unidade_id', unidade.id).igual('competencia', comp).diferente('status', 'cancelada').ordenar('data_programada'),
   ]);
   if (rs.error) { trocar(raiz, h('p', { class: 'erro' }, mensagemErro(rs.error))); return; }
   const data = rs.data;
@@ -121,7 +122,7 @@ async function telaSetores(unidade) {
 let cacheChecklist;
 async function carregarNomesChecklist() {
   if (cacheChecklist) return cacheChecklist;
-  const { data } = await sb.from('perguntas').select('checklist, checklist_nome').eq('ativo', true);
+  const { data } = await dados.de('perguntas').campos('checklist, checklist_nome').igual('ativo', true);
   cacheChecklist = {};
   for (const p of data || []) cacheChecklist[p.checklist] = p.checklist_nome;
   return cacheChecklist;
@@ -135,8 +136,8 @@ function normalizar(t) {
 // 3. Setor: ultimas auditorias + nova auditoria
 // ---------------------------------------------------------------------
 async function telaSetor(unidade, setor, nomeChecklist) {
-  const { data: ags } = await sb.from('vw_cronograma').select('id, data_programada, auditor, tipo_auditoria, situacao, status')
-    .eq('setor_id', setor.id).eq('competencia', competenciaAtual()).in('status', ['agendada', 'em_andamento']).order('data_programada');
+  const { data: ags } = await dados.de('vw_cronograma').campos('id, data_programada, auditor, tipo_auditoria, situacao, status')
+    .igual('setor_id', setor.id).igual('competencia', competenciaAtual()).em('status', ['agendada', 'em_andamento']).ordenar('data_programada');
   const agendamento = (ags || [])[0] || null;
   const inicio = new Date();
   inicio.setMonth(inicio.getMonth() - CONFIG.HISTORICO_MESES, 1);
@@ -165,10 +166,10 @@ async function telaSetor(unidade, setor, nomeChecklist) {
     h('h2', null, 'Últimas auditorias'),
     lista);
 
-  const { data, error } = await sb.from('auditorias')
-    .select('id, numero, tipo_auditoria, criado_em, responsavel, nota_final, auditores(nome)')
-    .eq('setor_id', setor.id).is('cancelada_em', null).gte('data_auditoria', desde)
-    .order('criado_em', { ascending: false }).limit(CONFIG.HISTORICO_LIMITE);
+  const { data, error } = await dados.de('auditorias')
+    .campos('id, numero, tipo_auditoria, criado_em, responsavel, nota_final, auditores(nome)')
+    .igual('setor_id', setor.id).nulo('cancelada_em').maiorIgual('data_auditoria', desde)
+    .ordenar('criado_em', { desc: true }).limite(CONFIG.HISTORICO_LIMITE);
   if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
   trocar(lista, data.length ? data.map((a) =>
     h('button', { class: 'item-historico', onclick: () => mostrarDetalheAuditoria(a.id) },
@@ -192,13 +193,13 @@ async function telaInicioFormulario(unidade, setor, agendamento = null) {
     return;
   }
   trocar(raiz, carregando('Montando o formulário...'));
-  const { data: perguntas, error } = await sb.from('perguntas')
-    .select('id, secao, ordem, texto, instrucao')
-    .eq('checklist', setor.checklist).eq('ativo', true).order('ordem');
+  const { data: perguntas, error } = await dados.de('perguntas')
+    .campos('id, secao, ordem, texto, instrucao')
+    .igual('checklist', setor.checklist).igual('ativo', true).ordenar('ordem');
   if (error) { trocar(raiz, h('p', { class: 'erro' }, mensagemErro(error))); return; }
   if (!perguntas.length) { trocar(raiz, h('p', { class: 'erro' }, 'Este checklist não tem perguntas ativas.')); return; }
   const salvo = await rascunho.ler(chaveRascunho(setor));
-  if (agendamento?.id) sb.rpc('iniciar_agendamento', { p_cronograma: agendamento.id });
+  if (agendamento?.id) dados.executar('iniciar_agendamento', { p_cronograma: agendamento.id });
   telaFormulario(unidade, setor, perguntas, salvo, agendamento || (salvo?.agendamento ?? null));
 }
 
@@ -240,12 +241,9 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
   }
 
   function atualizarProgresso() {
-    let c = 0; let nc = 0; let na = 0; let fotos = 0;
-    for (const e of estado.values()) {
-      if (e.resultado === 'C') c++; else if (e.resultado === 'NC') nc++; else if (e.resultado === 'NA') na++;
-      fotos += e.fotos.length;
-    }
-    const parcial = c + nc > 0 ? Math.round((c / (c + nc)) * 10 * 1000) / 1000 : null;
+    const { c, nc, na } = contarResultados([...estado.values()]);
+    const fotos = [...estado.values()].reduce((s, e) => s + e.fotos.length, 0);
+    const parcial = calcularNota(c, nc);
     trocar(progresso,
       h('span', null, `${c + nc + na} de ${perguntas.length} respondidas · ${fotos} foto(s)`),
       h('span', null, 'Nota parcial: ', h('strong', { class: classeNota(parcial) }, fmtNota(parcial))));
@@ -392,7 +390,8 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
     }
     const semEvidencia = perguntas.filter((p) => {
       const e = estado.get(p.id);
-      return e.resultado === 'NC' && !e.fotos.length && !e.observacao.trim();
+      return validarAuditoria({ tipo: selTipo.value, responsavel: 'x', perguntas: [p],
+        respostas: [{ pergunta_id: p.id, resultado: e.resultado, observacao: e.observacao, qtd_fotos: e.fotos.length }] }).length > 0;
     });
     if (semEvidencia.length) {
       aviso(`Itens 'Não conforme' sem foto nem observação: ${semEvidencia.map((p) => p.ordem).join(', ')}.`, 'alerta', 8000);
@@ -409,10 +408,7 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
     for (const p of perguntas) for (const f of estado.get(p.id).fotos) fila.push({ p, f });
     let feitas = 0;
     const enviarUma = async ({ p, f }) => {
-      const caminho = `${unidade.id}/${id}/${p.id}/${f.id}.jpg`;
-      const { error } = await sb.storage.from('fotos').upload(caminho, f.blob, { contentType: 'image/jpeg', upsert: false });
-      if (error && !/exists|duplicate|409/i.test(`${error.message} ${error.statusCode ?? ''}`)) throw error;
-      f.caminho = caminho;
+      f.caminho = await arquivos.enviarFoto(arquivos.caminhoFoto({ unidadeId: unidade.id, auditoriaId: id, perguntaId: p.id, fotoId: f.id }), f.blob);
       feitas++;
       btnEnviar.textContent = `Enviando fotos ${feitas} de ${fila.length}...`;
     };
@@ -420,7 +416,7 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
 
     // 2. Grava a auditoria; o banco valida, calcula nota e penalizacoes
     btnEnviar.textContent = 'Calculando a nota...';
-    const { data, error } = await sb.rpc('registrar_auditoria', {
+    const { data, error } = await dados.executar('registrar_auditoria', {
       dados: {
         id, unidade_id: unidade.id, setor_id: setor.id, tipo_auditoria: selTipo.value, cronograma_id: agendamento?.id ?? null,
         responsavel: inResp.value.trim(), observacoes: inObs.value.trim() || null,
@@ -449,14 +445,14 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
   salvarRascunho();
 }
 
-const MAX_FOTOS = 20;
+const MAX_FOTOS = MAX_FOTOS_POR_PERGUNTA;
 
 // ---------------------------------------------------------------------
 // 5. Resultado final (mesmos numeros gravados no banco)
 // ---------------------------------------------------------------------
 async function telaResultado(unidade, setor, r) {
-  const { data: pen } = await sb.from('vw_penalizacoes')
-    .select('causas, pontos, nota_minima_regra, classificacao_gatilho').eq('auditoria_id', r.auditoria_id);
+  const { data: pen } = await dados.de('vw_penalizacoes')
+    .campos('causas, pontos, nota_minima_regra, classificacao_gatilho').igual('auditoria_id', r.auditoria_id);
   const penalizacoes = pen || [];
   const aberto = r.competencia_status !== 'fechada';
   trocar(raiz,
