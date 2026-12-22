@@ -479,7 +479,7 @@ function ajustarNota(id, a, opcoes) {
   const nota = h('input', { type: 'number', min: '0', max: '10', step: '0.001', required: true, value: String(a.nota), 'aria-label': 'Nova nota' });
   const motivo = h('textarea', { required: true, minlength: '10', maxlength: '1000', rows: '4', placeholder: 'Explique o motivo do ajuste (mínimo 10 caracteres)', 'aria-label': 'Justificativa' });
   const fechar = abrirModal(`Ajustar nota · auditoria nº ${a.numero}`, h('form', {
-    class: 'form-grade',
+    class: 'form-ajuste',
     onsubmit: async (ev) => {
       ev.preventDefault();
       const b = ev.submitter; if (b) b.disabled = true;
