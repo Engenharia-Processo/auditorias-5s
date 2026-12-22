@@ -1,5 +1,15 @@
 # Registro de alterações
 
+## 1.8.0 - Compartilhamento do aplicativo
+
+Só a inclusão pedida; login, cadastros, permissões, painéis, formulários, indicadores, gráficos, filtros e regras não mudaram.
+
+- **Admin > Compartilhamento** (só o Administrador Mestre): campo para o endereço oficial do aplicativo, botões Salvar link, Copiar link e Compartilhar aplicativo, e o link cadastrado com data e responsável.
+- Validações: não salva vazio nem endereço inválido (exige endereço completo, `https://` ou `http://`); avisa quando não há link; o servidor confere de novo.
+- Compartilhar usa o recurso do aparelho (WhatsApp, Teams, e-mail no celular); onde não existe, copia o link e avisa.
+- O link fica guardado no banco até o Mestre trocar; cada troca vai para o Registro de ações com o antes e o depois.
+- O link não libera nada: quem o abre passa pelo login e só vê o que as permissões dele permitem.
+
 ## 1.7.0 - Correção de respostas, permissões de conferência, autoauditoria igual à oficial e Limpar filtros
 
 Só os ajustes pedidos; fórmulas, pesos, critérios de N/A e de penalização foram preservados.

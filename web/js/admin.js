@@ -36,8 +36,10 @@ const ABAS = [
   ['registro', 'Registro de ações', abaRegistro, ['seguranca.visualizar']],
   ['backups', 'Backups', abaBackups, ['seguranca.administrar']],
   ['versoes', 'Versões', abaVersoes, null],
+  ['compartilhamento', 'Compartilhamento', abaCompartilhamento, 'mestre'],
 ];
-const abaLiberada = (a) => !a[3] || perfil.podeAlguma(a[3]);
+// 'mestre' = so o Administrador Mestre ve a aba
+const abaLiberada = (a) => (a[3] === 'mestre' ? perfil.mestre : !a[3] || perfil.podeAlguma(a[3]));
 
 // Unidades autorizadas para o usuario (Mestre: todas). O banco confere a permissao de cada acao.
 const unidadesAdm = () => unidades.filter((u) => perfil.mestre || perfil.unidades.includes(u.id));
@@ -1515,3 +1517,80 @@ async function abaVersoes() {
         td('Versão', h('strong', null, x.versao)), td('Data', fmtData(x.lancada_em)), h('td', { class: 'texto-longo', 'data-rotulo': 'O que mudou' }, x.descricao),
         td('Migration do banco', x.migration || '—'), td('Aplicada neste ambiente', fmtData(x.registrada_em)))))));
 }
+
+// ---------------------------------------------------------------------
+// COMPARTILHAMENTO DO APLICATIVO (so o Administrador Mestre)
+// O link e so o endereco: quem o abre continua passando pelo login e pelas permissoes.
+// ---------------------------------------------------------------------
+async function copiarTexto(texto) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); return true; }
+  } catch { /* tenta o modo antigo abaixo */ }
+  const area = h('textarea', { readonly: true, style: 'position:fixed;top:-1000px;opacity:0' });
+  area.value = texto; document.body.append(area); area.focus(); area.setSelectionRange(0, texto.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  area.remove();
+  return ok;
+}
+
+async function abaCompartilhamento() {
+  const { data, error } = await dados.executar('link_aplicativo');
+  if (error) throw error;
+  let atual = (Array.isArray(data) ? data[0] : data) || null;
+  const mostrarAtual = h('div');
+  const campo = h('input', { type: 'url', inputmode: 'url', maxlength: '500', autocomplete: 'off', 'aria-label': 'Endereço (URL) do aplicativo',
+    placeholder: 'https://endereço-do-aplicativo' });
+  const desenharAtual = () => {
+    trocar(mostrarAtual, atual?.url_app
+      ? h('div', null,
+        h('p', { class: 'link-atual' }, h('a', { href: atual.url_app, target: '_blank', rel: 'noopener' }, atual.url_app)),
+        h('p', { class: 'sutil' }, `Salvo em ${new Date(atual.atualizado_em).toLocaleString('pt-BR')}${atual.atualizado_por ? ` por ${atual.atualizado_por}` : ''}.`))
+      : h('p', { class: 'aviso-backup negativo' }, 'Nenhum link cadastrado. Informe o endereço oficial do aplicativo e clique em Salvar link.'));
+  };
+  const semLink = () => { aviso('Nenhum link cadastrado. Salve o endereço antes de copiar ou compartilhar.', 'alerta', 6000); return !atual?.url_app; };
+  const salvar = async (ev) => {
+    ev.preventDefault();
+    const url = campo.value.trim();
+    if (!url) { aviso('Informe o endereço do aplicativo.', 'alerta'); campo.focus(); return; }
+    let valido = false;
+    try { const u = new URL(url); valido = (u.protocol === 'https:' || u.protocol === 'http:') && Boolean(u.hostname) && !/\s/.test(url); } catch { valido = false; }
+    if (!valido) { aviso('Endereço inválido. Use o endereço completo, começando com https://', 'alerta', 6000); campo.focus(); return; }
+    const b = ev.submitter; if (b) b.disabled = true;
+    const r = await dados.executar('salvar_link_aplicativo', { p_url: url });
+    if (b) b.disabled = false;
+    if (r.error) { aviso('Link não salvo: ' + mensagemErro(r.error), 'erro', 7000); return; }
+    const salvo = Array.isArray(r.data) ? r.data[0] : r.data;
+    atual = { url_app: salvo.url_app, atualizado_em: salvo.atualizado_em, atualizado_por: perfil.nome };
+    campo.value = salvo.url_app;
+    desenharAtual();
+    aviso('Link do aplicativo salvo.', 'ok', 5000);
+  };
+  const copiar = async () => {
+    if (!atual?.url_app) { semLink(); return; }
+    aviso(await copiarTexto(atual.url_app) ? 'Link copiado. Cole onde quiser enviar.' : 'Não foi possível copiar automaticamente. Selecione o link e copie.', 'ok', 5000);
+  };
+  const compartilhar = async () => {
+    if (!atual?.url_app) { semLink(); return; }
+    const dadosShare = { title: `${CONFIG.NOME_APP} · ${CONFIG.EMPRESA}`, text: `Acesse o aplicativo ${CONFIG.NOME_APP} da ${CONFIG.EMPRESA}:`, url: atual.url_app };
+    if (navigator.share && (!navigator.canShare || navigator.canShare(dadosShare))) {
+      try { await navigator.share(dadosShare); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const copiou = await copiarTexto(atual.url_app);
+    aviso(copiou ? 'Este dispositivo não tem compartilhamento direto. O link foi copiado: cole no e-mail, Teams ou WhatsApp.'
+      : 'Este dispositivo não tem compartilhamento direto. Copie o link e envie pelo e-mail, Teams ou WhatsApp.', 'alerta', 7000);
+  };
+  campo.value = atual?.url_app || '';
+  desenharAtual();
+  trocar(painel,
+    h('section', { class: 'cartao' }, h('h2', null, 'Compartilhamento do aplicativo'),
+      h('p', { class: 'sutil' }, 'Cadastre o endereço oficial do aplicativo para copiar e enviar aos colaboradores. Compartilhar o link não libera acesso: quem abrir continua precisando de login e só vê o que as permissões dele permitem.'),
+      h('h3', null, 'Link cadastrado'), mostrarAtual,
+      h('div', { class: 'acoes' },
+        h('button', { class: 'botao', type: 'button', onclick: copiar }, 'Copiar link'),
+        h('button', { class: 'botao', type: 'button', onclick: compartilhar }, 'Compartilhar aplicativo')),
+      h('form', { class: 'form-ajuste', onsubmit: salvar, novalidate: true },
+        h('label', null, 'Endereço (URL) do aplicativo', campo),
+        h('div', { class: 'acoes' }, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar link')))));
+}
+
