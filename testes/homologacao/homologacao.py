@@ -115,16 +115,42 @@ def aba(pg, nome):
     pg.wait_for_timeout(700)
 
 
+# v1.4: o perfil antigo vira tipo + permissoes individuais com tipo de acesso (mesmas funcoes de antes)
+PERFIS_V14 = {
+    'Auditor': ('auditor', 'Auditores', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Auditorias': 'Cadastrar'}),
+    'Administrador da unidade': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Premiações': 'Administrar',
+                                 'Auditorias': 'Excluir', 'Cronograma': 'Editar', 'Fechamento do mês': 'Editar', 'Áreas Padrinho': 'Editar',
+                                 'Setores, áreas comuns e parâmetros': 'Editar', 'Auditores do cronograma': 'Editar'}),
+    'Leitor': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Premiações': 'Visualizar', 'Auditorias': 'Consultar'}),
+    'Consulta': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar'}),
+}
+
+
+def campo_x(escopo, nome):
+    x = f'//label[normalize-space(text()[1])="{nome}"]'
+    return escopo.locator(f'xpath=.{x}/select | .{x}/input').first
+
+
 def criar_usuario(pg, nome, login, perfil, unidades, auditor='novo'):
-    aba(pg, 'Usuários')
+    tipo, area, perms = PERFIS_V14[perfil]
+    aba(pg, area)
     form = pg.locator('form.cartao').first
-    form.get_by_label('Nome', exact=True).fill(nome)
-    form.get_by_label('Usuário (nome + número do crachá)').fill(login)
-    form.get_by_label(re.compile('^Perfil')).select_option(label=perfil)
-    form.get_by_label(re.compile('^Auditor')).select_option(value=auditor)
-    for u in unidades:
-        form.locator('.checks label', has_text=u).locator('input').check()
-    form.get_by_role('button', name='Criar usuário').click()
+    campo_x(form, 'Nome completo').fill(nome)
+    campo_x(form, 'Login (nome + número do crachá)').fill(login)
+    if tipo == 'auditor':
+        campo_x(form, 'Auditor do cronograma').select_option(value=auditor)
+        campo_x(form, 'Unidade de trabalho').select_option(label=unidades[0]); pg.wait_for_timeout(300)
+        campo_x(form, 'Setor de trabalho').select_option(index=1)
+    for lab in form.locator('.checks label').all():
+        if perfil == 'Consulta' or lab.inner_text().strip() in unidades:
+            lab.locator('input').check()
+    for linha in form.locator('.permissao-linha').all():
+        cb = linha.locator('input[type=checkbox]')
+        nomef = cb.get_attribute('aria-label').replace('Liberar ', '')
+        if nomef in perms:
+            cb.check()
+            linha.locator('select').first.select_option(label=perms[nomef])
+    form.get_by_role('button', name=re.compile('^Cadastrar')).click()
     pg.wait_for_selector('.senha-gerada', timeout=15000)
     senha = pg.locator('.senha-gerada').inner_text().strip()
     return senha
@@ -245,6 +271,7 @@ def main():
             cred['lia_login'] = 'lia9012'; cred['lia_senha'] = criar_usuario(pg, 'Lia Responsável da Área', 'lia9012', 'Leitor', ['Unidade de Homologação'], ''); fechar_modal(pg)
             cred['pedro_login'] = 'pedro3456'; cred['pedro_senha'] = criar_usuario(pg, 'Pedro Auditor Fabril', 'pedro3456', 'Auditor', ['Unidade Fabril']); fechar_modal(pg)
             cred['consulta_login'] = 'consulta.geral'; cred['consulta_senha'] = criar_usuario(pg, 'Consulta Geral', 'consulta.geral', 'Consulta', [], ''); fechar_modal(pg)
+            aba(pg, 'Auditores')
             pg.wait_for_selector('td:has-text("Pedro Auditor Fabril")')
             shot(pg, '08-cadastro-usuarios', 'desktop', full=True)
             n = sql("select count(*) from usuarios where login in ('ana1234','carlos5678','lia9012','pedro3456','consulta.geral') and trocar_senha")
@@ -252,7 +279,7 @@ def main():
         caso('Cadastros', 'Inclusão de usuários (5 perfis) pela função de servidor', 'desk', 'usuários criados, senha temporária exibida uma vez', usuarios)
 
         def auditores():
-            aba(pg, 'Auditores')
+            aba(pg, 'Auditores do cronograma')
             pg.get_by_label('Nome completo').fill('Bruno Auditor Reserva')
             pg.locator('.checks label', has_text='Unidade de Homologação').locator('input').check()
             pg.get_by_role('button', name='Cadastrar').click()
@@ -536,7 +563,7 @@ def main():
         # ---- Perfis na tela
         def perfil_auditor():
             an.goto(f'{APP}/admin.html'); an.wait_for_timeout(1500)
-            return an.locator('text=Página não disponível').count() == 1 or falha('auditor acessou Admin')
+            return an.locator('text=Página não liberada').count() == 1 or falha('auditor acessou Admin')
         caso('Segurança', 'Auditor não acessa o Admin', 'desk', 'página bloqueada', perfil_auditor)
 
         def perfil_admin_local():
@@ -558,7 +585,7 @@ def main():
             # consulta nao abre o detalhe (onde ficam as fotos): linhas sem acao de clique
             fotos = p3.locator('tr.clicavel').count() + p3.locator('.galeria img').count()
             p3.goto(f'{APP}/admin.html'); p3.wait_for_timeout(1200)
-            bloqueado = p3.locator('text=Página não disponível').count() == 1
+            bloqueado = p3.locator('text=Página não liberada').count() == 1
             c3.close()
             return True if fotos == 0 and bloqueado else falha(f'fotos {fotos}, admin bloqueado {bloqueado}')
         caso('Segurança', 'Usuário de consulta: vê notas, sem fotos e sem Admin', 'desk', 'conforme', perfil_consulta)
@@ -634,7 +661,7 @@ def main():
                 problemas = []
                 m.goto(f'{APP}/admin.html'); m.wait_for_selector('[role=tab]')
                 for nome, arq in [('Cronograma', '09-cronograma'), ('Unidades', '05-cadastro-unidades'), ('Setores', '06-cadastro-setores'),
-                                  ('Auditores', '07-cadastro-auditores'), ('Usuários', '08-cadastro-usuarios'), ('Backups', '17-historico-de-backups')]:
+                                  ('Auditores do cronograma', '07-cadastro-auditores'), ('Auditores', '08-cadastro-usuarios'), ('Backups', '17-historico-de-backups')]:
                     m.get_by_role('tab', name=nome, exact=True).tap(); m.wait_for_timeout(1200)
                     if nome in ('Cronograma', 'Setores'):
                         m.get_by_label('Unidade').first.select_option(label='Unidade de Homologação'); m.wait_for_timeout(900)

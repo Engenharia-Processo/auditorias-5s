@@ -2,7 +2,7 @@
 
 > Gerado automaticamente do banco por `scripts/gerar_modelo_dados.py`. Nao edite a mao: rode o script de novo apos mudar a estrutura.
 
-25 tabelas, 53 chaves estrangeiras, 14 visoes.
+29 tabelas, 60 chaves estrangeiras, 14 visoes.
 
 ## Padroes adotados
 
@@ -67,6 +67,13 @@ erDiagram
     usuarios ||--o{ sorteios_premiacao : "realizado_por"
     unidades ||--o{ sorteios_premiacao : "unidade_id"
     setores ||--o{ sorteios_premiacao : "vencedor_setor_id"
+    usuarios ||--o{ trocas_senha_pendentes : "usuario_id"
+    setores ||--o{ usuarios : "setor_trabalho_id, unidade_trabalho_id"
+    unidades ||--o{ usuarios : "unidade_trabalho_id"
+    usuarios ||--o{ usuarios_permissoes : "concedida_por"
+    niveis_acesso ||--o{ usuarios_permissoes : "nivel"
+    permissoes ||--o{ usuarios_permissoes : "permissao"
+    usuarios ||--o{ usuarios_permissoes : "usuario_id"
     unidades ||--o{ usuarios_unidades : "unidade_id"
     usuarios ||--o{ usuarios_unidades : "usuario_id"
 ```
@@ -356,6 +363,19 @@ Chave primaria: `codigo`
 | `rotulo_nota_exigida` | text | nao |  |  |
 | `ordem` | smallint | sim |  |  |
 
+### `niveis_acesso`
+
+
+
+Chave primaria: `codigo`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `codigo` | text | sim |  |  |
+| `nome` | text | sim |  |  |
+| `descricao` | text | sim |  |  |
+| `ordem` | smallint | sim |  |  |
+
 ### `parametros_penalizacao`
 
 Regra de penalizacao coletiva por unidade: classificacao que dispara, nota minima, pontos e vigencia.
@@ -427,6 +447,25 @@ Chave primaria: `id`
 | `ativo` | boolean | sim | true |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
 
+### `permissoes`
+
+
+
+Chave primaria: `codigo`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `codigo` | text | sim |  |  |
+| `grupo` | text | sim |  |  |
+| `nome` | text | sim |  |  |
+| `descricao` | text | sim |  |  |
+| `niveis` | ARRAY | sim |  |  |
+| `rotulos_niveis` | jsonb | sim | '{}'::jsonb |  |
+| `administrativa` | boolean | sim | false |  |
+| `exclusiva` | boolean | sim | false |  |
+| `nivel_maximo_agente` | text | nao |  |  |
+| `ordem` | smallint | sim |  |  |
+
 ### `registro_acoes`
 
 Historico de acessos e alteracoes (so leitura, so administradores).
@@ -495,6 +534,18 @@ Chave primaria: `id`
 | `realizado_por` | uuid | nao |  | usuarios.id |
 | `observacoes` | text | nao |  |  |
 
+### `trocas_senha_pendentes`
+
+
+
+Chave primaria: `usuario_id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `usuario_id` | uuid | sim |  | usuarios.id |
+| `marca` | text | nao |  |  |
+| `criado_em` | timestamp with time zone | sim | now() |  |
+
 ### `unidades`
 
 Unidade da empresa (Matriz, Fabril, CMS...). Tudo no sistema e separado por unidade.
@@ -526,6 +577,27 @@ Chave primaria: `id`
 | `trocar_senha` | boolean | sim | false |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
 | `desativado_em` | timestamp with time zone | nao |  |  |
+| `administrador_mestre` | boolean | sim | false |  |
+| `bloqueado` | boolean | sim | false |  |
+| `bloqueado_em` | timestamp with time zone | nao |  |  |
+| `unidade_trabalho_id` | smallint | nao |  | setores.unidade_id, unidades.id |
+| `setor_trabalho_id` | integer | nao |  | setores.id |
+
+### `usuarios_permissoes`
+
+
+
+Chave primaria: `usuario_id, permissao`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `usuario_id` | uuid | sim |  | usuarios.id |
+| `permissao` | text | sim |  | permissoes.codigo |
+| `nivel` | text | sim |  | niveis_acesso.codigo |
+| `ativa` | boolean | sim | true |  |
+| `concedida_em` | timestamp with time zone | sim | now() |  |
+| `concedida_por` | uuid | nao |  | usuarios.id |
+| `alterada_em` | timestamp with time zone | sim | now() |  |
 
 ### `usuarios_unidades`
 

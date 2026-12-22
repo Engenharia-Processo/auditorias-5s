@@ -7,11 +7,11 @@ insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-0000000000a2', 'auditor@login.5s'),
  ('00000000-0000-0000-0000-0000000000a3', 'leitor2@login.5s'),
  ('00000000-0000-0000-0000-0000000000a4', 'local2@login.5s');
-insert into usuarios (id, nome, login, perfil) values
- ('00000000-0000-0000-0000-0000000000a1', 'Admin Geral', 'admin', 'admin'),
- ('00000000-0000-0000-0000-0000000000a2', 'Auditor Matriz', 'auditor', 'auditor'),
- ('00000000-0000-0000-0000-0000000000a3', 'Leitor Fabril', 'leitor2', 'leitor'),
- ('00000000-0000-0000-0000-0000000000a4', 'Admin Fabril', 'local2', 'admin_local');
+\i testes/apoio_usuarios.sql
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000a1', 'Admin Geral', 'admin', null, 'admin');
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000a2', 'Auditor Matriz', 'auditor', null, 'auditor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000a3', 'Leitor Fabril', 'leitor2', null, 'leitor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000a4', 'Admin Fabril', 'local2', null, 'admin_local');
 insert into usuarios_unidades values ('00000000-0000-0000-0000-0000000000a2', 1), ('00000000-0000-0000-0000-0000000000a3', 2),
   ('00000000-0000-0000-0000-0000000000a4', 2);
 insert into auditores (nome, usuario_id) values ('Auditor Matriz', '00000000-0000-0000-0000-0000000000a2');
@@ -238,7 +238,7 @@ do $$ begin
   if (select count(*) from public.vw_configuracao_premiacoes where unidade_id = 2) <> 1 then raise exception 'FALHA: leitor ve config da sua unidade'; end if;
   begin perform public.atualizar_premiacao((select id from public.vw_premiacoes limit 1), 'aprovar');
         raise exception 'FALHA: leitor validou'; exception when insufficient_privilege then null; end;
-  if public.versao_banco() <> '1.3.0' then raise exception 'FALHA: versao do banco'; end if;
+  if public.versao_banco() <> '1.6.0' then raise exception 'FALHA: versao do banco'; end if;
 end $$;
 reset role;
 set role anon;

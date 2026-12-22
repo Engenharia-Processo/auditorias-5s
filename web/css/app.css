@@ -487,3 +487,47 @@ tr.destaque td { background: var(--laranja-claro); }
   .cabecalho nav { order: 3; width: 100%; flex-wrap: wrap; overflow-x: visible; }
 }
 .kpi .valor.texto { font-size: 1.1rem; overflow-wrap: normal; }
+
+/* v1.4 · permissoes individuais */
+.grupos-permissoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.grupo-permissoes { border: 1px solid var(--borda, #dde3ee); border-radius: 10px; padding: 0.5rem 0.75rem 0.6rem; margin: 0; min-width: 0; }
+.grupo-permissoes legend { font-weight: 700; color: var(--marinho); padding: 0 0.3rem; }
+.grupo-permissoes label.permissao { flex-direction: row; align-items: flex-start; gap: 0.5rem; font-weight: 500; margin: 0.15rem 0; min-height: 36px; }
+.grupo-permissoes label.permissao input { margin-top: 0.2rem; flex: none; }
+.grupo-permissoes label.permissao small { color: var(--sutil); font-weight: 400; }
+.grupo-permissoes label.travada { opacity: 0.75; }
+.etiqueta.principal { background: var(--laranja-claro, #fbe7c6); color: #8a4f00; }
+.grupo-permissoes:last-child { grid-column: 1 / -1; }
+.grupo-permissoes:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 1rem; }
+.grupo-permissoes:last-child legend { grid-column: 1 / -1; }
+/* v1.4 · tipo de acesso e status por funcionalidade */
+.permissao-linha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--borda, #dde3ee); }
+.permissao-linha:last-child { border-bottom: 0; }
+.permissao-linha .permissao span { display: flex; flex-direction: column; }
+.permissao-linha .nota-permissao { color: var(--sutil); font-weight: 400; }
+.permissao-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; padding-left: 1.9rem; }
+.permissao-tipo select { min-height: 36px; padding: 0.25rem 0.5rem; font-size: 0.9rem; }
+.permissao-tipo select:disabled { opacity: 0.55; }
+.ajuda-nivel { color: var(--sutil); padding-left: 1.9rem; min-height: 0; }
+.ajuda-nivel:empty { display: none; }
+.lista-niveis { margin: 0; padding-left: 1rem; }
+.faixa-mestre { background: var(--laranja-claro); padding: 0.5rem 0.8rem; border-radius: 8px; }
+.grupo-permissoes:last-child { display: block; }
+/* v1.5 · autoauditoria e origem do resultado */
+.cabecalho nav a.destaque-auto { border: 2px solid var(--laranja); }
+.farol { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.farol::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
+.farol-oficial { color: var(--marinho); }
+.farol-oficial::before { background: var(--marinho); box-shadow: 0 0 0 3px var(--marinho-claro); }
+.farol-auto { color: var(--laranja-escuro); }
+.farol-auto::before { background: var(--laranja); box-shadow: 0 0 0 3px var(--laranja-claro); }
+.nota-provisoria { font-style: italic; color: var(--laranja-escuro); border-bottom: 1px dashed var(--laranja); }
+.nota-grande .nota { font-size: 2rem; padding: 0.3rem 1rem; }
+.historico-notas { border-left: 4px solid var(--laranja); padding-left: 0.8rem; margin: 0.8rem 0; }
+.historico-notas li { margin-bottom: 0.4rem; }
+.form-ajuste { display: grid; gap: 0.8rem; max-width: 560px; }
+.form-ajuste label { display: grid; gap: 0.3rem; font-weight: 600; }
+.form-ajuste input, .form-ajuste textarea { width: 100%; }
+/* v1.6 · recalculo das premiacoes */
+.aviso-recalculo { margin-top: 0.3rem; padding: 0.3rem 0.5rem; border-left: 3px solid var(--laranja); background: var(--laranja-claro); font-size: 0.85rem; }
+.texto-erro { color: #C2362F; }

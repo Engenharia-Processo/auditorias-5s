@@ -5,21 +5,14 @@
 -- ---------------------------------------------------------------------
 -- Usuarios de teste (o que a Edge Function gerenciar-usuario faz)
 -- ---------------------------------------------------------------------
-insert into auth.users (id, email) values
- ('00000000-0000-0000-0000-00000000000a', 'admin@login.5s'),
- ('00000000-0000-0000-0000-00000000000b', 'joao1234@login.5s'),
- ('00000000-0000-0000-0000-00000000000c', 'leitor@hennings.com.br'),
- ('00000000-0000-0000-0000-00000000000d', 'consulta@login.5s'),
- ('00000000-0000-0000-0000-00000000000e', 'semcadastro@gmail.com'),
- ('00000000-0000-0000-0000-000000000001', 'local1111@login.5s'),
- ('00000000-0000-0000-0000-000000000002', 'pedro2222@login.5s');
-insert into usuarios (id, nome, login, email, perfil) values
- ('00000000-0000-0000-0000-00000000000a', 'Admin Geral', 'admin', null, 'admin'),
- ('00000000-0000-0000-0000-00000000000b', 'Joao Silva', 'joao1234', null, 'auditor'),
- ('00000000-0000-0000-0000-00000000000c', 'Leitor Fabril', null, 'leitor@hennings.com.br', 'leitor'),
- ('00000000-0000-0000-0000-00000000000d', 'Consulta Geral', 'consulta', null, 'consulta'),
- ('00000000-0000-0000-0000-000000000001', 'Admin Matriz', 'local1111', null, 'admin_local'),
- ('00000000-0000-0000-0000-000000000002', 'Pedro Fabril', 'pedro2222', null, 'auditor');
+\i testes/apoio_usuarios.sql
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000e', 'semcadastro@gmail.com');
+select pg_temp.cadastrar('00000000-0000-0000-0000-00000000000a', 'Admin Geral', 'admin', null, 'admin');
+select pg_temp.cadastrar('00000000-0000-0000-0000-00000000000b', 'Joao Silva', 'joao1234', null, 'auditor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-00000000000c', 'Leitor Fabril', null, 'leitor@hennings.com.br', 'leitor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-00000000000d', 'Consulta Geral', 'consulta', null, 'consulta');
+select pg_temp.cadastrar('00000000-0000-0000-0000-000000000001', 'Admin Matriz', 'local1111', null, 'admin_local');
+select pg_temp.cadastrar('00000000-0000-0000-0000-000000000002', 'Pedro Fabril', 'pedro2222', null, 'auditor');
 insert into usuarios_unidades values
  ('00000000-0000-0000-0000-00000000000b', 1), ('00000000-0000-0000-0000-00000000000c', 2),
  ('00000000-0000-0000-0000-000000000001', 1), ('00000000-0000-0000-0000-000000000002', 2);
@@ -182,13 +175,27 @@ do $$ begin
   if exists (select 1 from vw_cronograma where unidade_id <> 1) then raise exception 'FALHA 10b'; end if;
   begin perform fechar_competencia(2::smallint, pg_temp.mes(), true); raise exception 'FALHA 10c: fechou outra unidade';
   exception when insufficient_privilege then null; end;
-  begin perform admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao', 'admin', true, '{1}', null);
-    raise exception 'FALHA 10d: admin local criou admin geral'; exception when insufficient_privilege then null; end;
-  if (select count(*) from admin_listar_usuarios()) <> 2 then raise exception 'FALHA 10e: %', (select count(*) from admin_listar_usuarios()); end if;
+  -- v1.4: gerenciar usuarios e exclusivo do administrador principal (sem permissao concedida)
+  begin perform admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao', 'analista', true, false, '{1}', null, null, null, '[]');
+    raise exception 'FALHA 10d: admin local alterou usuario sem autorizacao'; exception when insufficient_privilege then null; end;
+  begin perform 1 from admin_listar_usuarios(); raise exception 'FALHA 10e: admin local listou usuarios sem autorizacao';
+  exception when insufficient_privilege then null; end;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-00000000000c');
 do $$ begin
   if exists (select 1 from vw_auditorias where unidade_id <> 2) then raise exception 'FALHA 10f'; end if;
+end $$;
+
+-- 10g) v1.4: Gestao sem "Detalhes e fotos" (antigo perfil Consulta): ve os indicadores, nao ve respostas nem fotos
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if (select count(*) from vw_auditorias) = 0 then raise exception 'FALHA 10g: consulta sem indicadores'; end if;
+  if (select count(*) from respostas) + (select count(*) from imagens) + (select count(*) from storage.objects) <> 0 then
+    raise exception 'FALHA 10h: consulta viu respostas ou fotos'; end if;
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if (select count(*) from respostas) = 0 then raise exception 'FALHA 10i: leitor com detalhes nao viu respostas'; end if;
 end $$;
 
 -- 11) Relatorio de penalizacao: causas, unidade impactada, areas penalizadas com nota original e final
@@ -284,9 +291,11 @@ do $$ begin
   begin update auditorias set nota_final = 10; raise exception 'FALHA 18d'; exception when insufficient_privilege then null; end;
 end $$;
 
--- 19) Usuario desativado perde o acesso na hora
-select pg_temp.como('00000000-0000-0000-0000-000000000001');
-select admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao Silva', 'auditor', false, '{1}', (select id from auditores where nome = 'Joao Silva'));
+-- 19) Usuario desativado perde o acesso na hora (v1.4: o administrador principal desativa)
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao Silva', 'auditor', false, false, '{1}', (select id from auditores where nome = 'Joao Silva'),
+  1::smallint, (select id from setores where unidade_id = 1 order by id limit 1),
+  '[{"permissao": "gestao", "nivel": "visualizar"}, {"permissao": "relatorios", "nivel": "visualizar"}, {"permissao": "auditorias", "nivel": "cadastrar"}]');
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   if (select count(*) from vw_auditorias) + (select count(*) from unidades) <> 0 then raise exception 'FALHA 19'; end if;

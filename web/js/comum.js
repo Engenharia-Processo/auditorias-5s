@@ -11,12 +11,20 @@ import { autenticacao } from './servicos/autenticacao.js';
 export { dados, arquivos, autenticacao };
 
 export const PAPEIS = {
-  admin: 'Administrador geral',
-  admin_local: 'Administrador da unidade',
-  gestor: 'Gestor da unidade',
+  admin: 'Administrador Mestre',
+  analista: 'Analista',
   auditor: 'Auditor',
-  leitor: 'Leitor',
-  consulta: 'Consulta',
+  agente: 'Agente 5S',
+};
+
+// Permissoes que abrem cada tela (qualquer uma delas basta). O banco confere de novo.
+export const TELAS = {
+  auditar: ['auditorias.cadastrar'],
+  gestao: ['gestao.visualizar'],
+  relatorios: ['relatorios.visualizar'],
+  premiacoes: ['premiacoes.visualizar'],
+  admin: ['cronograma.cadastrar', 'competencias.editar', 'premiacoes.administrar', 'padrinho.cadastrar', 'setores.cadastrar',
+    'auditores.cadastrar', 'checklists.cadastrar', 'unidades.cadastrar', 'auditorias.excluir', 'usuarios.visualizar', 'seguranca.visualizar'],
 };
 
 // ---------------------------------------------------------------------
@@ -161,19 +169,29 @@ export const local = {
 // Perfil vem da tabela "usuarios" (via meu_perfil). Desativar no admin
 // bloqueia o acesso na hora, sem esperar o token expirar.
 function montarPerfil(p) {
-  const papel = p.ativo ? p.perfil : '';
+  const ativo = p.ativo && !p.bloqueado;
+  const papel = ativo ? p.perfil : '';
+  const mestre = ativo && Boolean(p.mestre);
   const unidades = (p.unidades || []).map(Number);
+  const permissoes = new Set(ativo ? p.permissoes || [] : []);
+  const pode = (codigo) => mestre || permissoes.has(codigo);
+  const naUnidade = (uid) => mestre || unidades.includes(Number(uid));
   return {
-    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, unidades,
+    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, mestre, unidades, permissoes: [...permissoes],
     auditorId: p.auditor_id, auditor: p.auditor, trocarSenha: p.trocar_senha,
-    podeRegistrar: (uid) => papel === 'admin' || (['admin_local', 'gestor', 'auditor'].includes(papel) && unidades.includes(Number(uid))),
-    podeVerDetalhe: (uid) => papel === 'admin' || (['admin_local', 'gestor', 'auditor', 'leitor'].includes(papel) && unidades.includes(Number(uid))),
-    administra: (uid) => papel === 'admin' || (papel === 'admin_local' && unidades.includes(Number(uid))),
+    pode,
+    podeAlguma: (codigos) => codigos.some(pode),
+    podeUnidade: (codigo, uid) => pode(codigo) && naUnidade(uid),
+    podeRegistrar: (uid) => pode('auditorias.cadastrar') && naUnidade(uid),
+    podeVerDetalhe: (uid) => pode('auditorias.consultar') && naUnidade(uid),
+    // compatibilidade: administra a unidade para a funcionalidade indicada
+    administra: (uid, codigo) => (codigo ? pode(codigo) : mestre) && naUnidade(uid),
   };
 }
 
 // Garante usuario logado, ativo e com perfil. Renderiza login/troca de senha se preciso.
-export async function exigirLogin(raiz, papeisPermitidos) {
+// permissoesAceitas: lista de permissoes (basta uma) para abrir a pagina; vazio = qualquer usuario ativo.
+export async function exigirLogin(raiz, permissoesAceitas) {
   const session = await autenticacao.sessao();
   if (!session) { telaLogin(raiz); return null; }
   document.body.classList.remove('pagina-login');
@@ -184,11 +202,11 @@ export async function exigirLogin(raiz, papeisPermitidos) {
     throw error;
   }
   const linha = Array.isArray(data) ? data[0] : data;
-  if (!linha || !linha.ativo) {
+  if (!linha || !linha.ativo || linha.bloqueado) {
     trocar(raiz, h('section', { class: 'cartao centro' },
       mascote(),
-      h('h2', null, linha ? 'Acesso desativado' : 'Acesso não cadastrado'),
-      h('p', null, linha ? 'Seu usuário está desativado. Fale com o administrador do 5S.'
+      h('h2', null, !linha ? 'Acesso não cadastrado' : linha.bloqueado && linha.ativo ? 'Acesso bloqueado' : 'Acesso desativado'),
+      h('p', null, linha ? `Seu usuário está ${linha.bloqueado && linha.ativo ? 'bloqueado' : 'desativado'}. Fale com o administrador do 5S.`
         : 'Este login ainda não foi cadastrado no aplicativo. Fale com o administrador do 5S.'),
       h('button', { class: 'botao', onclick: sair }, 'Sair')));
     return null;
@@ -197,12 +215,16 @@ export async function exigirLogin(raiz, papeisPermitidos) {
 
   if (perfil.trocarSenha) { telaTrocarSenha(raiz, perfil); return null; }
 
-  if (papeisPermitidos && !papeisPermitidos.includes(perfil.papel)) {
+  if (permissoesAceitas && permissoesAceitas.length && !perfil.podeAlguma(permissoesAceitas)) {
+    const inicio = paginaInicial(perfil);
+    // pagina de entrada (Auditar): leva direto para a primeira tela liberada
+    if (inicio && /(^|\/)(index\.html)?$/.test(location.pathname)) { location.replace(inicio[0]); return null; }
     trocar(raiz, h('section', { class: 'cartao centro' },
       mascote(),
-      h('h2', null, 'Página não disponível para o seu acesso'),
-      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel]}.`),
-      h('a', { class: 'botao', href: 'painel.html' }, 'Ir para o painel de resultados')));
+      h('h2', null, 'Página não liberada para o seu acesso'),
+      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel] || '—'}. Para liberar, fale com o Administrador Mestre do 5S.`),
+      inicio ? h('a', { class: 'botao', href: inicio[0] }, `Ir para ${inicio[1]}`)
+        : h('a', { class: 'botao', href: 'publico.html' }, 'Ir para o Painel Público')));
     return null;
   }
 
@@ -247,7 +269,7 @@ function telaLogin(raiz) {
         const { error } = await autenticacao.entrarComSenha(usuario.value, senha.value);
         senha.value = '';
         botao.disabled = false;
-        if (error) trocar(status, 'Usuário ou senha incorretos.');
+        if (error) trocar(status, error.codigo === 'acesso_bloqueado' ? 'Seu acesso está bloqueado ou desativado. Fale com o administrador do 5S.' : 'Usuário ou senha incorretos.');
         else location.reload();
       },
     }, h('label', null, 'Usuário', usuario), h('label', null, 'Senha', senha), botao));
@@ -323,17 +345,26 @@ function telaTrocarSenha(raiz, perfil) {
 }
 
 // ---------------------------------------------------------------------
-// Cabecalho com navegacao conforme o papel
+// Menus liberados pelas permissoes do usuario
+export function menus(perfil) {
+  return [
+    ['index.html', 'Auditar', TELAS.auditar],
+    ['painel.html', 'Gestão', TELAS.gestao],
+    ['relatorio.html', 'Relatórios', TELAS.relatorios],
+    ['premiacoes.html', 'Premiações', TELAS.premiacoes],
+    ['admin.html', 'Admin', TELAS.admin],
+  ].filter(([, , p]) => perfil.podeAlguma(p)).map(([href, txt]) => [href, txt]);
+}
+export function paginaInicial(perfil) {
+  return menus(perfil)[0] || null;
+}
+
+// Cabecalho com navegacao conforme as permissoes
 // ---------------------------------------------------------------------
 export function montarCabecalho(perfil, atual) {
   const cab = document.getElementById('cabecalho');
   if (!cab) return;
-  const links = [];
-  if (['admin', 'admin_local', 'gestor', 'auditor'].includes(perfil.papel)) links.push(['index.html', 'Auditar']);
-  links.push(['painel.html', 'Gestão']);
-  if (perfil.papel !== 'consulta') links.push(['relatorio.html', 'Relatórios']);
-  if (['admin', 'admin_local', 'gestor', 'leitor'].includes(perfil.papel)) links.push(['premiacoes.html', 'Premiações']);
-  if (['admin', 'admin_local'].includes(perfil.papel)) links.push(['admin.html', 'Admin']);
+  const links = menus(perfil);
   links.push(['publico.html', 'Público']);
   if (CONFIG.AMBIENTE === 'homologacao' && !document.querySelector('.faixa-homologacao')) {
     cab.before(h('div', { class: 'faixa-homologacao', role: 'note' }, `Ambiente de homologação · versão ${CONFIG.VERSAO} · dados de teste`));
@@ -388,16 +419,20 @@ const ROTULO_RESULTADO = { C: 'Conforme', NC: 'Não conforme', NA: 'N/A' };
 // ---------------------------------------------------------------------
 // Detalhe de uma auditoria (usado no app, no painel e no admin)
 // ---------------------------------------------------------------------
-export async function mostrarDetalheAuditoria(id) {
+// opcoes.ajustar: true mostra o botao "Ajustar nota" (quem tem Auditorias: Administrar);
+// opcoes.aoAjustar(): chamado depois de um ajuste salvo (para atualizar a tela de origem).
+export async function mostrarDetalheAuditoria(id, opcoes = {}) {
   const corpo = h('div', null, carregando());
-  abrirModal('Detalhe da auditoria', corpo);
-  const [ra, ri, rp] = await Promise.all([
+  const fecharModal = abrirModal('Detalhe da auditoria', corpo);
+  const [ra, ri, rp, rh] = await Promise.all([
     dados.de('auditorias')
-      .campos('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
+      .campos('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, origem, colaborador_nome, nota_registrada, nota_ajustada, competencia, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
       .igual('id', id).talvezUm(),
     dados.de('imagens').campos('pergunta_id, caminho, legenda, criado_em').igual('auditoria_id', id).ordenar('criado_em'),
     dados.de('vw_penalizacoes').campos('causas, pontos, nota_minima_regra, classificacao_gatilho, competencia_status').igual('auditoria_id', id),
+    dados.de('vw_historico_notas').campos('id, nota_anterior, nota_nova, nota_final_anterior, nota_final_nova, motivo, mes_fechado, responsavel, criado_em').igual('auditoria_id', id).ordenar('criado_em').ordenar('id'),
   ]);
+  const historico = rh.error ? [] : (rh.data || []);
   const a = ra.data;
   if (ra.error || !a) { trocar(corpo, h('p', null, ra.error ? mensagemErro(ra.error) : 'Auditoria não encontrada.')); return; }
   const imagens = ri.data || [];
@@ -409,10 +444,11 @@ export async function mostrarDetalheAuditoria(id) {
       h('dt', null, 'Nº'), h('dd', null, String(a.numero)),
       h('dt', null, 'Unidade / setor'), h('dd', null, `${a.unidades?.nome ?? '—'} / ${a.setores?.nome ?? '—'}`),
       h('dt', null, 'Data'), h('dd', null, fmtData(a.data_auditoria)),
-      h('dt', null, 'Tipo'), h('dd', null, a.tipo_auditoria),
-      h('dt', null, 'Auditor'), h('dd', null, a.auditores?.nome ?? '—'),
+      h('dt', null, 'Tipo'), h('dd', null, a.origem === 'painel_publico' ? `${a.tipo_auditoria} · feita pelo Painel Público` : a.tipo_auditoria),
+      h('dt', null, a.origem === 'painel_publico' ? 'Feita por' : 'Auditor'), h('dd', null, a.origem === 'painel_publico' ? (a.colaborador_nome || '—') : (a.auditores?.nome ?? '—')),
       h('dt', null, 'Responsável'), h('dd', null, a.responsavel),
-      h('dt', null, 'Nota da auditoria'), h('dd', null, fmtNota(a.nota)),
+      a.nota_ajustada ? [h('dt', null, 'Nota registrada pelo auditor'), h('dd', null, fmtNota(a.nota_registrada))] : null,
+      h('dt', null, a.nota_ajustada ? 'Nota ajustada' : 'Nota da auditoria'), h('dd', null, fmtNota(a.nota), a.nota_ajustada ? h('span', { class: 'etiqueta' }, ' ajustada') : null),
       h('dt', null, 'Penalizações'), h('dd', null, Number(a.penalizacao) ? fmtPontos(a.penalizacao) : 'Nenhuma'),
       h('dt', null, 'Nota final'), h('dd', { class: classeNota(a.nota_final) }, fmtNota(a.nota_final)),
       h('dt', null, 'Respostas'), h('dd', null, `${a.qtd_conforme} conformes · ${a.qtd_nao_conforme} não conformes · ${a.qtd_na} N/A`)),
@@ -420,6 +456,13 @@ export async function mostrarDetalheAuditoria(id) {
       h('ul', null, rp.data.map((p) => h('li', null,
         `−${fmtPontos(p.pontos)}: ${p.classificacao_gatilho.toLowerCase()} abaixo de ${fmtNota(p.nota_minima_regra)} no mês — ${p.causas}`,
         p.competencia_status === 'aberta' ? h('span', { class: 'sutil' }, ' (mês aberto: pode mudar até o fechamento)') : null)))) : null,
+    historico.length ? h('div', { class: 'historico-notas' }, h('h3', null, `Histórico de ajustes da nota (${historico.length})`),
+      h('ol', null, historico.map((x) => h('li', null,
+        h('strong', null, `${fmtNota(x.nota_anterior)} → ${fmtNota(x.nota_nova)}`), ` (nota final ${fmtNota(x.nota_final_anterior)} → ${fmtNota(x.nota_final_nova)})`,
+        h('br'), h('span', { class: 'sutil' }, `${new Date(x.criado_em).toLocaleString('pt-BR')} · ${x.responsavel}${x.mes_fechado ? ' · mês fechado' : ''}`),
+        h('p', { class: 'comentario' }, 'Justificativa: ', x.motivo))))) : null,
+    opcoes.ajustar && a.tipo_auditoria === 'Auditoria do Mês' ? h('div', { class: 'acoes' },
+      h('button', { class: 'botao', onclick: () => { fecharModal(); ajustarNota(id, a, opcoes); } }, 'Ajustar nota')) : null,
     a.observacoes ? h('p', { class: 'comentario' }, 'Observações gerais: ', a.observacoes) : null,
     h('h3', null, `Itens com não conformidade, observação ou foto (${comConteudo.length})`),
     comConteudo.length ? h('ol', { class: 'lista-nc' }, comConteudo.map((r) => h('li', { class: r.resultado === 'NC' ? 'nc' : null },
@@ -428,4 +471,30 @@ export async function mostrarDetalheAuditoria(id) {
       r.observacao ? h('p', { class: 'comentario' }, r.observacao) : null,
       galeria(imagens.filter((im) => im.pergunta_id === r.pergunta_id), urls))))
       : h('p', { class: 'sutil' }, 'Nenhum.'));
+}
+
+// Ajuste de nota com justificativa obrigatoria. A validacao (permissao, faixa,
+// motivo, recalculo da penalizacao e historico) e toda do servidor.
+function ajustarNota(id, a, opcoes) {
+  const nota = h('input', { type: 'number', min: '0', max: '10', step: '0.001', required: true, value: String(a.nota), 'aria-label': 'Nova nota' });
+  const motivo = h('textarea', { required: true, minlength: '10', maxlength: '1000', rows: '4', placeholder: 'Explique o motivo do ajuste (mínimo 10 caracteres)', 'aria-label': 'Justificativa' });
+  const fechar = abrirModal(`Ajustar nota · auditoria nº ${a.numero}`, h('form', {
+    class: 'form-ajuste',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const b = ev.submitter; if (b) b.disabled = true;
+      const { data, error } = await dados.executar('ajustar_nota_auditoria', { p_auditoria: id, p_nota: Number(nota.value), p_motivo: motivo.value.trim() });
+      if (b) b.disabled = false;
+      if (error) { aviso('Nota não ajustada: ' + mensagemErro(error), 'erro', 8000); return; }
+      const r = Array.isArray(data) ? data[0] : data;
+      aviso(`Nota ajustada para ${fmtNota(r.nota)} (nota final ${fmtNota(r.nota_final)}). O ajuste ficou no histórico.`, 'ok', 6000);
+      fechar();
+      if (opcoes.aoAjustar) opcoes.aoAjustar();
+      mostrarDetalheAuditoria(id, opcoes);
+    },
+  },
+  h('p', null, `${a.setores?.nome ?? ''} · ${a.unidades?.nome ?? ''} · ${fmtData(a.data_auditoria)}. Nota atual ${fmtNota(a.nota)}`, a.nota_ajustada ? ` (registrada pelo auditor: ${fmtNota(a.nota_registrada)})` : '', '.'),
+  h('p', { class: 'sutil' }, 'A nota registrada pelo auditor fica guardada. A penalização coletiva da unidade é recalculada, inclusive em mês fechado, e tudo fica no histórico e no registro de ações.'),
+  h('label', null, 'Nova nota (0 a 10)', nota), h('label', null, 'Justificativa (obrigatória)', motivo),
+  h('div', { class: 'acoes' }, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar ajuste'))));
 }

@@ -1,0 +1,165 @@
+{
+ "casos": [
+  {
+   "grupo": "5.1-1",
+   "caso": "Iniciar uma autoauditoria pelo Painel Público",
+   "ambiente": "desk",
+   "esperado": "formulário com fotos",
+   "status": "APROVADO",
+   "obs": "autoauditoria aberta pelo Painel Público, sem login; 34 itens com Tirar foto e Galeria"
+  },
+  {
+   "grupo": "5.1-2",
+   "caso": "Anexar fotografia pela câmera",
+   "ambiente": "desk",
+   "esperado": "1 foto anexada",
+   "status": "APROVADO",
+   "obs": "campo de câmera (capture=environment) recebeu 1 foto, comprimida e mostrada"
+  },
+  {
+   "grupo": "5.1-3",
+   "caso": "Anexar imagens pela galeria",
+   "ambiente": "desk",
+   "esperado": "várias fotos",
+   "status": "APROVADO",
+   "obs": "galeria com seleção múltipla: 19 fotos de uma vez (total 20)"
+  },
+  {
+   "grupo": "5.1-4",
+   "caso": "Até 20 fotografias por pergunta",
+   "ambiente": "desk",
+   "esperado": "limite 20",
+   "status": "APROVADO",
+   "obs": "item 1 com 20/20 e botões travados; no item 2, 22 escolhidas → 20 aceitas e aviso de limite"
+  },
+  {
+   "grupo": "5.1-5",
+   "caso": "Pré-visualização",
+   "ambiente": "desk",
+   "esperado": "miniaturas",
+   "status": "APROVADO",
+   "obs": "20 pré-visualizações carregadas, com legenda, Trocar e Remover"
+  },
+  {
+   "grupo": "5.1-6",
+   "caso": "Remover e substituir fotografia",
+   "ambiente": "desk",
+   "esperado": "antes de finalizar",
+   "status": "APROVADO",
+   "obs": "removida 1 (19/20) e substituída a 1ª sem mudar a contagem; legenda preenchida"
+  },
+  {
+   "grupo": "5.1-7",
+   "caso": "Finalizar a autoauditoria",
+   "ambiente": "desk",
+   "esperado": "registrada",
+   "status": "APROVADO",
+   "obs": "enviou 21 fotos (19 + 2) e registrou a autoauditoria"
+  },
+  {
+   "grupo": "5.1-8",
+   "caso": "Armazenamento das imagens",
+   "ambiente": "desk",
+   "esperado": "banco e arquivos",
+   "status": "APROVADO",
+   "obs": "21 registros em imagens ligados à pergunta, autoauditoria, setor e unidade (pasta), 21 arquivos no armazenamento; tipo Auto Auditoria"
+  },
+  {
+   "grupo": "5.1-9",
+   "caso": "Relatório com as evidências",
+   "ambiente": "desk",
+   "esperado": "fotos no relatório",
+   "status": "APROVADO",
+   "obs": "relatório mensal com a autoauditoria do Painel Público e 21 foto(s) carregada(s) (só para quem tem Auditorias: Consultar)"
+  },
+  {
+   "grupo": "5.1-10",
+   "caso": "Repetir no celular",
+   "ambiente": "android",
+   "esperado": "conclui com fotos",
+   "status": "APROVADO",
+   "obs": "no celular (Android, Chrome): câmera + galeria, 3 fotos gravadas, 412px sem rolagem lateral"
+  },
+  {
+   "grupo": "5.2-1",
+   "caso": "Auditoria com nota 10 elegível",
+   "ambiente": "desk",
+   "esperado": "elegível",
+   "status": "APROVADO",
+   "obs": "Inventário, out/2026 (mês fechado), nota 10: Elegível, R$ 50 (tela = banco)"
+  },
+  {
+   "grupo": "5.2-2",
+   "caso": "Nota 10 → 9 tira a elegibilidade",
+   "ambiente": "desk",
+   "esperado": "não elegível",
+   "status": "APROVADO",
+   "obs": "ajuste 10 → 9 pelo Fechamento: deixou de ser elegível na hora (mês fechado), com o recálculo registrado"
+  },
+  {
+   "grupo": "5.2-3",
+   "caso": "Nota 9 → 10 recupera a elegibilidade",
+   "ambiente": "desk",
+   "esperado": "elegível",
+   "status": "APROVADO",
+   "obs": "ajuste 9 → 10: elegibilidade recuperada"
+  },
+  {
+   "grupo": "5.2-4",
+   "caso": "Área comum muda a trimestral das administrativas",
+   "ambiente": "desk",
+   "esperado": "não elegível",
+   "status": "APROVADO",
+   "obs": "Banheiro Feminino 2º Andar (set/2026) 9+ → 7: Compras perdeu a premiação trimestral (área comum abaixo de 8 no último mês)"
+  },
+  {
+   "grupo": "5.2-5",
+   "caso": "Outras unidades não são afetadas",
+   "ambiente": "desk",
+   "esperado": "intactas",
+   "status": "APROVADO",
+   "obs": "Fabril e a terceira unidade sem nenhum recálculo e sem mudança"
+  },
+  {
+   "grupo": "5.2-6",
+   "caso": "Períodos encerrados são recalculados",
+   "ambiente": "desk",
+   "esperado": "recalculado",
+   "status": "APROVADO",
+   "obs": "recálculos em out/2026 e no 3º trimestre, ambos com os meses fechados"
+  },
+  {
+   "grupo": "5.2-7",
+   "caso": "Premiação paga: ajuste financeiro",
+   "ambiente": "desk",
+   "esperado": "histórico preservado",
+   "status": "APROVADO",
+   "obs": "aprovada e paga (10/11); nota 10 → 8,5: pagamento original intacto (Pago, R$ 50, 10/11), regularização de −R$ 50 aberta e depois registrada"
+  },
+  {
+   "grupo": "5.2-8",
+   "caso": "Recálculo repetido sem duplicidade",
+   "ambiente": "desk",
+   "esperado": "idempotente",
+   "status": "APROVADO",
+   "obs": "\"Atualizar apuração\" 2 vezes: nada novo (recálculos | premiações | regularizações = 18|360|1)"
+  },
+  {
+   "grupo": "5.2-9",
+   "caso": "Histórico completo das alterações",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "18 recálculos na tela = banco, cada um com data, período, setor, auditoria de origem, notas, resultado, valores, motivo e responsável; 3 só do Inventário"
+  },
+  {
+   "grupo": "5.2-10",
+   "caso": "Painéis atualizados e consistentes",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "Painel: valor conquistado R$ 500,00 e valor pago R$ 50,00 = banco (o pago continua o original; o conquistado segue o recálculo); recálculos no Registro de ações"
+  }
+ ],
+ "erros_js": []
+}

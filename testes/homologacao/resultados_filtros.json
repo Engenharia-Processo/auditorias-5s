@@ -1,0 +1,262 @@
+{
+ "casos": [
+  {
+   "grupo": "Gestão",
+   "caso": "Ano inteiro e Unidade (todas e cada uma)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Todas: 373 aud., nota 9,355, 315 prog. | Matriz: 127 aud., nota 9,351, 111 prog. | Unidade Fabril: 123 aud., nota 9,363, 102 prog. | Centro de Montagem Sul: 123 aud., nota 9,352, 102 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Mês (os 12)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Janeiro: 33 aud., nota 9,505, 27 prog. | Fevereiro: 33 aud., nota 9,424, 27 prog. | Março: 33 aud., nota 8,646, 27 prog. | Abril: 33 aud., nota 9,576, 27 prog. | Maio: 30 aud., nota 9,389, 27 prog. | Junho: 33 aud., nota 9,636, 27 prog. | Julho: 33 aud., nota 9,454, 27 prog. | Agosto: 33 aud., nota 8,454, 26 prog. | Setembro: 33 aud., nota 9,677, 27 prog. | Outubro: 33 aud., nota 9,566, 27 prog. | Novembro: 37 aud., nota 9,537, 31 prog. | Dezembro: 9 aud., nota 9,444, 15 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Trimestre (4) e Semestre (2)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "1º tri: 99 aud., nota 9,192, 81 prog. | 2º tri: 96 aud., nota 9,538, 81 prog. | 3º tri: 99 aud., nota 9,195, 80 prog. | 4º tri: 79 aud., nota 9,539, 73 prog. | 1º sem: 195 aud., nota 9,362, 162 prog. | 2º sem: 178 aud., nota 9,348, 153 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Período de/até",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "fev-mai: 129 aud., nota 9,256, 108 prog. | jul-dez: 178 aud., nota 9,348, 153 prog. | só dez: 9 aud., nota 9,444, 15 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Classificação (3)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Áreas Comuns: 102 aud., nota 9,239, 102 prog. | Áreas Operacionais: 104 aud., nota 9,410, 106 prog. | Áreas de Suporte: 167 aud., nota 9,392, 107 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Setor (um de cada classificação em cada unidade)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "setor 41: 12 aud., nota 8,972, 12 prog. | setor 14: 12 aud., nota 9,556, 12 prog. | setor 82: 23 aud., nota 9,406, 12 prog. | setor 22: 12 aud., nota 9,028, 12 prog. | setor 1: 12 aud., nota 9,556, 12 prog. | setor 72: 23 aud., nota 9,406, 12 prog. | setor 32: 12 aud., nota 9,056, 12 prog. | setor 10: 12 aud., nota 9,556, 12 prog. | setor 78: 23 aud., nota 9,333, 12 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Auditor (cada um)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "auditor 1: 123 aud., nota 9,382, 59 prog. | auditor 2: 88 aud., nota 9,292, 92 prog. | auditor 3: 82 aud., nota 9,299, 84 prog. | auditor 4: 80 aud., nota 9,442, 80 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Tipo de auditoria",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Auditoria do Mês: 310 aud., nota 9,360, 315 prog. | Auto Auditoria: 63 aud., nota 9,333, 0 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Status do cronograma (5)",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Realizada: 373 aud., nota 9,355, 309 prog. | Pendente: 373 aud., nota 9,355, 2 prog. | Em andamento: 373 aud., nota 9,355, 0 prog. | Atrasada: 373 aud., nota 9,355, 4 prog. | Cancelada: 373 aud., nota 9,355, 0 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Combinações",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Unidade + Mês + Tipo: 3 aud., nota 9,111, 9 prog. | Unidade + Trimestre + Classificação: 9 aud., nota 9,222, 9 prog. | Unidade + Semestre + Auditor: 16 aud., nota 9,313, 20 prog. | Mês + Status: 9 aud., nota 9,444, 2 prog. | Unidade + Setor + Status: 12 aud., nota 8,972, 12 prog. | Período + Classificação + Tipo: 39 aud., nota 9,333, 0 prog. | Unidade 3 + Auditor + Trimestre: 5 aud., nota 9,533, 5 prog. | Tudo junto: 1 aud., nota 9,000, 1 prog."
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Regras dos filtros (exclusão, dependência, limpar, salvar)",
+   "ambiente": "desk",
+   "esperado": "comportamento correto",
+   "status": "APROVADO",
+   "obs": "mês/trimestre/semestre se excluem; setores da Fabril em Áreas Comuns = banco (16); Limpar filtros zera tudo; o filtro fica salvo ao recarregar"
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Todas as abas com filtros aplicados",
+   "ambiente": "desk",
+   "esperado": "sem erro e = banco",
+   "status": "APROVADO",
+   "obs": "{'unidade': 1, 'tri': 4}: 9 abas sem erro, ranking e autoauditorias = banco | {'classif': 'Áreas de Suporte', 'sem': '2'}: 9 abas sem erro, ranking e autoauditorias = banco"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Andamento: Unidade (todas e cada uma), mês atual",
+   "ambiente": "desk",
+   "esperado": "indicadores e tabela = banco",
+   "status": "APROVADO",
+   "obs": "Todas: 9/15, 126 linha(s) | Matriz: 3/9, 48 linha(s) | Unidade Fabril: 3/3, 48 linha(s) | Centro de Montagem Sul: 3/3, 30 linha(s)"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Andamento: Mês (os 12, Matriz)",
+   "ambiente": "desk",
+   "esperado": "indicadores e tabela = banco",
+   "status": "APROVADO",
+   "obs": "Janeiro: 9/9, 48 linha(s) | Fevereiro: 9/9, 48 linha(s) | Março: 9/9, 48 linha(s) | Abril: 9/9, 48 linha(s) | Maio: 9/9, 48 linha(s) | Junho: 9/9, 48 linha(s) | Julho: 9/9, 48 linha(s) | Agosto: 9/9, 48 linha(s) | Setembro: 9/9, 48 linha(s) | Outubro: 9/9, 48 linha(s) | Novembro: 13/13, 48 linha(s) | Dezembro: 3/9, 48 linha(s)"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Andamento: Classificação (3)",
+   "ambiente": "desk",
+   "esperado": "indicadores e tabela = banco",
+   "status": "APROVADO",
+   "obs": "Áreas Comuns: 9/9, 50 linha(s) | Áreas Operacionais: 11/11, 47 linha(s) | Áreas de Suporte: 11/11, 29 linha(s)"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Andamento: Status (4) e combinações",
+   "ambiente": "desk",
+   "esperado": "indicadores e tabela = banco",
+   "status": "APROVADO",
+   "obs": "Concluído: 3/9, 3 linha(s) | Agendado: 3/9, 6 linha(s) | Em andamento: 3/9, 0 linha(s) | Não auditado: 3/9, 39 linha(s) | Fabril + Comuns + Concluído: 3/3, 3 linha(s)"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Resultados mensais e trimestrais com Unidade e Classificação",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Resultados mensais (mar, out) e trimestrais (1º, 4º) = banco para todas, {'unidade': 1}, {'unidade': 2, 'classif': 'Áreas Operacionais'}, {'classif': 'Áreas de Suporte'}"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Histórico: Origem com Unidade, Mês e Classificação",
+   "ambiente": "desk",
+   "esperado": "linhas = banco",
+   "status": "APROVADO",
+   "obs": "9 combinações (unidade, mês, classificação × origem) = banco: [3, 0, 3, 373, 63, 310, 55, 21, 34]"
+  },
+  {
+   "grupo": "Relatórios",
+   "caso": "Tipo de relatório e período",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Mensal dez: 9 aud., nota 9,444 | Mensal mar: 33 aud., nota 8,646 | Trimestral 2º: 96 aud., nota 9,538 | Trimestral 4º: 79 aud., nota 9,539 | Semestral 1º: 195 aud., nota 9,362 | Semestral 2º: 178 aud., nota 9,348 | Anual: 373 aud., nota 9,355"
+  },
+  {
+   "grupo": "Relatórios",
+   "caso": "Unidade, Classificação, Setor e Tipo",
+   "ambiente": "desk",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "Matriz: 33 aud., nota 9,212 | Unidade Fabril: 33 aud., nota 9,192 | Centro de Montagem Sul: 33 aud., nota 9,182 | Áreas Comuns: 9 aud., nota 9,704 | Áreas Operacionais: 11 aud., nota 9,335 | Áreas de Suporte: 17 aud., nota 9,580 | Setor: 6 aud., nota 9,445 | Tipo Auto: 63 aud., nota 9,333 | Tipo Oficial + Unidade 2: 9 aud., nota 9,741 | Tudo junto: 9 aud., nota 9,298"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Unidade, Mês e Trimestre",
+   "ambiente": "desk",
+   "esperado": "quantidade = banco",
+   "status": "APROVADO",
+   "obs": "Todas: 360 | Matriz: 120 | Unidade Fabril: 120 | Centro de Montagem Sul: 120 | Janeiro: 36 | Fevereiro: 36 | Março: 36 | Abril: 36 | Maio: 36 | Junho: 36 | Julho: 36 | Agosto: 36 | Setembro: 36 | Outubro: 36 | Novembro: 36 | Dezembro: 36 | 1º tri: 90 | 2º tri: 90 | 3º tri: 90 | 4º tri: 90"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Classificação, Modalidade e Status",
+   "ambiente": "desk",
+   "esperado": "quantidade = banco",
+   "status": "APROVADO",
+   "obs": "Áreas Comuns: 108 | Áreas Operacionais: 216 | Áreas de Suporte: 36 | trofeu_rotativo: 216 | operacional_mensal: 108 | administrativa_trimestral: 24 | suporte_trimestral: 12 | aguardando_avaliacao: 104 | elegivel: 60 | nao_elegivel: 196 | aprovada: 0 | pagamento_pendente: 0 | pago: 0"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Setor e combinações",
+   "ambiente": "desk",
+   "esperado": "quantidade = banco",
+   "status": "APROVADO",
+   "obs": "setor 1: 24 | setor 10: 24 | setor 11: 24 | setor 12: 24 | Matriz + Outubro + Operacional: 3 | Fabril + 3º tri + Elegível: 6 | Suporte + Trimestral administrativa: 24 | Tudo junto: 2"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Abas com filtros aplicados",
+   "ambiente": "desk",
+   "esperado": "sem erro",
+   "status": "APROVADO",
+   "obs": "as 5 abas abrem com os filtros aplicados, sem erro"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Analistas, Auditores e Agentes 5S: busca, situação e unidade",
+   "ambiente": "desk",
+   "esperado": "linhas = banco",
+   "status": "APROVADO",
+   "obs": "Analistas: 8 combinações | Auditores: 8 combinações | Agentes 5S: 8 combinações (busca, situação e unidade autorizada) = banco"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Permissões: filtro por perfil",
+   "ambiente": "desk",
+   "esperado": "usuários = banco",
+   "status": "APROVADO",
+   "obs": "filtro Perfil lista os usuários certos: todos=6, analista=2, auditor=3, agente=1"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Setores, Áreas comuns, Parâmetros e Fechamento: filtro Unidade",
+   "ambiente": "desk",
+   "esperado": "linhas = banco",
+   "status": "APROVADO",
+   "obs": "Unidade em setores, areas, parametros, fechamento: linhas = banco nas 3 unidades"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Cronograma: Unidade e Mês",
+   "ambiente": "desk",
+   "esperado": "agendamentos = banco",
+   "status": "APROVADO",
+   "obs": "Unidade × Mês: agendamentos na tela = banco · Matriz 2026-03: 9, Matriz 2026-12: 9, Unidad 2026-03: 9, Unidad 2026-12: 3, Centro 2026-03: 9, Centro 2026-12: 3"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Áreas padrinho (Unidade, Pesquisar) e Perguntas (Checklist, inativas)",
+   "ambiente": "desk",
+   "esperado": "linhas = banco",
+   "status": "APROVADO",
+   "obs": "Áreas padrinho: Unidade × Pesquisar | Perguntas: Checklist × Mostrar inativas = banco"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Premiações (setores participantes): filtro Unidade",
+   "ambiente": "desk",
+   "esperado": "sem erro",
+   "status": "APROVADO",
+   "obs": "configuração das premiações abre por unidade sem erro: Matriz, Unidade Fabril, Centro de Montagem Sul"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Backups: filtro do histórico",
+   "ambiente": "desk",
+   "esperado": "linhas = banco",
+   "status": "APROVADO",
+   "obs": "Histórico de backups por situação: todos=0, concluido=0, falhou=0, em_andamento=0"
+  },
+  {
+   "grupo": "Celular",
+   "caso": "Filtros no Android",
+   "ambiente": "android",
+   "esperado": "indicadores = banco",
+   "status": "APROVADO",
+   "obs": "filtros da Gestão e do Painel Público no celular = banco"
+  }
+ ],
+ "erros_js": [],
+ "checagens": 900
+}

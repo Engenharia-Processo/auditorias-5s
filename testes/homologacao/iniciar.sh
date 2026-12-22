@@ -22,8 +22,10 @@ $P -d homolog -c "grant usage on schema public, auth, storage to service_role; g
 $P -d homolog <<'SQL'
 insert into auth.users (id, email, encrypted_password, created_at)
 values ('11111111-1111-1111-1111-111111111111', 'edison.admin@login.hennings.com.br', crypt('Homologa2026', gen_salt('bf')), now());
-insert into public.usuarios (id, nome, login, perfil)
-select id, 'Edison (Administrador)', 'edison.admin', 'admin' from auth.users where email = 'edison.admin@login.hennings.com.br';
+set app.transferir_mestre = 'sim';
+insert into public.usuarios (id, nome, login, perfil, administrador_mestre)
+select id, 'Edison (Administrador)', 'edison.admin', 'admin', true from auth.users where email = 'edison.admin@login.hennings.com.br';
+reset app.transferir_mestre;
 insert into public.auditores (nome, usuario_id) select nome, id from public.usuarios where login = 'edison.admin';
 insert into public.auditores_unidades (auditor_id, unidade_id)
 select a.id, u.id from public.auditores a cross join public.unidades u join public.usuarios us on us.id = a.usuario_id where us.login = 'edison.admin';

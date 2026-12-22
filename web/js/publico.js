@@ -4,6 +4,9 @@
 // Somente leitura. Abas: andamento do mes, notas setoriais, resultados mensais e trimestrais.
 import { CONFIG } from './config.js';
 import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
+import { registrarValoresNosGraficos } from './graficos.js';
+
+registrarValoresNosGraficos();
 
 const raiz = document.getElementById('conteudo');
 const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE'];
@@ -13,7 +16,7 @@ let linhas = [];
 let graficos = [];
 let aba = 'andamento';
 const el = {};
-const ABAS = [['andamento', 'Andamento do mês'], ['setoriais', 'Notas setoriais'], ['mensal', 'Resultados mensais'], ['trimestral', 'Resultados trimestrais']];
+const ABAS = [['andamento', 'Andamento do mês'], ['setoriais', 'Notas setoriais'], ['mensal', 'Resultados mensais'], ['trimestral', 'Resultados trimestrais'], ['historico', 'Histórico']];
 const TRI = ['1º trimestre (jan–mar)', '2º trimestre (abr–jun)', '3º trimestre (jul–set)', '4º trimestre (out–dez)'];
 const triDe = (c) => Math.floor((Number(c.slice(5, 7)) - 1) / 3) + 1;
 
@@ -37,7 +40,8 @@ function montarCabecalho() {
   const cab = document.getElementById('cabecalho');
   trocar(cab,
     h('div', { class: 'marca' }, h('img', { src: CONFIG.LOGO, alt: '' }), h('div', null, CONFIG.EMPRESA, h('small', null, 'Programa 5S · acompanhamento'))),
-    h('nav', null, h('a', { href: 'publico.html', class: 'ativo', 'aria-current': 'page' }, 'Painel público')),
+    h('nav', null, h('a', { href: 'publico.html', class: 'ativo', 'aria-current': 'page' }, 'Painel público'),
+      h('a', { href: 'autoauditoria.html', class: 'destaque-auto' }, 'Realizar autoauditoria')),
     h('div', { class: 'usuario' }, h('a', { class: 'botao botao-leve', href: 'index.html' }, 'Entrar')));
 }
 
@@ -73,9 +77,63 @@ function montarTela() {
 }
 
 const lbl = (t, c) => h('label', null, t, c);
+
+// Farol da origem do resultado: Auditoria oficial do mes (prevalece) ou Autoauditoria (provisoria)
+function marcadorOrigem(x) {
+  if (!x.origem_resultado) return h('span', { class: 'sutil' }, '—');
+  const oficial = x.origem_resultado === 'Auditoria oficial do mês';
+  return h('span', { class: `farol ${oficial ? 'farol-oficial' : 'farol-auto'}`, title: oficial ? 'Resultado oficial do mês'
+    : `Autoauditoria em ${fmtData(x.data_auto)}${x.qtd_auto > 1 ? ` (${x.qtd_auto} no mês)` : ''}: resultado provisório até a Auditoria oficial do mês` },
+    oficial ? 'Auditoria oficial do mês' : 'Autoauditoria');
+}
+
+// Autoauditorias realizadas x Auditorias oficiais programadas no cronograma, por unidade
+function graficoAutoauditorias(doMes) {
+  const us = [...new Set(doMes.map((x) => x.unidade))].sort();
+  if (!us.length) return vazio('Sem informações para este filtro.');
+  const auto = us.map((u) => doMes.filter((x) => x.unidade === u).reduce((s, x) => s + Number(x.qtd_auto || 0), 0));
+  const prog = us.map((u) => doMes.filter((x) => x.unidade === u && x.data_programada).length);
+  const sup = us.map((u) => doMes.filter((x) => x.unidade === u && x.classificacao === 'Áreas de Suporte'));
+  const cumpr = sup.map((g) => (g.length ? g.filter((x) => x.qtd_auto > 0).length / g.length : null));
+  return h('div', null,
+    grafico('bar', { labels: us, datasets: [
+      { label: 'Autoauditorias realizadas', data: auto, backgroundColor: '#D98816', borderRadius: 6 },
+      { label: 'Auditorias oficiais programadas', data: prog, backgroundColor: '#0F234E', borderRadius: 6 }] }, { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }),
+    h('p', { class: 'sutil' }, us.map((u, i) => `${u}: ${sup[i].filter((x) => x.qtd_auto > 0).length} de ${sup[i].length} áreas de suporte com autoauditoria (${fmtPct(cumpr[i])})`).join(' · ')));
+}
+
+// ---------------------------------------------------------------- historico (autoauditorias e oficiais)
+async function abaHistorico() {
+  trocar(el.saida, carregando());
+  let q = dados.de('vw_publico_historico').campos('unidade, setor, classificacao, competencia, data_realizacao, identificacao, nota, nota_a_liberar')
+    .maiorIgual('competencia', `${el.ano.value}-01-01`).menorIgual('competencia', `${el.ano.value}-12-01`);
+  if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+  if (el.classif.value) q = q.igual('classificacao', el.classif.value);
+  if (el.mes.value) q = q.igual('competencia', el.mes.value);
+  const { data, error } = await q.ordenar('data_realizacao', { desc: true }).limite(2000);
+  if (aba !== 'historico') return;
+  if (error) { trocar(el.saida, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+  const tipo = h('select', { 'aria-label': 'Origem' }, h('option', { value: '' }, 'Autoauditorias e oficiais'),
+    h('option', { value: 'Autoauditoria' }, 'Só autoauditorias'), h('option', { value: 'Auditoria oficial do mês' }, 'Só auditorias oficiais'));
+  const corpo = h('div');
+  const desenharLista = () => {
+    const l = data.filter((x) => !tipo.value || x.identificacao === tipo.value);
+    trocar(corpo, tabela([['Data'], ['Unidade'], ['Setor'], ['Classificação'], ['Origem do resultado'], ['Nota', true]],
+      l.map((x) => h('tr', null, td('Data', fmtData(x.data_realizacao)), td('Unidade', x.unidade), td('Setor', x.setor), td('Classificação', x.classificacao),
+        td('Origem do resultado', marcadorOrigem({ origem_resultado: x.identificacao, data_auto: x.data_realizacao, qtd_auto: 1 })),
+        td('Nota', x.nota !== null ? fmtNota(x.nota) : x.nota_a_liberar ? 'a liberar' : '—', true)))));
+  };
+  tipo.addEventListener('change', desenharLista);
+  desenharLista();
+  trocar(el.saida, cartao(`Histórico de autoauditorias e auditorias oficiais · ${el.mes.value ? fmtCompetencia(el.mes.value) : el.ano.value}`,
+    h('p', { class: 'sutil' }, 'A Auditoria oficial do mês prevalece no resultado do mês. As autoauditorias continuam guardadas para consulta. Notas oficiais aparecem quando liberadas pela administração.'),
+    lbl('Origem', tipo), corpo));
+}
 const salvar = () => local.gravar('filtros-publico', { unidade: el.unidade.value, ano: el.ano.value, mes: el.mes.value, tri: el.tri.value, classif: el.classif.value });
 
+let carga = 0;
 async function carregar(silencioso = false) {
+  const minha = ++carga;   // so a carga mais recente desenha (troca rapida de ano)
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
     // ano escolhido + ano anterior (comparativos com meses e trimestres anteriores)
@@ -88,11 +146,15 @@ async function carregar(silencioso = false) {
       todos.push(...data);
       if (data.length < 1000) break;
     }
+    if (minha !== carga) return;
     linhas = todos;
     const meses = [...new Set(linhas.map((l) => l.competencia))].filter((m) => m.startsWith(el.ano.value)).sort().reverse();
     const atual = el.mes.value || el.mesSalvo || (meses.includes(competenciaAtual()) ? competenciaAtual() : meses[0]);
-    trocar(el.mes, meses.map((m) => h('option', { value: m }, fmtCompetencia(m))));
-    if (meses.includes(atual)) el.mes.value = atual;
+    // "Todos os meses" so vale na aba Historico (as outras abas mostram um mes)
+    el.opTodosMeses = h('option', { value: '' }, 'Todos os meses');
+    trocar(el.mes, el.opTodosMeses, meses.map((m) => h('option', { value: m }, fmtCompetencia(m))));
+    el.mesPadrao = meses.includes(atual) ? atual : (meses[0] || '');
+    el.mes.value = el.mes.value === '' && aba === 'historico' ? '' : el.mesPadrao;
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {
@@ -129,12 +191,17 @@ function resumo(l) {
 function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
-  el.cxMes.hidden = !['andamento', 'mensal'].includes(aba);
+  el.cxMes.hidden = !['andamento', 'mensal', 'historico'].includes(aba);
   el.cxTri.hidden = aba !== 'trimestral';
   el.cxStatus.hidden = aba !== 'andamento';
+  if (el.opTodosMeses) {
+    el.opTodosMeses.hidden = aba !== 'historico'; el.opTodosMeses.disabled = aba !== 'historico';
+    if (aba !== 'historico' && !el.mes.value && el.mesPadrao) el.mes.value = el.mesPadrao;
+  }
   if (aba === 'setoriais') return abaSetoriais();
   if (aba === 'mensal') return abaMensal();
   if (aba === 'trimestral') return abaTrimestral();
+  if (aba === 'historico') return abaHistorico();
   const mes = el.mes.value;
   const base = linhas.filter((x) => (!el.unidade.value || String(x.unidade_id) === el.unidade.value) && (!el.classif.value || x.classificacao === el.classif.value));
   const doMes = base.filter((x) => x.competencia === mes);
@@ -160,6 +227,7 @@ function desenhar() {
     h('span', { class: 'sutil' }, `${x.realizadas} de ${x.previstas} auditorias · ${fmtPct(x.conclusao)}`),
     x.publicado ? h('span', { class: `nota ${classeNota(x.nota)}` }, fmtNota(x.nota)) : h('span', { class: 'sutil' }, 'Notas a liberar')))) : null,
     h('div', { class: 'graficos' },
+      cartao(`Autoauditorias realizadas × Auditorias do mês · ${fmtCompetencia(mes)}`, graficoAutoauditorias(doMes)),
       cartao('Andamento: programadas × realizadas', grafico('bar', {
         labels: porUnidade.map((x) => x.u),
         datasets: [{ label: 'Programadas', data: porUnidade.map((x) => x.previstas), backgroundColor: '#C9D2E6', borderRadius: 6 },
@@ -192,13 +260,15 @@ function desenhar() {
       }, { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 10 } } }))),
     cartao(`Setores · ${fmtCompetencia(mes)}`,
       h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
-        h('thead', null, h('tr', null, ['Setor', 'Unidade', 'Classificação', 'Status', 'Data'].map((t) => h('th', null, t)),
+        h('thead', null, h('tr', null, ['Setor', 'Unidade', 'Classificação', 'Origem do resultado', 'Status', 'Data'].map((t) => h('th', null, t)),
           ['Nota', 'Nota final', 'Desempenho'].map((t) => h('th', { class: 'num' }, t)))),
         h('tbody', null, lista.sort((a, b) => STATUS.indexOf(a.status) - STATUS.indexOf(b.status) || a.setor.localeCompare(b.setor)).map((x) => h('tr', null,
           h('td', { 'data-rotulo': 'Setor' }, x.setor), h('td', { 'data-rotulo': 'Unidade' }, x.unidade), h('td', { 'data-rotulo': 'Classificação' }, x.classificacao),
+          h('td', { 'data-rotulo': 'Origem do resultado' }, marcadorOrigem(x)),
           h('td', { 'data-rotulo': 'Status' }, h('span', { class: `etiqueta situacao-${x.status.replace(/\s/g, '')}` }, x.status)),
           h('td', { 'data-rotulo': 'Data' }, x.data_realizacao ? fmtData(x.data_realizacao) : x.data_programada ? `prevista ${fmtData(x.data_programada)}` : '—'),
-          h('td', { class: 'num', 'data-rotulo': 'Nota' }, x.nota !== null ? fmtNota(x.nota) : '—'),
+          h('td', { class: 'num', 'data-rotulo': 'Nota' }, x.nota !== null ? fmtNota(x.nota)
+            : x.origem_resultado === 'Autoauditoria' && x.nota_auto !== null ? h('span', { class: 'nota-provisoria', title: 'Autoauditoria: resultado provisório até a Auditoria oficial do mês' }, fmtNota(x.nota_auto)) : '—'),
           h('td', { class: 'num', 'data-rotulo': 'Nota final' }, x.nota_final !== null ? h('span', { class: `nota ${classeNota(x.nota_final)}`, title: Number(x.penalizacao) ? `Penalização coletiva: −${fmtNota(x.penalizacao)}` : null }, fmtNota(x.nota_final)) : '—'),
           h('td', { class: 'num', 'data-rotulo': 'Desempenho' }, x.desempenho || '—'))))))),
     cartao('Comparativo entre meses', h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
@@ -299,12 +369,27 @@ function abaSetoriais() {
         datasets: ['Áreas de Suporte', 'Áreas Comuns', 'Áreas Operacionais'].map((c, i) => ({ label: c, borderColor: CORES[i], backgroundColor: CORES[i], tension: 0.3, spanGaps: true,
           data: meses.map((m) => media(P.filter((x) => x.classificacao === c && x.competencia === m).map((x) => x.nota_final))) })) },
       { scales: { y: { suggestedMin: 5, max: 10 } } }))),
+    el.consolid = h('div'),
     cartao(`Notas setoriais · ${el.ano.value}`,
       h('p', { class: 'sutil' }, 'Nota original e nota final após penalizações; média de desempenho do ano, histórico mês a mês e evolução em relação à auditoria anterior.'),
       porSetorTabela(P, [
         ...meses.map((m) => ({ rotulo: fmtCompetencia(m), valor: (g) => { const x = g.find((y) => y.competencia === m); return x ? notaSp(x.nota_final) : '—'; } })),
         { rotulo: 'Evolução', valor: evolucao },
       ])));
+  consolidacoesPublicas(meses);
+}
+
+async function consolidacoesPublicas(meses) {
+  let q = dados.de('vw_publico_consolidacoes').campos('nome, unidade_id, unidade, competencia, nota, situacao')
+    .maiorIgual('competencia', `${el.ano.value}-01-01`).menorIgual('competencia', `${el.ano.value}-12-01`);
+  if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+  const { data } = await q.ordenar('competencia');
+  if (!data?.length || !el.consolid) return;
+  const grupos = [...agrupar(data, (x) => `${x.nome} · ${x.unidade}`)];
+  trocar(el.consolid, cartao('Resultados consolidados',
+    h('p', { class: 'sutil' }, 'Departamento Técnico = média das notas finais dos setores que o compõem. Fica pendente enquanto algum setor não tiver nota no mês.'),
+    tabela([['Consolidação'], ...meses.map((m) => [fmtCompetencia(m), true])], grupos.map(([nome, g]) => h('tr', null, td('Consolidação', nome),
+      ...meses.map((m) => { const x = g.find((y) => y.competencia === m); return td(fmtCompetencia(m), !x ? '—' : x.situacao === 'Definitiva' ? notaSp(x.nota) : h('span', { class: 'sutil' }, 'pendente'), true); }))))));
 }
 
 // ---------------------------------------------------------------- mensal

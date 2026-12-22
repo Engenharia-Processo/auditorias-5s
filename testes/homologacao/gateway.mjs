@@ -196,8 +196,12 @@ async function rest(req, res, caminho, params, corpo) {
       if (!info) return enviar(res, 404, { code: 'PGRST202', message: `Could not find the function public.${nome}` });
       const args = corpo && typeof corpo === 'object' ? corpo : {};
       const valores = []; const lista = [];
+      // como o PostgREST: argumento json/jsonb recebe o JSON (inclusive listas); os demais, o valor
+      const { rows: tiposArg } = await pool.query(`select unnest(p.proargnames) nome, unnest(p.proargtypes::regtype[]::text[]) tipo
+        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1`, [nome]);
+      const json = new Set(tiposArg.filter((t) => ['json', 'jsonb'].includes(t.tipo)).map((t) => t.nome));
       for (const [k, v] of Object.entries(args)) {
-        valores.push(v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v);
+        valores.push(v !== null && typeof v === 'object' && (!Array.isArray(v) || json.has(k)) ? JSON.stringify(v) : v);
         lista.push(`${ident(k)} => $${valores.length}`);
       }
       const chamada = `public.${ident(nome)}(${lista.join(', ')})`;
@@ -280,6 +284,9 @@ async function auth(req, res, caminho, params, corpo) {
         const { rows: [u] } = await pool.query(`select id from auth.users where lower(email) = lower($1) and encrypted_password is not null
           and encrypted_password = crypt($2, encrypted_password)`, [corpo.email || '', corpo.password || '']);
         if (!u) return erroAuth(res, 400, 'invalid_credentials', 'Invalid login credentials');
+        // como o Supabase: conta banida (usuario inativo ou bloqueado) nao entra
+        const { rows: [b] } = await pool.query('select banned_until > now() as banido from auth.users where id = $1', [u.id]);
+        if (b?.banido) return erroAuth(res, 400, 'user_banned', 'User is banned');
         await pool.query('update auth.users set last_sign_in_at = now() where id = $1', [u.id]);
         return enviar(res, 200, await sessao(u.id));
       }
@@ -287,6 +294,8 @@ async function auth(req, res, caminho, params, corpo) {
         const id = refreshTokens.get(corpo.refresh_token);
         if (!id) return erroAuth(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token');
         refreshTokens.delete(corpo.refresh_token);
+        const { rows: [b] } = await pool.query('select banned_until > now() as banido from auth.users where id = $1', [id]);
+        if (b?.banido) return erroAuth(res, 400, 'user_banned', 'User is banned');
         return enviar(res, 200, await sessao(id));
       }
       return erroAuth(res, 400, 'unsupported_grant_type', 'grant_type nao suportado');
@@ -367,7 +376,9 @@ async function storage(req, res, caminho, params, corpoBruto) {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
       return res.end(readFileSync(arq));
     }
-    if (!claims) return enviar(res, 401, { statusCode: '401', error: 'Unauthorized', message: 'token ausente ou invalido' });
+    // envio de foto sem login (papel anon; as politicas do storage decidem, como no Supabase)
+    const envioAnonimo = !claims && /^object\/[^/]+\/.+$/.test(caminho) && !caminho.startsWith('object/sign/') && (req.method === 'POST' || req.method === 'PUT');
+    if (!claims && !envioAnonimo) return enviar(res, 401, { statusCode: '401', error: 'Unauthorized', message: 'token ausente ou invalido' });
     if (m && req.method === 'POST') { // um link
       return assinarLinks(res, claims, m[1], [decodeURIComponent(m[2])], JSON.parse(corpoBruto.toString() || '{}').expiresIn, true);
     }

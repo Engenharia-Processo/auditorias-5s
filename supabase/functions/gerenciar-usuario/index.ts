@@ -1,11 +1,15 @@
 // Edge Function: cria usuarios e redefine senhas. Roda no servidor do Supabase;
 // a chave de servico fica so aqui (variavel automatica), nunca no navegador.
 //
-// Acoes (administrador geral; administrador local so na(s) sua(s) unidade(s)):
-//   criar           { nome, login?, email?, perfil, unidades[], auditor: "novo" | <id> | null }
-//                   login -> senha temporaria devolvida ao admin; a pessoa troca no 1o acesso
+// Acoes (v1.4: quem pode e decidido no banco, pela funcao pode_gerenciar_usuario,
+// com o token de quem chamou; inicialmente so o administrador principal):
+//   criar           { nome, login?, email?, perfil: analista|auditor|agente, unidades[], auditor: "novo" | <id> | null, senha?,
+//                     unidade_trabalho?, setor_trabalho? (obrigatorios para Auditor e Agente 5S) }
+//                   precisa de Usuarios e acessos > Cadastrar (e > Administrar para liberar unidades)
+//                   login -> senha inicial (digitada pelo admin ou gerada) devolvida ao admin; a pessoa troca no 1o acesso
 //                   email -> convite por e-mail (entra com Microsoft ou link)
-//   redefinir_senha { usuario_id } -> nova senha temporaria
+//                   o usuario nasce sem permissoes; o admin marca as permissoes em seguida (admin_salvar_usuario)
+//   redefinir_senha { usuario_id } -> nova senha temporaria (Usuarios e acessos > Editar; nunca a do Administrador Mestre)
 //
 // Deploy:   supabase functions deploy gerenciar-usuario
 // Segredos: supabase secrets set SITE_URL=https://seu-app.vercel.app LOGIN_DOMINIO=login.hennings.com.br
@@ -16,8 +20,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const SITE_URL = Deno.env.get('SITE_URL') ?? '';
 const SITE_ORIGEM = (() => { try { return new URL(SITE_URL).origin; } catch { return ''; } })();
 const LOGIN_DOMINIO = Deno.env.get('LOGIN_DOMINIO') ?? 'login.hennings.com.br';
-const PERFIS = ['admin', 'admin_local', 'gestor', 'auditor', 'leitor', 'consulta'];
-const PERFIS_ADMIN_LOCAL = ['gestor', 'auditor', 'leitor'];
+const PERFIS = ['analista', 'auditor', 'agente'];
 
 const cors = {
   'Access-Control-Allow-Origin': SITE_ORIGEM || 'null',
@@ -44,18 +47,17 @@ Deno.serve(async (req) => {
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // 1. Quem chamou e administrador ativo? (confere no Auth e na tabela usuarios)
+  // 1. Quem chamou esta ativo? As permissoes sao conferidas no banco com o token dele.
   const quem = createClient(url, anon, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false },
   });
   const { data: { user } } = await quem.auth.getUser();
   if (!user) return resposta({ erro: 'Sessao expirada.' }, 401);
-  const { data: chamador } = await admin.from('usuarios').select('perfil, ativo').eq('id', user.id).maybeSingle();
-  if (!chamador || !chamador.ativo || !['admin', 'admin_local'].includes(chamador.perfil)) return resposta({ erro: 'Acesso negado.' }, 403);
-  const geral = chamador.perfil === 'admin';
-  const { data: minhas } = await admin.from('usuarios_unidades').select('unidade_id').eq('usuario_id', user.id);
-  const minhasUnidades = (minhas ?? []).map((x) => x.unidade_id);
+  const pode = async (acao: string, alvo: string | null, unidades: number[]) => {
+    const { data, error } = await quem.rpc('pode_gerenciar_usuario', { p_acao: acao, p_alvo: alvo, p_unidades: unidades });
+    return !error && data === true;
+  };
 
   let corpo: Record<string, unknown>;
   try { corpo = await req.json(); } catch { return resposta({ erro: 'Dados invalidos.' }, 400); }
@@ -63,15 +65,11 @@ Deno.serve(async (req) => {
   // ------------------------------------------------------------------
   if (corpo.acao === 'redefinir_senha') {
     const id = String(corpo.usuario_id ?? '');
-    const { data: alvo } = await admin.from('usuarios').select('id, login, perfil').eq('id', id).maybeSingle();
-    if (!alvo?.login) return resposta({ erro: 'So usuarios com login tem senha para redefinir.' }, 400);
-    if (!geral) {
-      const { data: un } = await admin.from('usuarios_unidades').select('unidade_id').eq('usuario_id', id);
-      const delas = (un ?? []).map((x) => x.unidade_id);
-      if (!PERFIS_ADMIN_LOCAL.includes(alvo.perfil) || !delas.length || delas.some((u) => !minhasUnidades.includes(u))) {
-        return resposta({ erro: 'Voce so redefine senhas de usuarios da sua unidade.' }, 403);
-      }
+    if (!(await pode('redefinir_senha', id, []))) {
+      return resposta({ erro: 'Sem permissao para redefinir a senha deste usuario. Fale com o administrador principal.' }, 403);
     }
+    const { data: alvo } = await admin.from('usuarios').select('id, login').eq('id', id).maybeSingle();
+    if (!alvo?.login) return resposta({ erro: 'So usuarios com login tem senha para redefinir.' }, 400);
     const senha = senhaTemporaria();
     const { error } = await admin.auth.admin.updateUserById(id, { password: senha });
     if (error) return resposta({ erro: 'Nao foi possivel redefinir a senha.' }, 500);
@@ -89,19 +87,28 @@ Deno.serve(async (req) => {
   const perfil = String(corpo.perfil ?? '');
   const unidades = Array.isArray(corpo.unidades) ? [...new Set(corpo.unidades.map(Number))].filter(Number.isInteger) : [];
   const auditor = corpo.auditor ?? null;
+  const senhaInformada = corpo.senha === undefined || corpo.senha === null ? '' : String(corpo.senha);
+  const unidadeTrabalho = corpo.unidade_trabalho === undefined || corpo.unidade_trabalho === null ? null : Number(corpo.unidade_trabalho);
+  const setorTrabalho = corpo.setor_trabalho === undefined || corpo.setor_trabalho === null ? null : Number(corpo.setor_trabalho);
 
   if (nome.length < 2 || nome.length > 120) return resposta({ erro: 'Informe o nome.' }, 400);
-  if (!PERFIS.includes(perfil)) return resposta({ erro: 'Escolha o perfil de acesso.' }, 400);
   if (!login && !email) return resposta({ erro: 'Informe o usuario (login) ou o e-mail.' }, 400);
   if (login && !/^[a-z0-9][a-z0-9._-]{2,39}$/.test(login)) {
     return resposta({ erro: 'Usuario invalido: use letras minusculas, numeros, ponto, hifen ou sublinhado (3 a 40).' }, 400);
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return resposta({ erro: 'E-mail invalido.' }, 400);
-  if (['admin_local', 'gestor', 'auditor', 'leitor'].includes(perfil) && unidades.length === 0) {
-    return resposta({ erro: 'Escolha ao menos uma unidade.' }, 400);
+  if (!PERFIS.includes(perfil)) return resposta({ erro: 'Escolha o tipo: Analista, Auditor ou Agente 5S.' }, 400);
+  if (perfil !== 'analista') {
+    if (!Number.isInteger(unidadeTrabalho) || !Number.isInteger(setorTrabalho)) return resposta({ erro: 'Informe a unidade e o setor de trabalho.' }, 400);
+    const { data: st } = await admin.from('setores').select('id').eq('id', setorTrabalho).eq('unidade_id', unidadeTrabalho).maybeSingle();
+    if (!st) return resposta({ erro: 'O setor de trabalho precisa ser da unidade de trabalho.' }, 400);
   }
-  if (!geral && (!PERFIS_ADMIN_LOCAL.includes(perfil) || unidades.some((u) => !minhasUnidades.includes(u)))) {
-    return resposta({ erro: 'Voce so cria gestores, auditores e leitores da sua unidade.' }, 403);
+  if (perfil === 'agente' && auditor !== null) return resposta({ erro: 'Agente 5S nao e vinculado a um auditor.' }, 400);
+  if (senhaInformada && (senhaInformada.length < 8 || senhaInformada.length > 72 || !/[A-Za-z]/.test(senhaInformada) || !/[0-9]/.test(senhaInformada))) {
+    return resposta({ erro: 'Senha inicial: de 8 a 72 caracteres, com letras e numeros.' }, 400);
+  }
+  if (!(await pode('criar', null, unidades))) {
+    return resposta({ erro: 'Sem permissao para criar usuarios ou liberar estas unidades. Fale com o administrador principal.' }, 403);
   }
   if (unidades.length) {
     const { data: ex } = await admin.from('unidades').select('id').in('id', unidades);
@@ -116,7 +123,7 @@ Deno.serve(async (req) => {
   let novoId: string;
   let senha: string | null = null;
   if (login) {
-    senha = senhaTemporaria();
+    senha = senhaInformada || senhaTemporaria();
     const { data, error } = await admin.auth.admin.createUser({
       email: `${login}@${LOGIN_DOMINIO}`, password: senha, email_confirm: true, user_metadata: { full_name: nome },
     });
@@ -138,9 +145,10 @@ Deno.serve(async (req) => {
   };
   const { error: e1 } = await admin.from('usuarios').insert({
     id: novoId, nome, login: login || null, email: email || null, perfil, trocar_senha: Boolean(login),
+    unidade_trabalho_id: perfil === 'analista' ? null : unidadeTrabalho, setor_trabalho_id: perfil === 'analista' ? null : setorTrabalho,
   });
   if (e1) return await desfazer('Nao foi possivel gravar o usuario.');
-  if (!['admin', 'consulta'].includes(perfil) && unidades.length) {
+  if (unidades.length) {
     const { error: e2 } = await admin.from('usuarios_unidades').insert(unidades.map((u) => ({ usuario_id: novoId, unidade_id: u })));
     if (e2) return await desfazer('Nao foi possivel gravar as unidades.');
   }
@@ -160,5 +168,5 @@ Deno.serve(async (req) => {
     usuario_id: user.id, acao: 'criou usuario', tabela: 'usuarios', registro_id: novoId, detalhes: { nome, login, email, perfil },
   });
 
-  return resposta({ ok: true, login: login || null, senha_temporaria: senha });
+  return resposta({ ok: true, login: login || null, senha_temporaria: senha, usuario_id: novoId, auditor_id: auditorId });
 });

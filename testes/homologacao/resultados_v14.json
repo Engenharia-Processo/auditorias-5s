@@ -1,0 +1,189 @@
+{
+ "casos": [
+  {
+   "grupo": "9. Login do Administrador Mestre",
+   "caso": "Acesso integral e identificação",
+   "ambiente": "desk",
+   "esperado": "todas as áreas administrativas",
+   "status": "APROVADO",
+   "obs": "login do Mestre; 18 abas no Admin"
+  },
+  {
+   "grupo": "1. Cadastrar um Analista",
+   "caso": "Nome, login, senha inicial, data, situação, unidades e permissões",
+   "ambiente": "desk",
+   "esperado": "gravado como marcado",
+   "status": "APROVADO",
+   "obs": "Analista · Matriz · Relatórios (Visualizar) · troca obrigatória · data de inclusão registrada"
+  },
+  {
+   "grupo": "2. Cadastrar um Auditor",
+   "caso": "Com setor e unidade de trabalho",
+   "ambiente": "desk",
+   "esperado": "gravado com setor, unidade e data",
+   "status": "APROVADO",
+   "obs": "Auditor · trabalha na Expedição (Matriz) · auditor do cronograma criado · 2 unidades"
+  },
+  {
+   "grupo": "3. Cadastrar um Agente 5S",
+   "caso": "Cadastro independente dos Auditores",
+   "ambiente": "desk",
+   "esperado": "identificação correta do perfil",
+   "status": "APROVADO",
+   "obs": "Agente 5S independente: sem vínculo de auditor, só consulta; fora da lista de Auditores"
+  },
+  {
+   "grupo": "4. Campos obrigatórios",
+   "caso": "Unidade e setor de trabalho obrigatórios para Auditor e Agente 5S",
+   "ambiente": "desk",
+   "esperado": "cadastro recusado",
+   "status": "APROVADO",
+   "obs": "sem unidade/setor de trabalho: recusado (Informe a unidade e o setor de trabalho. Informe a unidade e o setor de trabalho); nome obrigatório no formulário"
+  },
+  {
+   "grupo": "5. Data de inclusão",
+   "caso": "Registrada automaticamente e consultável",
+   "ambiente": "desk",
+   "esperado": "mesma data na tela e no banco",
+   "status": "APROVADO",
+   "obs": "data de inclusão 22/12/2026 (igual ao banco)"
+  },
+  {
+   "grupo": "6. Setor de atuação",
+   "caso": "Setor e unidade de trabalho na lista",
+   "ambiente": "desk",
+   "esperado": "mostra Expedição · Matriz",
+   "status": "APROVADO",
+   "obs": "Matriz · Expedição"
+  },
+  {
+   "grupo": "7. Alteração de dados",
+   "caso": "Editar nome, unidade e setor de trabalho",
+   "ambiente": "desk",
+   "esperado": "gravado no banco",
+   "status": "APROVADO",
+   "obs": "nome, unidade e setor de trabalho alterados"
+  },
+  {
+   "grupo": "10/11. Login de cada tipo e troca obrigatória",
+   "caso": "Analista, Auditor e Agente 5S",
+   "ambiente": "desk + android",
+   "esperado": "só usa o app depois de trocar a senha",
+   "status": "APROVADO",
+   "obs": "fabio.analista: Relatórios, Público; hugo.auditor: Auditar, Relatórios, Público; iris.agente: Gestão, Público"
+  },
+  {
+   "grupo": "12. Permissões individuais",
+   "caso": "Cada um só vê o que foi liberado",
+   "ambiente": "desk",
+   "esperado": "páginas bloqueadas",
+   "status": "APROVADO",
+   "obs": "Analista sem Admin/Gestão/Premiações; Agente 5S sem Auditar"
+  },
+  {
+   "grupo": "16. Usuários não modificam as próprias permissões",
+   "caso": "Chamadas diretas ao servidor",
+   "ambiente": "desk",
+   "esperado": "negado e nada gravado",
+   "status": "APROVADO",
+   "obs": "fabio.analista, hugo.auditor, iris.agente: alterar o próprio acesso, gravar permissão direto e criar usuário foram negados pelo servidor"
+  },
+  {
+   "grupo": "13. Liberação de uma unidade",
+   "caso": "Analista só com a Matriz",
+   "ambiente": "desk",
+   "esperado": "apenas Matriz",
+   "status": "APROVADO",
+   "obs": "unidades no relatório: ['Todas', 'Matriz']; servidor entrega só a Matriz"
+  },
+  {
+   "grupo": "14. Liberação de múltiplas unidades",
+   "caso": "Auditor com 2 unidades",
+   "ambiente": "android",
+   "esperado": "Matriz e Unidade Fabril",
+   "status": "APROVADO",
+   "obs": "Auditor com Matriz e Unidade Fabril vê as duas, e só as duas"
+  },
+  {
+   "grupo": "15/24. Bloqueio de unidades não autorizadas",
+   "caso": "Também nos gráficos e indicadores",
+   "ambiente": "desk",
+   "esperado": "nada da Matriz",
+   "status": "APROVADO",
+   "obs": "Agente 5S (Fabril): Matriz bloqueada no servidor; gráficos e indicadores só da Fabril (123 auditorias = banco)"
+  },
+  {
+   "grupo": "17. Só o Mestre controla os acessos administrativos",
+   "caso": "Salvo o que ele concede expressamente",
+   "ambiente": "desk",
+   "esperado": "concessão negada sem Administrar",
+   "status": "APROVADO",
+   "obs": "Mestre libera com tipo e status; Analista com \"Usuários: Visualizar\" só consulta, não concede"
+  },
+  {
+   "grupo": "8. Ativação e desativação",
+   "caso": "Login recusado quando inativo",
+   "ambiente": "desk",
+   "esperado": "conforme",
+   "status": "APROVADO",
+   "obs": "inativo não entra; reativado volta com as mesmas permissões"
+  },
+  {
+   "grupo": "Senhas",
+   "caso": "Redefinição administrativa",
+   "ambiente": "desk",
+   "esperado": "conforme",
+   "status": "APROVADO",
+   "obs": "nova senha temporária e troca obrigatória de novo"
+  },
+  {
+   "grupo": "Histórico",
+   "caso": "Alterações administrativas consultáveis",
+   "ambiente": "desk",
+   "esperado": "quem, o que e quando",
+   "status": "APROVADO",
+   "obs": "7 alterações de acesso com responsável, antes/depois e data"
+  },
+  {
+   "grupo": "18/19/22. Filtros e combinações x banco",
+   "caso": "9 combinações (unidade, setor, auditor, tipo, mês, trimestre, semestre, período, classificação)",
+   "ambiente": "desk",
+   "esperado": "indicadores iguais aos calculados no banco",
+   "status": "APROVADO",
+   "obs": "Ano 2026 (todas as unidades): 369 aud. / nota 9,359 / NC 565 / prog. 6 | Unidade: 123 aud. / nota 9,363 / NC 187 / prog. 6 | Unidade + Tipo: 21 aud. / nota 9,333 / NC 42 / prog. 0 | Mês: 33 aud. / nota 8,646 / NC 62 / prog. 0 | Trimestre + Classificação: 27 aud. / nota 9,420 / NC 47 / prog. 0 | Semestre + Auditor: 38 aud. / nota 9,316 / NC 66 / prog. 4 | Unidade + Setor + Tipo: 12 aud. / nota 9,556 / NC 10 / prog. 0 | Período de-até + Unidade + Classificação: 12 aud. / nota 9,472 / NC 10 / prog. 0 | Mês + Auditor + Tipo: 2 aud. / nota 9,667 / NC 2 / prog. 4"
+  },
+  {
+   "grupo": "20/21. Gráficos e valores numéricos",
+   "caso": "Valores nos gráficos, sem sobreposição",
+   "ambiente": "desk",
+   "esperado": "valores legíveis e iguais ao banco",
+   "status": "APROVADO",
+   "obs": "11 gráficos com valores escritos; nota final por unidade no gráfico = banco"
+  },
+  {
+   "grupo": "23. Informações atualizadas",
+   "caso": "Nova auditoria aparece nos indicadores",
+   "ambiente": "desk",
+   "esperado": "+1 no indicador",
+   "status": "APROVADO",
+   "obs": "Matriz dez/2026: 3 → 4 auditorias depois de um registro novo"
+  },
+  {
+   "grupo": "22. Relatórios e Painel Público x banco",
+   "caso": "Consistência entre tabelas, relatórios e painéis",
+   "ambiente": "desk",
+   "esperado": "mesmos números",
+   "status": "APROVADO",
+   "obs": "relatório trimestral Matriz 26 = banco; Painel Público 15 previstas = banco"
+  },
+  {
+   "grupo": "Responsividade",
+   "caso": "Gerenciar acessos no celular",
+   "ambiente": "android",
+   "esperado": "sem rolagem lateral",
+   "status": "APROVADO",
+   "obs": "412px em tela de 412px"
+  }
+ ],
+ "erros_js": []
+}

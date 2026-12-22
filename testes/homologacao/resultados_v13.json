@@ -86,7 +86,7 @@
    "ambiente": "desk",
    "esperado": "versão do app, do banco, ambiente e histórico",
    "status": "APROVADO",
-   "obs": "app 1.3.0 = banco 1.3.0; histórico 1.0.0 a 1.3.0"
+   "obs": "app 1.6.0 = banco 1.6.0; histórico de 7 versões"
   },
   {
    "grupo": "Gestão",
@@ -102,7 +102,7 @@
    "ambiente": "desk",
    "esperado": "barras com o total por auditor + tabela; só concluídas",
    "status": "APROVADO",
-   "obs": "contagem por auditor igual ao banco: {'Edison (Administrador)': '32', 'Ana Auditora': '23', 'Bruno Auditor': '22', 'Carla Auditora': '19'}"
+   "obs": "contagem por auditor igual ao banco: {'Ana Auditora': '23', 'Bruno Auditor': '22', 'Carla Auditora': '19', 'Edison (Administrador)': '17'}"
   },
   {
    "grupo": "Relatórios",
@@ -126,7 +126,7 @@
    "ambiente": "android",
    "esperado": "somente agendamentos dele",
    "status": "APROVADO",
-   "obs": "4 auditorias programadas em 1 unidades, só as dela"
+   "obs": "4 auditorias programadas em 3 unidades, só as dela"
   },
   {
    "grupo": "Áreas Padrinho",

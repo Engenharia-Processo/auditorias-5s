@@ -44,7 +44,8 @@ function normalizar(e) {
   const m = e.message || e.error_description || e.msg || String(e);
   const cod = e.code || '';
   let codigo = 'desconhecido';
-  if (cod === '42501' || /permission denied|row-level security/i.test(m)) codigo = 'sem_permissao';
+  if (cod === 'user_banned' || /user is banned/i.test(m)) codigo = 'acesso_bloqueado';
+  else if (cod === '42501' || /permission denied|row-level security/i.test(m)) codigo = 'sem_permissao';
   else if (/JWT|expired|401/i.test(m) || cod === 'PGRST301') codigo = 'sessao_expirada';
   else if (/Failed to fetch|NetworkError|network/i.test(m)) codigo = 'sem_conexao';
   else if (cod === 'PGRST116') codigo = 'nao_encontrado';

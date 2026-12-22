@@ -1,5 +1,45 @@
 # Registro de alterações
 
+## 1.6.0 - Fotos na autoauditoria e recálculo automático das premiações
+
+Publicada junto com a 1.4.0 e a 1.5.0. Só as duas correções pedidas; telas, regras e cálculos aprovados foram preservados.
+
+- **Fotos na autoauditoria do Painel Público:** câmera do celular ou galeria, até 20 fotos por pergunta, pré-visualização, legenda, trocar e remover antes de concluir. As fotos vão para o mesmo banco de imagens das auditorias (bucket `fotos` e tabela `imagens`), ligadas à pergunta, à autoauditoria, ao setor e à unidade. Aparecem no detalhe e nos relatórios para quem tem Auditorias: Consultar. Sem login, o servidor só aceita fotos na pasta de uma autoauditoria aberta por ele (válida por 2 horas, de uma área de suporte) e não permite ler nem apagar fotos.
+- **Recálculo automático das premiações:** ajuste de nota, cancelamento, penalização recalculada ou nova auditoria refazem, no fim da mesma operação, as premiações já apuradas da unidade e do período (mês e trimestre), inclusive com o período fechado. Outras unidades e períodos não são tocados.
+- **Premiação validada e ainda não paga:** continua validada se o resultado continuar o mesmo; se mudar, a validação é desfeita e o motivo fica anotado.
+- **Premiação paga:** status, valor e data do pagamento original não mudam. O resultado recalculado fica ao lado e, se o valor devido mudar, abre uma regularização (diferença a pagar ou a devolver). O administrador registra o ajuste feito ou dispensa, com justificativa.
+- **Histórico de recálculos:** cada mudança guarda premiação, unidade, setor, período, auditoria de origem, notas antes e depois, resultado e valores antes e depois, motivo, responsável e data. Nova aba **Recálculos e regularizações** em Premiações, e o indicador "Regularizações pendentes".
+- **Sem duplicidade:** repetir o recálculo sem mudança nos dados não gera nada novo; continua um único resultado por setor, modalidade e período.
+- **Painel de Premiações:** o "Valor conquistado" segue o resultado recalculado; o "Valor pago" continua sendo o que foi efetivamente pago.
+
+## 1.5.0 - Autoauditoria pelo Painel Público, indicadores gerenciais, ajuste de nota e documentação
+
+Publicada junto com a 1.4.0. Telas, cálculos e regras anteriores foram preservados.
+
+- **Realizar autoauditoria:** botão no Painel Público, sem login e sem código. Qualquer colaborador faz a autoauditoria mensal de uma área de suporte com o formulário oficial do setor, sem fotos. Fica como Auto Auditoria, origem Painel Público, com o nome de quem fez (nunca exposto no público). Limites contra abuso: 3 por setor por dia e 30 por unidade por hora.
+- **Prevalência:** a Auditoria oficial do mês prevalece no resultado do setor; a autoauditoria continua guardada. O Painel Público mostra o marcador Autoauditoria ou Auditoria oficial do mês, a nota provisória da autoauditoria e a nova aba Histórico.
+- **Gráficos novos:** Autoauditorias realizadas × Auditorias do mês (Painel Público e Gestão); Itens dos formulários com maior incidência de não conformidades (Gestão > Visão geral, só oficiais).
+- **Gestão > Autoauditorias:** previstas, realizadas, % de cumprimento, áreas que fizeram e que não fizeram, comparação com as oficiais.
+- **Ranking de auditorias realizadas por auditor:** só Auditorias do Mês programadas no cronograma e concluídas; empates na mesma posição.
+- **Departamento Técnico:** média dos 4 setores técnicos da Matriz; pendente até todos terem nota (Gestão, Relatórios e Painel Público).
+- **Fechamento do mês:** lista das auditorias do mês, que abrem em detalhe. **Ajustar nota** com justificativa obrigatória, também em mês fechado (Mestre ou permissão Auditorias: Administrar); a nota registrada fica preservada e cada ajuste entra no histórico e no Registro de ações, com recálculo da penalização.
+- **Documentação:** documentação técnica com regras RN01 a RN15 e manuais do Administrador Mestre, dos Analistas e do Painel Público (docs/DOCUMENTACAO_TECNICA.md e docs/manuais/).
+
+## 1.4.0 - Administrador Mestre, Analistas, Auditores, Agentes 5S e controle individual de acessos
+
+Telas, cálculos, regras de auditoria, premiações e Painel Público foram preservados.
+
+- **Administrador Mestre:** usuário único e protegido no banco, com acesso total. É o único que concede funcionalidades administrativas.
+- **Áreas separadas no Admin:** Analistas, Auditores e Agentes 5S. Cada cadastro tem nome completo, login, senha inicial (digitada ou gerada), data de inclusão, situação (Ativo, Bloqueado ou Inativo), unidades autorizadas e permissões. Auditor e Agente 5S também têm setor e unidade de trabalho, que servem só para cadastro e consulta. O Agente 5S é independente dos Auditores: não realiza auditorias e não entra nas consultas de auditores.
+- **Permissões:** funcionalidade + tipo de acesso (Visualizar, Consultar, Cadastrar, Editar, Excluir, Administrar) + status (Ativa ou Suspensa), tudo conferido no banco. Nova aba **Permissões** para gerenciar por usuário, com a relação das funcionalidades.
+- **Regras:** ninguém amplia o próprio acesso nem concede o que não tem; funcionalidades administrativas só pelo Mestre; inativo ou bloqueado não faz login; primeiro acesso com troca obrigatória conferida no servidor; todo o histórico fica no Registro de ações, com o antes e depois.
+- **Gráficos:** valores escritos em todos os gráficos de Gestão, Painel Público e Premiações (barras, linhas e rosca), sem sobreposição. As notas aparecem com 3 casas, como nos indicadores.
+- **Correções:**
+  - Gestão: trocar um filtro enquanto a tela carregava fazia a troca ser ignorada. Agora a busca é refeita;
+  - Painel Público e Premiações: uma carga antiga não sobrescreve mais uma mais nova;
+  - desempenho: as regras de acesso passaram a ser calculadas uma vez por consulta, e as consultas da Gestão ficaram de 5 a 90 vezes mais rápidas.
+- **Conversão dos perfis antigos:** mesmas funções de antes (ver docs/PERMISSOES.md). Gerenciar usuários, Backups e Registro de ações passam a ser do Mestre.
+
 ## 1.3.0 - Premiações, filtro trimestral, acesso individual dos auditores, Painel Público ampliado e Áreas Padrinho
 
 Só acréscimos, mais as restrições de acesso pedidas. Identidade visual, formulários, pontuação, penalização coletiva, cronograma, fotos e relatórios existentes foram preservados.

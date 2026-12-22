@@ -4,6 +4,7 @@ import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
   PAPEIS, fmtNota, fmtPontos, fmtData, abrirModal, mostrarDetalheAuditoria,
   fmtCompetencia, competenciaAtual, classeNota, fmtMoeda,
+  TELAS,
 } from './comum.js';
 import { CONFIG } from './config.js';
 
@@ -14,27 +15,32 @@ let painel;
 let classificacoes = [];
 let tiposAuditoria = [];
 
-// [id, nome, funcao, so administrador geral?]
+// [id, nome, funcao, permissoes que liberam a aba (basta uma; null = qualquer acesso ao Admin)]
+const PERM_USUARIOS = ['usuarios.visualizar'];
 const ABAS = [
-  ['cronograma', 'Cronograma', abaCronograma, false],
-  ['fechamento', 'Fechamento do mês', abaFechamento, false],
-  ['usuarios', 'Usuários', abaUsuarios, false],
-  ['auditores', 'Auditores', abaAuditores, false],
-  ['setores', 'Setores', abaSetores, false],
-  ['areas', 'Áreas comuns', abaAreasComuns, false],
-  ['padrinho', 'Áreas padrinho', abaPadrinho, false],
-  ['premiacoes', 'Premiações', abaPremiacoes, false],
-  ['parametros', 'Parâmetros', abaParametros, false],
-  ['unidades', 'Unidades', abaUnidades, true],
-  ['perguntas', 'Perguntas', abaPerguntas, true],
-  ['auditorias', 'Auditorias', abaAuditorias, false],
-  ['registro', 'Registro de ações', abaRegistro, false],
-  ['backups', 'Backups', abaBackups, true],
-  ['versoes', 'Versões', abaVersoes, false],
+  ['cronograma', 'Cronograma', abaCronograma, ['cronograma.cadastrar']],
+  ['fechamento', 'Fechamento do mês', abaFechamento, ['competencias.editar']],
+  ['analistas', 'Analistas', abaAnalistas, PERM_USUARIOS],
+  ['auditores', 'Auditores', abaAuditoresUsuarios, PERM_USUARIOS],
+  ['agentes', 'Agentes 5S', abaAgentes, PERM_USUARIOS],
+  ['permissoes', 'Permissões', abaPermissoes, PERM_USUARIOS],
+  ['auditores-cronograma', 'Auditores do cronograma', abaAuditores, ['auditores.cadastrar']],
+  ['setores', 'Setores', abaSetores, ['setores.cadastrar']],
+  ['areas', 'Áreas comuns', abaAreasComuns, ['setores.cadastrar']],
+  ['padrinho', 'Áreas padrinho', abaPadrinho, ['padrinho.cadastrar']],
+  ['premiacoes', 'Premiações', abaPremiacoes, ['premiacoes.administrar']],
+  ['parametros', 'Parâmetros', abaParametros, ['setores.cadastrar']],
+  ['unidades', 'Unidades', abaUnidades, ['unidades.cadastrar']],
+  ['perguntas', 'Perguntas', abaPerguntas, ['checklists.cadastrar']],
+  ['auditorias', 'Auditorias', abaAuditorias, ['auditorias.excluir']],
+  ['registro', 'Registro de ações', abaRegistro, ['seguranca.visualizar']],
+  ['backups', 'Backups', abaBackups, ['seguranca.administrar']],
+  ['versoes', 'Versões', abaVersoes, null],
 ];
+const abaLiberada = (a) => !a[3] || perfil.podeAlguma(a[3]);
 
-// Unidades que o usuario administra (admin geral: todas; admin local: as suas)
-const unidadesAdm = () => unidades.filter((u) => perfil.administra(u.id));
+// Unidades autorizadas para o usuario (Mestre: todas). O banco confere a permissao de cada acao.
+const unidadesAdm = () => unidades.filter((u) => perfil.mestre || perfil.unidades.includes(u.id));
 const seletorUnidade = (inicial) => {
   const sel = h('select', { 'aria-label': 'Unidade' }, unidadesAdm().map((u) => h('option', { value: u.id }, u.nome + (u.ativo ? '' : ' (inativa)'))));
   if (inicial && unidadesAdm().some((u) => u.id === Number(inicial))) sel.value = String(inicial);
@@ -45,7 +51,7 @@ iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))))
 
 async function iniciar() {
   trocar(raiz, carregando());
-  perfil = await exigirLogin(raiz, ['admin', 'admin_local']);
+  perfil = await exigirLogin(raiz, TELAS.admin);
   if (!perfil) return;
   montarCabecalho(perfil, 'admin.html');
   await recarregarUnidades();
@@ -54,7 +60,7 @@ async function iniciar() {
   tiposAuditoria = rt.data || [];
 
   painel = h('div');
-  const botoes = ABAS.filter((a) => !a[3] || perfil.papel === 'admin').map(([id, nome, fn]) => h('button', {
+  const botoes = ABAS.filter(abaLiberada).map(([id, nome, fn]) => h('button', {
     class: 'botao', role: 'tab', 'aria-selected': 'false', dataset: { aba: id }, onclick: () => abrir(id, fn),
   }, nome));
   trocar(raiz, h('h1', null, 'Administração'), h('div', { class: 'abas', role: 'tablist' }, botoes), painel);
@@ -64,11 +70,11 @@ async function iniciar() {
     trocar(painel, carregando());
     fn().catch((e) => trocar(painel, h('p', { class: 'erro' }, mensagemErro(e))));
   }
-  const pelaHash = () => ABAS.find((a) => a[0] === location.hash.slice(1) && (!a[3] || perfil.papel === 'admin'));
-  const inicial = pelaHash() || ABAS[0];
+  const pelaHash = () => ABAS.find((a) => a[0] === location.hash.slice(1) && abaLiberada(a));
+  const inicial = pelaHash() || ABAS.find(abaLiberada);
   abrir(inicial[0], inicial[2]);
   window.addEventListener('hashchange', () => { const a = pelaHash(); if (a) abrir(a[0], a[2]); });
-  if (perfil.papel === 'admin_local') aviso(`Você administra: ${unidadesAdm().map((u) => u.nome).join(', ')}.`, 'info');
+  if (!perfil.mestre) aviso(`Suas unidades: ${unidadesAdm().map((u) => u.nome).join(', ') || 'nenhuma'}.`, 'info');
 }
 
 async function recarregarUnidades() {
@@ -96,10 +102,6 @@ function checksUnidades(selecionadas = []) {
   return { el: h('div', { class: 'checks' }, caixas.map((c) => c.el)), valor: () => caixas.filter((c) => c.cb.checked).map((c) => Number(c.cb.value)) };
 }
 
-// Administrador local so concede perfis da propria unidade
-const seletorPerfil = (valor = 'auditor') => h('select', null,
-  Object.entries(PAPEIS).filter(([k]) => perfil.papel === 'admin' || ['gestor', 'auditor', 'leitor'].includes(k) || k === valor)
-    .map(([k, v]) => h('option', { value: k, selected: k === valor, disabled: perfil.papel !== 'admin' && !['gestor', 'auditor', 'leitor'].includes(k) }, v)));
 
 async function erroFuncao(e) {
   return mensagemErro(e);
@@ -114,113 +116,317 @@ function mostrarSenha(titulo, login, senha) {
 }
 
 // ---------------------------------------------------------------------
-// USUARIOS
+// USUARIOS: areas de Analistas, Auditores e Agentes 5S (v1.4)
+// Cada parte do formulario so fica editavel com o tipo de acesso certo em
+// "Usuarios e acessos". O banco confere tudo de novo (admin_salvar_usuario / gerenciar-usuario).
 // ---------------------------------------------------------------------
-async function abaUsuarios() {
-  const [r, ra] = await Promise.all([dados.executar('admin_listar_usuarios'), dados.de('auditores').campos('id, nome, usuario_id, ativo').ordenar('nome')]);
-  if (r.error) throw r.error;
-  if (ra.error) throw ra.error;
-  const usuarios = r.data;
-  const auditores = ra.data;
+const AREAS = {
+  analista: { titulo: 'Analistas', novo: 'Novo Analista', singular: 'Analista' },
+  auditor: { titulo: 'Auditores', novo: 'Novo Auditor', singular: 'Auditor' },
+  agente: { titulo: 'Agentes 5S', novo: 'Novo Agente 5S', singular: 'Agente 5S' },
+};
+let catalogoPermissoes = [];
+let niveisAcesso = [];
+let setoresTodos = [];
+async function carregarCatalogo() {
+  if (catalogoPermissoes.length) return catalogoPermissoes;
+  const [p, n] = await Promise.all([
+    dados.de('permissoes').campos('codigo, grupo, nome, descricao, niveis, rotulos_niveis, administrativa, exclusiva, nivel_maximo_agente, ordem').ordenar('ordem'),
+    dados.de('niveis_acesso').campos('codigo, nome, descricao, ordem').ordenar('ordem'),
+  ]);
+  if (p.error) throw p.error;
+  if (n.error) throw n.error;
+  catalogoPermissoes = p.data;
+  niveisAcesso = n.data;
+  return catalogoPermissoes;
+}
+async function carregarSetores() {
+  if (setoresTodos.length) return setoresTodos;
+  const { data, error } = await dados.de('setores').campos('id, nome, unidade_id, ativo').ordenar('nome');
+  if (error) throw error;
+  setoresTodos = data;
+  return data;
+}
+const nomeNivel = (c) => niveisAcesso.find((n) => n.codigo === c)?.nome || c;
+const ordemNivel = (c) => niveisAcesso.find((n) => n.codigo === c)?.ordem || 0;
+const nomeFunc = (c) => catalogoPermissoes.find((p) => p.codigo === c)?.nome || c;
+const resumoPermissao = (g) => `${nomeFunc(g.permissao)} (${nomeNivel(g.nivel)}${g.ativa ? '' : ', suspensa'})`;
 
-  // Formulario de criacao
-  const nome = h('input', { required: true, maxlength: '120', placeholder: 'Nome completo' });
-  const tipoAcesso = h('select', null, h('option', { value: 'login' }, 'Usuário e senha (nome + crachá)'), h('option', { value: 'email' }, 'E-mail cadastrado (Microsoft ou link)'));
-  const login = h('input', { maxlength: '40', placeholder: 'ex.: joao1234', autocapitalize: 'none', spellcheck: 'false' });
-  const email = h('input', { type: 'email', maxlength: '200', placeholder: 'pessoa@empresa.com.br' });
-  const caixaLogin = campo('Usuário (nome + número do crachá)', login);
-  const caixaEmail = campo('E-mail', email);
-  const perfilSel = seletorPerfil('auditor');
-  const unids = checksUnidades();
-  const auditorSel = h('select', null,
-    h('option', { value: 'novo' }, 'Criar auditor com este nome'), h('option', { value: '' }, 'Não é auditor'),
-    auditores.filter((a) => !a.usuario_id && a.ativo).map((a) => h('option', { value: a.id }, `Vincular a: ${a.nome}`)));
-  const ajustar = () => {
-    caixaLogin.hidden = tipoAcesso.value !== 'login';
-    caixaEmail.hidden = tipoAcesso.value !== 'email';
-  };
-  tipoAcesso.addEventListener('change', ajustar);
-  ajustar();
-  // Sugere o login a partir do nome
-  nome.addEventListener('input', () => {
-    if (login.dataset.editado) return;
-    login.value = nome.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
-  });
-  login.addEventListener('input', () => { login.dataset.editado = '1'; login.value = login.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''); });
-
-  const formNovo = h('form', {
-    class: 'cartao',
-    onsubmit: async (ev) => {
-      ev.preventDefault();
-      const corpo = {
-        acao: 'criar', nome: nome.value.trim(), perfil: perfilSel.value, unidades: unids.valor(),
-        login: tipoAcesso.value === 'login' ? login.value.trim() : null,
-        email: tipoAcesso.value === 'email' ? email.value.trim() : null,
-        auditor: auditorSel.value === 'novo' ? 'novo' : auditorSel.value ? Number(auditorSel.value) : null,
-      };
-      const { data, error } = await dados.servico('gerenciar-usuario', corpo);
-      if (error) { aviso('Usuário não criado: ' + await erroFuncao(error), 'erro', 9000); return; }
-      if (data?.senha_temporaria) mostrarSenha('Usuário criado', data.login, data.senha_temporaria);
-      else aviso('Convite enviado por e-mail.', 'ok');
-      abaUsuarios();
-    },
-  },
-  h('h2', null, 'Novo usuário'),
-  h('div', { class: 'linha-form' }, campo('Nome', nome), campo('Forma de acesso', tipoAcesso), caixaLogin, caixaEmail,
-    campo('Perfil', perfilSel), campo('Auditor', auditorSel)),
-  h('p', { class: 'sutil' }, 'Unidades (administrador da unidade, gestor, auditor e leitor; administrador geral e consulta veem todas)'), unids.el,
-  h('button', { class: 'botao botao-primario', type: 'submit' }, 'Criar usuário'));
-
-  const busca = h('input', { type: 'search', placeholder: 'Buscar por nome, usuário ou e-mail', 'aria-label': 'Buscar usuário' });
-  const corpo = h('tbody');
-  function desenhar() {
-    const f = busca.value.trim().toLowerCase();
-    trocar(corpo, usuarios.filter((u) => `${u.nome} ${u.login || ''} ${u.email || ''}`.toLowerCase().includes(f)).map((u) => h('tr', null,
-      td('Nome', h('strong', null, u.nome), h('div', { class: 'sutil' }, u.login || u.email)),
-      td('Perfil', PAPEIS[u.perfil]),
-      td('Unidades', ['admin', 'consulta'].includes(u.perfil) ? 'Todas' : (u.unidades || []).map(nomeUnidade).join(', ') || '—'),
-      td('Auditor', u.auditor || '—'),
-      td('Situação', situacao(u.ativo), u.trocar_senha ? h('div', { class: 'sutil' }, 'Aguardando 1º acesso') : null),
-      td('Último acesso', u.ultimo_acesso ? fmtData(u.ultimo_acesso) : 'Nunca'),
-      td('', h('button', { class: 'botao botao-leve', onclick: () => editarUsuario(u, auditores) }, 'Editar')))));
-  }
-  busca.addEventListener('input', desenhar);
-  desenhar();
-
-  trocar(painel, formNovo,
-    h('section', { class: 'cartao' }, h('h2', null, `Usuários (${usuarios.length})`), busca,
-      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
-        h('thead', null, h('tr', null, ['Nome', 'Perfil', 'Unidades', 'Auditor', 'Situação', 'Último acesso', ''].map((t) => h('th', null, t)))), corpo))));
+// Tipos de acesso que quem esta editando pode atribuir nesta funcionalidade
+function niveisAtribuiveis(p, tipoUsuario) {
+  if (p.exclusiva || !perfil.pode('usuarios.administrar')) return [];
+  if (p.administrativa && !perfil.mestre) return [];
+  return p.niveis.filter((n) => (perfil.mestre || perfil.pode(`${p.codigo}.${n}`))
+    && !(tipoUsuario === 'agente' && p.nivel_maximo_agente && ordemNivel(n) > ordemNivel(p.nivel_maximo_agente)));
 }
 
-function editarUsuario(u, auditores) {
-  const nome = h('input', { required: true, maxlength: '120', value: u.nome });
-  const perfilSel = seletorPerfil(u.perfil);
-  const ativo = h('input', { type: 'checkbox', checked: u.ativo });
+// Editor: para cada funcionalidade, Liberar + Tipo de acesso + Status
+function editorPermissoes(concedidas = [], tipoInicial = 'analista') {
+  let tipoUsuario = tipoInicial;
+  const atual = new Map((concedidas || []).map((g) => [g.permissao, g]));
+  const linhas = [];
+  const grupos = [...new Set(catalogoPermissoes.map((p) => p.grupo))];
+  const el = h('div', { class: 'grupos-permissoes' }, grupos.map((g) => h('fieldset', { class: 'grupo-permissoes' },
+    h('legend', null, g),
+    catalogoPermissoes.filter((p) => p.grupo === g).map((p) => {
+      const ja = atual.get(p.codigo);
+      const cb = h('input', { type: 'checkbox', checked: Boolean(ja), 'aria-label': `Liberar ${p.nome}` });
+      const nivel = h('select', { 'aria-label': `Tipo de acesso: ${p.nome}` });
+      const status = h('select', { 'aria-label': `Status: ${p.nome}` }, h('option', { value: 'ativa' }, 'Ativa'), h('option', { value: 'suspensa' }, 'Suspensa'));
+      status.value = ja && !ja.ativa ? 'suspensa' : 'ativa';
+      const ajuda = h('small', { class: 'ajuda-nivel' });
+      const nota = h('small', { class: 'nota-permissao' });
+      const linha = { p, cb, nivel, status, ja };
+      linha.ajustar = () => {
+        const livres = niveisAtribuiveis(p, tipoUsuario);
+        const valor = nivel.value || ja?.nivel;
+        trocar(nivel, p.niveis.map((n) => h('option', { value: n, disabled: !livres.includes(n) && n !== ja?.nivel }, nomeNivel(n))));
+        nivel.value = p.niveis.includes(valor) ? valor : (livres[0] || p.niveis[0]);
+        const travada = !livres.length || (ja && !livres.includes(ja.nivel));
+        cb.disabled = travada; nivel.disabled = travada || !cb.checked; status.disabled = travada || !cb.checked;
+        ajuda.textContent = cb.checked ? (p.rotulos_niveis?.[nivel.value] || '') : '';
+        nota.textContent = p.exclusiva ? 'exclusiva do Administrador Mestre'
+          : p.administrativa && !perfil.mestre ? 'só o Administrador Mestre concede'
+            : tipoUsuario === 'agente' && p.nivel_maximo_agente ? `Agente 5S: até ${nomeNivel(p.nivel_maximo_agente)}`
+              : !livres.length && perfil.pode('usuarios.administrar') ? 'você não tem esta funcionalidade' : '';
+      };
+      cb.addEventListener('change', linha.ajustar);
+      nivel.addEventListener('change', linha.ajustar);
+      linhas.push(linha);
+      return h('div', { class: `permissao-linha${p.administrativa ? ' administrativa' : ''}` },
+        h('label', { class: 'permissao', title: p.descricao }, cb, h('span', null, p.nome, nota)),
+        h('div', { class: 'permissao-tipo' }, nivel, status), ajuda);
+    }))));
+  const ajustarTudo = () => linhas.forEach((l) => l.ajustar());
+  ajustarTudo();
+  return {
+    el,
+    definirTipo: (t) => { tipoUsuario = t; ajustarTudo(); },
+    valor: () => linhas.filter((l) => l.cb.checked).map((l) => ({ permissao: l.p.codigo, nivel: l.nivel.value, ativa: l.status.value === 'ativa' })),
+  };
+}
+
+// Unidade e setor de trabalho (Auditor e Agente 5S): so cadastro e consulta
+function camposTrabalho(unidadeId = null, setorId = null, desabilitado = false) {
+  const un = h('select', { disabled: desabilitado }, h('option', { value: '' }, 'Escolha a unidade'),
+    unidades.filter((u) => u.ativo || u.id === unidadeId).map((u) => h('option', { value: u.id, selected: u.id === unidadeId }, u.nome)));
+  const se = h('select', { disabled: desabilitado });
+  const preencher = () => {
+    const uid = Number(un.value);
+    trocar(se, h('option', { value: '' }, uid ? 'Escolha o setor' : 'Escolha a unidade primeiro'),
+      setoresTodos.filter((s) => s.unidade_id === uid && (s.ativo || s.id === setorId)).map((s) => h('option', { value: s.id, selected: s.id === setorId }, s.nome)));
+  };
+  un.addEventListener('change', () => { setorId = null; preencher(); });
+  preencher();
+  const el = h('div', { class: 'linha-form' }, campo('Unidade de trabalho', un), campo('Setor de trabalho', se));
+  return { el, unidade: () => (un.value ? Number(un.value) : null), setor: () => (se.value ? Number(se.value) : null) };
+}
+
+const SITUACOES = { ativo: 'Ativo', bloqueado: 'Bloqueado', inativo: 'Inativo' };
+const situacaoDe = (u) => (!u.ativo ? 'inativo' : u.bloqueado ? 'bloqueado' : 'ativo');
+const etiquetaSituacao = (u) => h('span', { class: `etiqueta ${situacaoDe(u) === 'ativo' ? '' : 'inativo'}` }, SITUACOES[situacaoDe(u)]);
+const fmtDia = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
+
+async function dadosUsuarios() {
+  const [r, ra] = await Promise.all([dados.executar('admin_listar_usuarios'), dados.de('auditores').campos('id, nome, usuario_id, ativo').ordenar('nome'),
+    carregarCatalogo(), carregarSetores()]);
+  if (r.error) throw r.error;
+  if (ra.error) throw ra.error;
+  return { usuarios: r.data, auditores: ra.data };
+}
+
+function abaAnalistas() { return abaUsuariosDoTipo('analista'); }
+function abaAuditoresUsuarios() { return abaUsuariosDoTipo('auditor'); }
+function abaAgentes() { return abaUsuariosDoTipo('agente'); }
+
+async function abaUsuariosDoTipo(tipo) {
+  const area = AREAS[tipo];
+  const { usuarios: todos, auditores } = await dadosUsuarios();
+  const usuarios = todos.filter((u) => u.perfil === tipo && !u.mestre);
+  const mestre = todos.find((u) => u.mestre);
+
+  let formNovo = null;
+  if (perfil.pode('usuarios.cadastrar')) {
+    const nome = h('input', { required: true, maxlength: '120', placeholder: 'Nome completo' });
+    const tipoAcesso = h('select', null, h('option', { value: 'login' }, 'Usuário e senha (nome + crachá)'), h('option', { value: 'email' }, 'E-mail cadastrado (Microsoft ou link)'));
+    const login = h('input', { maxlength: '40', placeholder: 'ex.: joao1234', autocapitalize: 'none', spellcheck: 'false' });
+    const email = h('input', { type: 'email', maxlength: '200', placeholder: 'pessoa@empresa.com.br' });
+    const senha = h('input', { type: 'text', maxlength: '72', autocomplete: 'off', placeholder: 'Em branco: o app gera uma senha forte' });
+    const caixaLogin = campo('Login (nome + número do crachá)', login);
+    const caixaEmail = campo('E-mail', email);
+    const caixaSenha = campo('Senha inicial', senha);
+    const trabalho = tipo === 'analista' ? null : camposTrabalho();
+    const unids = checksUnidades();
+    const perms = editorPermissoes([], tipo);
+    const auditorSel = tipo !== 'auditor' ? null : h('select', null,
+      h('option', { value: 'novo' }, 'Criar auditor do cronograma com este nome'), h('option', { value: '' }, 'Sem auditor do cronograma'),
+      auditores.filter((a) => !a.usuario_id && a.ativo).map((a) => h('option', { value: a.id }, `Vincular a: ${a.nome}`)));
+    const ajustar = () => {
+      caixaLogin.hidden = tipoAcesso.value !== 'login';
+      caixaSenha.hidden = tipoAcesso.value !== 'login';
+      caixaEmail.hidden = tipoAcesso.value !== 'email';
+    };
+    tipoAcesso.addEventListener('change', ajustar);
+    ajustar();
+    nome.addEventListener('input', () => {
+      if (login.dataset.editado) return;
+      login.value = nome.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
+    });
+    login.addEventListener('input', () => { login.dataset.editado = '1'; login.value = login.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''); });
+
+    formNovo = h('form', {
+      class: 'cartao',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const botao = ev.submitter;
+        if (trabalho && (!trabalho.unidade() || !trabalho.setor())) { aviso('Informe a unidade e o setor de trabalho.', 'erro'); return; }
+        if (botao) botao.disabled = true;
+        try {
+          const corpo = {
+            acao: 'criar', nome: nome.value.trim(), perfil: tipo,
+            unidades: perfil.pode('usuarios.administrar') ? unids.valor() : [],
+            login: tipoAcesso.value === 'login' ? login.value.trim() : null,
+            email: tipoAcesso.value === 'email' ? email.value.trim() : null,
+            senha: tipoAcesso.value === 'login' && senha.value ? senha.value : null,
+            auditor: auditorSel ? (auditorSel.value === 'novo' ? 'novo' : auditorSel.value ? Number(auditorSel.value) : null) : null,
+            unidade_trabalho: trabalho ? trabalho.unidade() : null, setor_trabalho: trabalho ? trabalho.setor() : null,
+          };
+          const { data, error } = await dados.servico('gerenciar-usuario', corpo);
+          if (error) { aviso(`${area.singular} não cadastrado: ` + await erroFuncao(error), 'erro', 9000); return; }
+          const marcadas = perms.valor();
+          if (marcadas.length && data?.usuario_id) {
+            const { error: e2 } = await dados.executar('admin_salvar_usuario', {
+              p_id: data.usuario_id, p_nome: corpo.nome, p_perfil: tipo, p_ativo: true, p_bloqueado: false,
+              p_unidades: corpo.unidades, p_auditor_id: data.auditor_id ?? null,
+              p_unidade_trabalho: corpo.unidade_trabalho, p_setor_trabalho: corpo.setor_trabalho, p_permissoes: marcadas,
+            });
+            if (e2) aviso('Cadastrado, mas as permissões não foram gravadas: ' + mensagemErro(e2), 'erro', 9000);
+          }
+          if (data?.senha_temporaria) mostrarSenha(`${area.singular} cadastrado`, data.login, data.senha_temporaria);
+          else aviso('Convite enviado por e-mail.', 'ok');
+          abaUsuariosDoTipo(tipo);
+        } finally { if (botao) botao.disabled = false; }
+      },
+    },
+    h('h2', null, area.novo),
+    h('p', { class: 'sutil' }, 'Começa sem nenhuma permissão: libere só o que ele poderá usar e escolha o tipo de acesso de cada funcionalidade. '
+      + 'No primeiro acesso ele troca a senha inicial por uma senha pessoal. A data de inclusão é registrada automaticamente.'),
+    h('div', { class: 'linha-form' }, campo('Nome completo', nome), campo('Forma de acesso', tipoAcesso), caixaLogin, caixaEmail, caixaSenha,
+      auditorSel ? campo('Auditor do cronograma', auditorSel) : null),
+    trabalho ? [h('h3', null, 'Trabalho'), trabalho.el] : null,
+    perfil.pode('usuarios.administrar') ? [h('h3', null, 'Unidades autorizadas'), unids.el] : h('p', { class: 'sutil' }, 'Unidades autorizadas: liberadas depois pelo Administrador Mestre.'),
+    h('h3', null, 'Permissões'), perms.el,
+    h('button', { class: 'botao botao-primario', type: 'submit' }, `Cadastrar ${area.singular}`));
+  }
+
+  const busca = h('input', { type: 'search', placeholder: 'Buscar por nome, login ou e-mail', 'aria-label': 'Buscar' });
+  const filtroSit = h('select', { 'aria-label': 'Situação' }, h('option', { value: '' }, 'Todas as situações'),
+    Object.entries(SITUACOES).map(([k, v]) => h('option', { value: k }, v)));
+  const filtroUni = h('select', { 'aria-label': 'Unidade autorizada' }, h('option', { value: '' }, 'Todas as unidades'),
+    unidadesAdm().map((u) => h('option', { value: u.id }, u.nome)));
+  const corpo = h('tbody');
+  const trab = tipo !== 'analista';
+  function desenhar() {
+    const f = busca.value.trim().toLowerCase();
+    const lista = usuarios.filter((u) => `${u.nome} ${u.login || ''} ${u.email || ''}`.toLowerCase().includes(f)
+      && (!filtroSit.value || situacaoDe(u) === filtroSit.value)
+      && (!filtroUni.value || (u.unidades || []).includes(Number(filtroUni.value))));
+    trocar(corpo, lista.map((u) => h('tr', null,
+      td('Nome', h('strong', null, u.nome), h('div', { class: 'sutil' }, u.login || u.email)),
+      td('Inclusão', fmtDia(u.criado_em)),
+      trab ? td('Trabalho', u.unidade_trabalho || '—', h('div', { class: 'sutil' }, u.setor_trabalho || '')) : null,
+      td('Unidades autorizadas', (u.unidades || []).map(nomeUnidade).join(', ') || '—'),
+      td('Permissões', (u.concedidas || []).length
+        ? h('span', { title: u.concedidas.map(resumoPermissao).join('\n') }, `${u.concedidas.length}: ${u.concedidas.slice(0, 2).map(resumoPermissao).join(', ')}${u.concedidas.length > 2 ? '…' : ''}`)
+        : h('span', { class: 'sutil' }, 'Nenhuma')),
+      td('Situação', etiquetaSituacao(u), u.trocar_senha ? h('div', { class: 'sutil' }, 'Aguardando 1º acesso') : null),
+      td('Último acesso', u.ultimo_acesso ? fmtData(u.ultimo_acesso) : 'Nunca'),
+      td('', h('button', { class: 'botao botao-leve', onclick: () => editarUsuario(u, auditores, () => abaUsuariosDoTipo(tipo)) }, 'Editar')))));
+  }
+  for (const x of [busca, filtroSit, filtroUni]) x.addEventListener(x === busca ? 'input' : 'change', desenhar);
+  desenhar();
+  const cab = ['Nome', 'Inclusão', ...(trab ? ['Trabalho'] : []), 'Unidades autorizadas', 'Permissões', 'Situação', 'Último acesso', ''];
+  trocar(painel,
+    mestre ? h('p', { class: 'sutil faixa-mestre' }, 'Administrador Mestre: ', h('strong', null, mestre.nome), ' · acesso total, protegido.') : null,
+    formNovo,
+    h('section', { class: 'cartao' }, h('h2', null, `${area.titulo} (${usuarios.length})`),
+      h('div', { class: 'linha-form' }, busca, filtroSit, filtroUni),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+        h('thead', null, h('tr', null, cab.map((t) => h('th', null, t)))), corpo))));
+}
+
+function verMestre(u) {
+  const nome = h('input', { required: true, maxlength: '120', value: u.nome, disabled: u.id !== perfil.id });
+  const fechar = abrirModal(`Administrador Mestre: ${u.nome}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const { error } = await dados.executar('admin_salvar_usuario', {
+        p_id: u.id, p_nome: nome.value.trim(), p_perfil: 'admin', p_ativo: true, p_bloqueado: false, p_unidades: [], p_auditor_id: null,
+        p_unidade_trabalho: null, p_setor_trabalho: null, p_permissoes: [],
+      });
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso('Nome atualizado.', 'ok'); fechar();
+    },
+  },
+  h('p', { class: 'sutil' }, u.login ? `Login: ${u.login}` : `E-mail: ${u.email}`),
+  h('p', null, 'Acesso total a todas as unidades e funcionalidades. É o único que concede funcionalidades administrativas. '
+    + 'Não pode ser criado, alterado, desativado, bloqueado nem removido por Analistas, Auditores ou Agentes 5S.'),
+  campo('Nome', nome),
+  u.id === perfil.id ? h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar nome') : null));
+}
+
+function editarUsuario(u, auditores, depois) {
+  if (u.mestre) { verMestre(u); return; }
+  const editar = perfil.pode('usuarios.editar');
+  const administrar = perfil.pode('usuarios.administrar');
+  const nome = h('input', { required: true, maxlength: '120', value: u.nome, disabled: !editar });
+  const perfilSel = h('select', { disabled: !administrar, 'aria-label': 'Tipo de usuário' },
+    ['analista', 'auditor', 'agente'].map((k) => h('option', { value: k, selected: k === u.perfil }, PAPEIS[k])));
+  const situacaoSel = h('select', { disabled: !editar, 'aria-label': 'Situação' },
+    Object.entries(SITUACOES).map(([k, v]) => h('option', { value: k, selected: k === situacaoDe(u) }, v)));
+  const trabalho = camposTrabalho(u.unidade_trabalho_id, u.setor_trabalho_id, !editar);
   const unids = checksUnidades(u.unidades || []);
-  const auditorSel = h('select', null, h('option', { value: '' }, 'Não é auditor'),
+  if (!administrar) for (const cb of unids.el.querySelectorAll('input')) cb.disabled = true;
+  const perms = editorPermissoes(u.concedidas || [], u.perfil);
+  const auditorSel = h('select', { disabled: !editar }, h('option', { value: '' }, 'Sem auditor do cronograma'),
     auditores.filter((a) => !a.usuario_id || a.usuario_id === u.id).map((a) => h('option', { value: a.id, selected: a.id === u.auditor_id }, a.ativo ? a.nome : `${a.nome} (inativo)`)));
-  const fechar = abrirModal(`Usuário: ${u.nome}`, h('div', null,
+  const caixaAuditor = campo('Auditor do cronograma', auditorSel);
+  const ajustarTipo = () => {
+    trabalho.el.hidden = perfilSel.value === 'analista';
+    caixaAuditor.hidden = perfilSel.value !== 'auditor';
+    perms.definirTipo(perfilSel.value);
+  };
+  perfilSel.addEventListener('change', ajustarTipo);
+  ajustarTipo();
+  const unidadesOcultas = (u.unidades || []).filter((x) => !unidadesAdm().some((m) => m.id === x));
+  const fechar = abrirModal(`${PAPEIS[u.perfil]}: ${u.nome}`, h('div', null,
     h('form', {
       onsubmit: async (ev) => {
         ev.preventDefault();
+        const s = situacaoSel.value;
+        const tipo = perfilSel.value;
         const { error } = await dados.executar('admin_salvar_usuario', {
-          p_id: u.id, p_nome: nome.value.trim(), p_perfil: perfilSel.value, p_ativo: ativo.checked,
-          p_unidades: unids.valor(), p_auditor_id: auditorSel.value ? Number(auditorSel.value) : null,
+          p_id: u.id, p_nome: nome.value.trim(), p_perfil: tipo, p_ativo: s !== 'inativo', p_bloqueado: s === 'bloqueado',
+          p_unidades: [...unids.valor(), ...unidadesOcultas], p_auditor_id: tipo === 'auditor' && auditorSel.value ? Number(auditorSel.value) : null,
+          p_unidade_trabalho: tipo === 'analista' ? null : trabalho.unidade(), p_setor_trabalho: tipo === 'analista' ? null : trabalho.setor(),
+          p_permissoes: perms.valor(),
         });
-        if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
-        aviso(ativo.checked ? 'Usuário atualizado.' : 'Usuário desativado: o acesso foi bloqueado e o histórico foi mantido.', 'ok');
+        if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+        aviso(s === 'ativo' ? 'Salvo. As permissões valem a partir do próximo carregamento de tela do usuário.'
+          : `Usuário ${s === 'bloqueado' ? 'bloqueado' : 'desativado'}: o login foi bloqueado e o histórico foi mantido.`, 'ok', 7000);
         fechar();
-        abaUsuarios();
+        depois();
       },
     },
-    h('p', { class: 'sutil' }, u.login ? `Usuário: ${u.login}` : `E-mail: ${u.email}`),
-    h('div', { class: 'linha-form' }, campo('Nome', nome), campo('Perfil', perfilSel), campo('Auditor vinculado', auditorSel)),
-    h('p', { class: 'sutil' }, 'Unidades'), unids.el,
-    h('div', { class: 'checks' }, h('label', null, ativo, 'Acesso ativo')),
-    h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')),
-    u.login ? h('button', {
-      class: 'botao largo', style: null,
+    h('p', { class: 'sutil' }, `${u.login ? `Login: ${u.login}` : `E-mail: ${u.email}`} · incluído em ${fmtDia(u.criado_em)}`),
+    h('div', { class: 'linha-form' }, campo('Nome completo', nome), campo('Tipo de usuário', perfilSel), campo('Situação', situacaoSel), caixaAuditor),
+    trabalho.el,
+    h('h3', null, 'Unidades autorizadas'), unids.el,
+    h('h3', null, 'Permissões'), perms.el,
+    u.id === perfil.id ? h('p', { class: 'erro' }, 'Você não pode alterar o seu próprio acesso.') : null,
+    h('button', { class: 'botao botao-primario largo', type: 'submit', disabled: u.id === perfil.id }, 'Salvar')),
+    u.login && editar && u.id !== perfil.id ? h('button', {
+      class: 'botao largo',
       onclick: async () => {
         if (!confirm(`Gerar uma nova senha temporária para ${u.login}?`)) return;
         const { data, error } = await dados.servico('gerenciar-usuario', { acao: 'redefinir_senha', usuario_id: u.id });
@@ -229,6 +435,77 @@ function editarUsuario(u, auditores) {
         mostrarSenha('Senha redefinida', data.login, data.senha_temporaria);
       },
     }, 'Redefinir senha') : null));
+}
+
+// ---------------------------------------------------------------------
+// PERMISSOES: gerenciamento por usuario + relacao das funcionalidades
+// ---------------------------------------------------------------------
+async function abaPermissoes() {
+  const { usuarios, auditores } = await dadosUsuarios();
+  const filtroPerfil = h('select', { 'aria-label': 'Perfil' }, h('option', { value: '' }, 'Todos os perfis'),
+    ['analista', 'auditor', 'agente'].map((k) => h('option', { value: k }, PAPEIS[k])));
+  const selUsuario = h('select', { 'aria-label': 'Usuário' });
+  const area = h('div');
+  const preencherUsuarios = () => {
+    const lista = usuarios.filter((u) => !u.mestre && (!filtroPerfil.value || u.perfil === filtroPerfil.value));
+    trocar(selUsuario, h('option', { value: '' }, 'Escolha o usuário'),
+      lista.map((u) => h('option', { value: u.id }, `${u.nome} · ${PAPEIS[u.perfil]}${u.ativo && !u.bloqueado ? '' : ' (' + SITUACOES[situacaoDe(u)].toLowerCase() + ')'}`)));
+    trocar(area);
+  };
+  filtroPerfil.addEventListener('change', preencherUsuarios);
+  selUsuario.addEventListener('change', () => {
+    const u = usuarios.find((x) => x.id === selUsuario.value);
+    if (!u) { trocar(area); return; }
+    const administrar = perfil.pode('usuarios.administrar');
+    const unids = checksUnidades(u.unidades || []);
+    if (!administrar) for (const cb of unids.el.querySelectorAll('input')) cb.disabled = true;
+    const perms = editorPermissoes(u.concedidas || [], u.perfil);
+    const unidadesOcultas = (u.unidades || []).filter((x) => !unidadesAdm().some((m) => m.id === x));
+    trocar(area, h('form', {
+      class: 'editor-acesso',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const { error } = await dados.executar('admin_salvar_usuario', {
+          p_id: u.id, p_nome: u.nome, p_perfil: u.perfil, p_ativo: u.ativo, p_bloqueado: u.bloqueado,
+          p_unidades: [...unids.valor(), ...unidadesOcultas], p_auditor_id: u.auditor_id ?? null,
+          p_unidade_trabalho: u.unidade_trabalho_id ?? null, p_setor_trabalho: u.setor_trabalho_id ?? null, p_permissoes: perms.valor(),
+        });
+        if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+        aviso(`Acessos de ${u.nome} salvos.`, 'ok');
+        abaPermissoes();
+      },
+    },
+    h('p', { class: 'sutil' }, `${PAPEIS[u.perfil]} · ${SITUACOES[situacaoDe(u)]} · incluído em ${fmtDia(u.criado_em)}`
+      + (u.setor_trabalho ? ` · trabalha em ${u.setor_trabalho} (${u.unidade_trabalho})` : '')),
+    h('h3', null, 'Unidades autorizadas'), unids.el,
+    h('h3', null, 'Funcionalidades, tipo de acesso e status'), perms.el,
+    u.id === perfil.id ? h('p', { class: 'erro' }, 'Você não pode alterar o seu próprio acesso.') : null,
+    h('button', { class: 'botao botao-primario', type: 'submit', disabled: u.id === perfil.id || !administrar }, 'Salvar acessos')));
+  });
+  preencherUsuarios();
+
+  const ativos = usuarios.filter((u) => u.ativo && !u.bloqueado);
+  const linhas = catalogoPermissoes.map((p) => {
+    const quem = ativos.filter((u) => u.mestre || (u.concedidas || []).some((g) => g.permissao === p.codigo && g.ativa));
+    return h('tr', null,
+      td('Grupo', p.grupo),
+      td('Funcionalidade', h('strong', null, p.nome), h('div', { class: 'sutil' }, p.descricao)),
+      td('Tipos de acesso', h('ul', { class: 'lista-niveis' }, p.niveis.map((n) => h('li', null, h('strong', null, nomeNivel(n)), `: ${p.rotulos_niveis?.[n] || ''}`)))),
+      td('Concessão', p.exclusiva ? h('span', { class: 'etiqueta principal' }, 'Exclusiva do Mestre')
+        : p.administrativa ? h('span', { class: 'etiqueta' }, 'Só o Mestre concede')
+          : p.nivel_maximo_agente ? `Agente 5S: até ${nomeNivel(p.nivel_maximo_agente)}` : 'Livre'),
+      td('Usuários com acesso', h('span', { title: quem.map((u) => u.nome).join(', ') }, `${quem.length}: ${quem.slice(0, 4).map((u) => u.nome.split(' ')[0]).join(', ')}${quem.length > 4 ? '…' : ''}`)));
+  });
+  trocar(painel,
+    h('section', { class: 'cartao' },
+      h('h2', null, 'Gerenciar acessos'),
+      h('p', { class: 'sutil' }, 'Escolha o perfil e o usuário. Para cada funcionalidade: libere, escolha o tipo de acesso e o status (Ativa ou Suspensa). '
+        + 'Cada tipo inclui os anteriores da mesma funcionalidade. Ninguém altera o próprio acesso, e ninguém concede o que não tem.'),
+      h('div', { class: 'linha-form' }, campo('Perfil', filtroPerfil), campo('Usuário', selUsuario)), area),
+    h('section', { class: 'cartao' },
+      h('h2', null, 'Funcionalidades e tipos de acesso'),
+      h('p', { class: 'sutil' }, 'O Painel Público continua aberto a todos, sem login. O Administrador Mestre tem tudo.'),
+      tabela(['Grupo', 'Funcionalidade', 'Tipos de acesso', 'Concessão', 'Usuários com acesso'], linhas)));
 }
 
 // ---------------------------------------------------------------------
@@ -241,7 +518,7 @@ async function abaAuditores() {
   ]);
   if (ra.error) throw ra.error;
   const unidadesDe = (id) => (ru.data || []).filter((x) => x.auditor_id === id).map((x) => x.unidade_id);
-  const meus = ra.data.filter((a) => perfil.papel === 'admin' || unidadesDe(a.id).some((u) => perfil.administra(u)) || !unidadesDe(a.id).length);
+  const meus = ra.data.filter((a) => perfil.mestre || unidadesDe(a.id).some((u) => perfil.unidades.includes(u)) || !unidadesDe(a.id).length);
   const nome = h('input', { required: true, maxlength: '120' });
   const unids = checksUnidades(unidadesAdm().length === 1 ? [unidadesAdm()[0].id] : []);
   trocar(painel,
@@ -647,11 +924,15 @@ async function gerarCronograma(uid, comp, setores, auditores) {
 // FECHAMENTO DO MES (competencias)
 // ---------------------------------------------------------------------
 async function abaFechamento(unidadeInicial) {
+  const gerenciaMesDe = (uid) => perfil.podeUnidade('competencias.editar', uid);
   const filtro = seletorUnidade(unidadeInicial);
   const saida = h('div');
+  const lista = h('div');
+  let mesAberto = null;
   async function desenhar() {
     const uid = Number(filtro.value);
     trocar(saida, carregando());
+    if (mesAberto) listarAuditoriasDoMes(uid, mesAberto);
     const [rc, ro, rcr, rp] = await Promise.all([
       dados.de('competencias').campos('*').igual('unidade_id', uid).ordenar('competencia', { desc: true }).limite(24),
       dados.de('vw_penalizacao_ocorrencias').campos('competencia, setor, nota, nota_minima, areas_penalizadas').igual('unidade_id', uid),
@@ -667,24 +948,50 @@ async function abaFechamento(unidadeInicial) {
         const cr = (rcr.data || []).filter((x) => x.competencia === c.competencia);
         const feitas = (rp.data || []).filter((x) => x.competencia === c.competencia).length;
         return h('tr', null,
-          td('Mês', fmtCompetencia(c.competencia)), td('Auditorias do Mês', String(feitas)),
+          td('Mês', fmtCompetencia(c.competencia)),
+          td('Auditorias do Mês', h('button', { class: 'botao botao-leve', title: 'Ver as auditorias do mês', 'aria-label': `Ver as auditorias de ${fmtCompetencia(c.competencia)}`,
+            onclick: () => { mesAberto = c.competencia; listarAuditoriasDoMes(uid, c.competencia); } }, `${feitas} · ver`)),
           td('Programadas / realizadas', `${cr.length} / ${cr.filter((x) => x.situacao === 'Realizada').length}`),
           td('Áreas abaixo da nota mínima', oc.length ? oc.map((o) => `${o.setor} (${fmtNota(o.nota)})`).join(', ') + ` → ${oc[0].areas_penalizadas} área(s) penalizada(s)` : 'Nenhuma'),
           td('Situação', h('span', { class: `etiqueta ${c.status === 'fechada' ? 'situacao-Realizada' : 'situacao-Pendente'}` }, c.status === 'fechada' ? `Fechado${c.fechada_em ? ' em ' + fmtData(c.fechada_em) : ''}` : 'Aberto')),
           td('Painel público', c.resultados_publicados ? 'Notas liberadas' : 'Só andamento'),
           td('', h('div', { class: 'acoes' },
-            c.status !== 'fechada' ? h('button', { class: 'botao botao-primario', onclick: () => fecharMes(uid, c.competencia, oc) }, 'Fechar mês') : null,
-            h('button', { class: 'botao botao-leve', onclick: async () => {
+            c.status !== 'fechada' && gerenciaMesDe(uid) ? h('button', { class: 'botao botao-primario', onclick: () => fecharMes(uid, c.competencia, oc) }, 'Fechar mês') : null,
+            !gerenciaMesDe(uid) ? null : h('button', { class: 'botao botao-leve', onclick: async () => {
               const { error } = await dados.executar('publicar_resultados', { p_unidade: uid, p_competencia: c.competencia, p_publicar: !c.resultados_publicados });
               if (error) aviso(mensagemErro(error), 'erro'); else desenhar();
             } }, c.resultados_publicados ? 'Ocultar notas' : 'Liberar notas'),
-            c.status === 'fechada' && perfil.papel === 'admin' ? h('button', { class: 'botao botao-leve', onclick: async () => {
+            c.status === 'fechada' && perfil.podeUnidade('competencias.administrar', uid) ? h('button', { class: 'botao botao-leve', onclick: async () => {
               const motivo = prompt('Motivo da reabertura (fica registrado):');
               if (!motivo) return;
               const { error } = await dados.executar('reabrir_competencia', { p_unidade: uid, p_competencia: c.competencia, p_motivo: motivo });
               if (error) aviso(mensagemErro(error), 'erro'); else { aviso('Mês reaberto e recalculado.', 'ok'); desenhar(); }
             } }, 'Reabrir') : null)));
       })));
+  }
+  // Auditorias do mes: clicar abre o detalhe; "Ajustar nota" para quem tem Auditorias: Administrar
+  async function listarAuditoriasDoMes(uid, comp) {
+    trocar(lista, carregando());
+    const { data, error } = await dados.de('vw_auditorias')
+      .campos('id, numero, setor, classificacao, tipo_auditoria, identificacao, auditor, data_auditoria, nota, penalizacao, nota_final, nota_registrada, nota_ajustada')
+      .igual('unidade_id', uid).igual('competencia', comp).ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true });
+    if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+    const ajusta = perfil.podeUnidade('auditorias.administrar', uid);
+    const abrir = (id) => mostrarDetalheAuditoria(id, { ajustar: ajusta, aoAjustar: desenhar });
+    trocar(lista, h('section', { class: 'cartao' },
+      h('div', { class: 'filtros-topo' }, h('h3', null, `Auditorias de ${fmtCompetencia(comp)} · ${nomeUnidade(uid)} (${data.length})`),
+        h('button', { class: 'botao botao-leve', onclick: () => { mesAberto = null; trocar(lista); } }, 'Fechar lista')),
+      h('p', { class: 'sutil' }, `Clique numa auditoria para ver o detalhe${ajusta ? ' e, se preciso, ajustar a nota (justificativa obrigatória, também em mês fechado)' : ''}.`),
+      data.length ? tabela(['Nº', 'Data', 'Setor', 'Origem', 'Auditor', 'Nota', 'Penalização', 'Nota final', ''],
+        data.map((a) => h('tr', { class: 'clicavel', tabindex: '0', onclick: () => abrir(a.id), onkeydown: (e) => { if (e.key === 'Enter') abrir(a.id); } },
+          td('Nº', String(a.numero)), td('Data', fmtData(a.data_auditoria)), td('Setor', a.setor),
+          td('Origem', a.identificacao || a.tipo_auditoria), td('Auditor', a.auditor || '—'),
+          td('Nota', a.nota_ajustada ? h('span', { title: `Registrada pelo auditor: ${fmtNota(a.nota_registrada)}` }, `${fmtNota(a.nota)} (ajustada)`) : fmtNota(a.nota)),
+          td('Penalização', Number(a.penalizacao) ? `−${fmtNota(a.penalizacao)}` : '—'), td('Nota final', fmtNota(a.nota_final)),
+          td('', h('div', { class: 'acoes' },
+            h('button', { class: 'botao botao-leve', onclick: (e) => { e.stopPropagation(); abrir(a.id); } }, 'Abrir'))))))
+        : h('p', { class: 'sutil' }, 'Nenhuma auditoria neste mês.')));
+    lista.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function fecharMes(uid, comp, oc) {
     const publicar = h('input', { type: 'checkbox', checked: true });
@@ -700,10 +1007,10 @@ async function abaFechamento(unidadeInicial) {
         desenhar();
       } }, 'Confirmar fechamento')));
   }
-  filtro.addEventListener('change', desenhar);
+  filtro.addEventListener('change', () => { mesAberto = null; trocar(lista); desenhar(); });
   trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Fechamento do mês'),
     h('p', { class: 'sutil' }, 'Enquanto o mês está aberto, a penalização coletiva é recalculada a cada auditoria. Ao fechar, notas e penalizações ficam congeladas. As notas só aparecem no painel público quando liberadas.'),
-    campo('Unidade', filtro), saida));
+    campo('Unidade', filtro), saida), lista);
   desenhar();
 }
 
@@ -796,7 +1103,7 @@ async function abaAuditorias() {
       ev.preventDefault();
       trocar(res, carregando());
       const { data, error } = await dados.de('auditorias')
-        .campos('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome)')
+        .campos('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome), origem, colaborador_nome, unidade_id')
         .igual('numero', Number(numero.value)).talvezUm();
       if (error || !data) { trocar(res, h('p', { class: 'erro' }, error ? mensagemErro(error) : 'Auditoria não encontrada.')); return; }
       const motivo = h('textarea', { maxlength: '500', rows: '2', required: true, placeholder: 'Motivo do cancelamento' });
@@ -804,10 +1111,10 @@ async function abaAuditorias() {
         h('dl', { class: 'dados' },
           h('dt', null, 'Nº'), h('dd', null, String(data.numero)),
           h('dt', null, 'Unidade / setor'), h('dd', null, `${data.unidades?.nome} / ${data.setores?.nome}`),
-          h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}`),
-          h('dt', null, 'Auditor'), h('dd', null, data.auditores?.nome ?? '—'),
+          h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}${data.origem === 'painel_publico' ? ' · Painel Público' : ''}`),
+          h('dt', null, data.origem === 'painel_publico' ? 'Feita por' : 'Auditor'), h('dd', null, data.origem === 'painel_publico' ? (data.colaborador_nome || '—') : (data.auditores?.nome ?? '—')),
           h('dt', null, 'Nota final'), h('dd', null, `${fmtNota(data.nota_final)} (nota ${fmtNota(data.nota)} − ${fmtPontos(data.penalizacao)})`)),
-        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id) }, 'Ver detalhe e fotos'),
+        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id, { ajustar: perfil.podeUnidade('auditorias.administrar', data.unidade_id) }) }, 'Ver detalhe e fotos'),
         data.cancelada_em
           ? h('p', { class: 'erro' }, `Cancelada em ${fmtData(data.cancelada_em)} por ${data.cancelada_por}: ${data.motivo_cancelamento}`)
           : h('form', {
@@ -831,19 +1138,57 @@ async function abaAuditorias() {
 // ---------------------------------------------------------------------
 async function abaRegistro() {
   const [r, u] = await Promise.all([
-    dados.de('registro_acoes').campos('id, usuario_id, acao, tabela, registro_id, criado_em').ordenar('criado_em', { desc: true }).limite(300),
+    dados.de('registro_acoes').campos('id, usuario_id, acao, tabela, registro_id, detalhes, criado_em').ordenar('criado_em', { desc: true }).limite(300),
     dados.executar('admin_listar_usuarios'),
+    carregarCatalogo(), carregarSetores(),
   ]);
   if (r.error) throw r.error;
   const nomes = Object.fromEntries((u.data || []).map((x) => [x.id, x.nome]));
   const ROTULOS = { unidades: 'Unidade', setores: 'Setor', areas_comuns: 'Área comum', auditores: 'Auditor', usuarios: 'Usuário',
-    usuarios_unidades: 'Unidades do usuário', perguntas: 'Pergunta', auditorias: 'Auditoria', areas_padrinho: 'Área padrinho',
-    configuracao_premiacoes: 'Participação em premiação', historico_premiacoes: 'Premiação', sorteios_premiacao: 'Sorteio do troféu' };
+    usuarios_unidades: 'Unidades do usuário', usuarios_permissoes: 'Permissões do usuário', perguntas: 'Pergunta', auditorias: 'Auditoria',
+    areas_padrinho: 'Área padrinho', configuracao_premiacoes: 'Participação em premiação', historico_premiacoes: 'Premiação', sorteios_premiacao: 'Sorteio do troféu' };
+  const nomePerm = (c) => catalogoPermissoes.find((p) => p.codigo === c)?.nome || c;
+  const lista = (v) => (Array.isArray(v) ? v : []);
+  const dif = (rot, antes, depois, fmt = (x) => x) => {
+    const mais = lista(depois).filter((x) => !lista(antes).includes(x)).map(fmt);
+    const menos = lista(antes).filter((x) => !lista(depois).includes(x)).map(fmt);
+    return mais.length || menos.length ? `${rot}: ${[...mais.map((x) => '+' + x), ...menos.map((x) => '−' + x)].join(', ')}` : null;
+  };
+  const situ = (o) => (!o.ativo ? 'Inativo' : o.bloqueado ? 'Bloqueado' : 'Ativo');
+  // O que mudou, em palavras (alteracoes de acesso)
+  function oQueMudou(x) {
+    const d = x.detalhes || {};
+    if (x.acao === 'alterou acesso do usuário' && d.antes && d.depois) {
+      const partes = [
+        d.antes.tipo !== d.depois.tipo ? `Tipo: ${PAPEIS[d.antes.tipo] || d.antes.tipo} → ${PAPEIS[d.depois.tipo] || d.depois.tipo}` : null,
+        situ(d.antes) !== situ(d.depois) ? `Situação: ${situ(d.antes)} → ${situ(d.depois)}` : null,
+        dif('Unidades', d.antes.unidades, d.depois.unidades, nomeUnidade),
+        dif('Permissões', lista(d.antes.permissoes).map(resumoPermissao), lista(d.depois.permissoes).map(resumoPermissao)),
+        d.antes.setor_trabalho !== d.depois.setor_trabalho || d.antes.unidade_trabalho !== d.depois.unidade_trabalho
+          ? `Trabalho: ${setoresTodos.find((x) => x.id === d.depois.setor_trabalho)?.nome || '—'} (${d.depois.unidade_trabalho ? nomeUnidade(d.depois.unidade_trabalho) : '—'})` : null,
+      ].filter(Boolean);
+      return `${d.usuario ? d.usuario + ' · ' : ''}${partes.join(' · ') || 'sem mudança'}`;
+    }
+    if (x.tabela === 'usuarios_permissoes' && d.permissao) {
+      return `${x.acao === 'excluiu' ? 'Retirou' : 'Concedeu'}: ${nomePerm(d.permissao)}${d.nivel ? ` (${nomeNivel(d.nivel)}${d.ativa === false ? ', suspensa' : ''})` : ''}`;
+    }
+    if (x.tabela === 'usuarios_permissoes' && (d.nivel || d.ativa !== undefined)) {
+      return `Permissão alterada:${d.nivel ? ` tipo ${nomeNivel(d.nivel)}` : ''}${d.ativa !== undefined ? ` · ${d.ativa ? 'ativa' : 'suspensa'}` : ''}`;
+    }
+    if (x.tabela === 'usuarios_unidades' && d.unidade_id) return `${x.acao === 'excluiu' ? 'Retirou' : 'Liberou'}: ${nomeUnidade(Number(d.unidade_id))}`;
+    if (x.acao === 'alterou' && d && typeof d === 'object') {
+      const campos = Object.keys(d).filter((k) => !['atualizado_em'].includes(k));
+      return campos.length ? `Campos: ${campos.join(', ')}` : '';
+    }
+    return '';
+  }
   trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Últimas 300 ações'),
-    h('p', { class: 'sutil' }, 'Entradas no sistema, auditorias registradas e canceladas, e toda inclusão ou alteração de cadastro. Este registro não pode ser alterado.'),
-    tabela(['Data', 'Quem', 'Ação', 'Cadastro', 'Registro'], r.data.map((x) => h('tr', null,
+    h('p', { class: 'sutil' }, 'Entradas no sistema, auditorias registradas e canceladas, toda inclusão ou alteração de cadastro e toda alteração de acesso (tipo, situação, unidades e permissões). Este registro não pode ser alterado.'),
+    tabela(['Data', 'Quem', 'Ação', 'Cadastro', 'Registro', 'O que mudou'], r.data.map((x) => h('tr', null,
       td('Data', fmtData(x.criado_em)), td('Quem', nomes[x.usuario_id] || (x.usuario_id ? '—' : 'Sistema')),
-      td('Ação', x.acao), td('Cadastro', ROTULOS[x.tabela] || x.tabela || '—'), td('Registro', x.registro_id || '—'))))));
+      td('Ação', x.acao), td('Cadastro', ROTULOS[x.tabela] || x.tabela || '—'),
+      td('Registro', (String(x.tabela || '').startsWith('usuarios') && nomes[x.registro_id]) || x.registro_id || '—'),
+      td('O que mudou', oQueMudou(x) || '—'))))));
 }
 
 // ---------------------------------------------------------------------

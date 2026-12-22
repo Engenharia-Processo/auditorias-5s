@@ -231,11 +231,13 @@ def main():
 
         def admin_versoes():
             pg.goto(f'{APP}/admin.html#versoes'); pg.wait_for_selector('text=Controle de versões'); pg.wait_for_timeout(800)
-            exigir(kpi(pg, 'Versão do aplicativo') == '1.3.0' and kpi(pg, 'Versão do banco de dados') == '1.3.0', 'versões')
+            v = json.load(open(os.path.join(RAIZ, 'package.json')))['version']
+            exigir(kpi(pg, 'Versão do aplicativo') == v and kpi(pg, 'Versão do banco de dados') == v, 'versões')
             exigir(pg.get_by_text('Aplicativo e banco de dados estão na mesma versão.').count() == 1, 'compatibilidade')
-            exigir(pg.locator('tbody tr').count() == 4, 'histórico com 4 versões')
+            n = int(sql('select count(*) from versoes_sistema'))
+            exigir(pg.locator('tbody tr').count() == n, f'histórico com {n} versões')
             print_(pg, '13_admin_versoes_desktop', True)
-            return 'app 1.3.0 = banco 1.3.0; histórico 1.0.0 a 1.3.0'
+            return f'app {v} = banco {v}; histórico de {n} versões'
         caso('Admin', 'Controle de versões', 'desk', 'versão do app, do banco, ambiente e histórico', admin_versoes)
 
         def gestao_trimestre():
@@ -251,15 +253,16 @@ def main():
 
         def gestao_auditores():
             aba(pg, 'Auditores'); pg.wait_for_timeout(1200)
-            exigir(pg.get_by_text('Auditorias realizadas por auditor').count() >= 1, 'gráfico')
-            linhas = pg.locator('section:has(h2:text("Auditorias realizadas por auditor")) tbody tr')
-            banco = dict(l.split('|') for l in sql("select au.nome, count(*) from auditorias a join auditores au on au.id=a.auditor_id where a.cancelada_em is null and a.competencia between '2026-04-01' and '2026-06-01' group by 1").splitlines())
+            exigir(pg.get_by_text('Ranking de auditorias realizadas por auditor').count() >= 1, 'gráfico')
+            linhas = pg.locator('section:has(h2:text("Ranking de auditorias realizadas por auditor")) tbody tr')
+            banco = dict(l.split('|') for l in sql("select au.nome, count(*) from auditorias a join auditores au on au.id=a.auditor_id where a.cancelada_em is null and a.tipo_auditoria = 'Auditoria do Mês' and a.cronograma_id is not null and a.competencia between '2026-04-01' and '2026-06-01' group by 1").splitlines())
+            # v1.5: o ranking passou a contar so auditorias oficiais programadas no cronograma (regra aprovada)
             tela = {}
             for i in range(linhas.count()):
                 tds = linhas.nth(i).locator('td')
-                tela[tds.nth(0).inner_text()] = tds.nth(1).inner_text()
+                tela[tds.nth(1).inner_text()] = tds.nth(2).inner_text()
             exigir(tela == banco, f'tela {tela} x banco {banco}')
-            pg.locator('section:has(h2:text("Auditorias realizadas por auditor"))').screenshot(path=os.path.join(PRINTS, '15_gestao_auditorias_por_auditor_desktop.png'))
+            pg.locator('section:has(h2:text("Ranking de auditorias realizadas por auditor"))').screenshot(path=os.path.join(PRINTS, '15_gestao_auditorias_por_auditor_desktop.png'))
             campo(pg, 'Semestre').select_option('2'); pg.wait_for_timeout(1800)
             exigir(campo(pg, 'Trimestre').input_value() == '', 'semestre limpa trimestre')
             campo(pg, 'Trimestre').select_option(''); campo(pg, 'Semestre').select_option(''); pg.wait_for_timeout(1200)

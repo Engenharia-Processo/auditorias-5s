@@ -3,9 +3,11 @@ import { CONFIG } from './config.js';
 import {
   dados, arquivos, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, classeNota, mostrarDetalheAuditoria, mascote, carregando, fmtCompetencia, competenciaAtual,
+  TELAS,
 } from './comum.js';
 import { rascunho } from './rascunho.js';
 import { contarResultados, calcularNota, validarAuditoria, MAX_FOTOS_POR_PERGUNTA } from './regras/index.js';
+import { comprimirImagem } from './fotos.js';
 
 const raiz = document.getElementById('conteudo');
 let perfil;
@@ -16,7 +18,7 @@ iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))))
 
 async function iniciar() {
   trocar(raiz, carregando());
-  perfil = await exigirLogin(raiz, ['admin', 'gestor', 'auditor']);
+  perfil = await exigirLogin(raiz, TELAS.auditar);
   if (!perfil) return;
   montarCabecalho(perfil, 'index.html');
 
@@ -586,22 +588,3 @@ async function telaResultado(unidade, setor, r) {
         h('button', { class: `botao ${perfil.papel === 'auditor' ? '' : 'botao-primario'}`.trim(), onclick: () => telaSetores(unidade) }, 'Outro setor'))));
 }
 
-// ---------------------------------------------------------------------
-// Compressao de foto: maior lado 1280 px, JPEG, ~150-300 KB
-// (20 fotos por pergunta pedem arquivos leves para o celular e o Storage)
-// ---------------------------------------------------------------------
-async function comprimirImagem(arquivo) {
-  if (arquivo.type && !/^image\//.test(arquivo.type)) throw new Error('O arquivo não é uma imagem.');
-  const bmp = await createImageBitmap(arquivo, { imageOrientation: 'from-image' });
-  const escala = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * escala);
-  canvas.height = Math.round(bmp.height * escala);
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close?.();
-  for (const q of [0.65, 0.5, 0.38]) {
-    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', q));
-    if (blob && blob.size <= 600 * 1024) return blob;
-  }
-  throw new Error('Foto muito grande mesmo após compressão.');
-}
