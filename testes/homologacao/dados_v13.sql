@@ -16,6 +16,10 @@ insert into usuarios (id, nome, login, perfil) values
 insert into usuarios_unidades select '22222222-0000-0000-0000-000000000001'::uuid, id from unidades where nome in ('Matriz', 'Unidade Fabril');
 insert into usuarios_unidades select u, (select id from unidades where nome = 'Matriz') from unnest(array['22222222-0000-0000-0000-000000000002', '22222222-0000-0000-0000-000000000003']::uuid[]) u;
 insert into auditores (nome, usuario_id) select nome, id from usuarios where login in ('ana.auditora', 'bruno.auditor', 'carla.auditora');
+-- v1.4: permissoes individuais (as mesmas funcoes que o perfil Auditor tinha)
+insert into usuarios_permissoes (usuario_id, permissao)
+select u.id, p from usuarios u cross join unnest(array['gestao.consultar', 'relatorios.consultar', 'auditorias.detalhes', 'auditorias.realizar']) p
+where u.login in ('ana.auditora', 'bruno.auditor', 'carla.auditora');
 insert into auditores_unidades select a.id, uu.unidade_id from auditores a join usuarios_unidades uu on uu.usuario_id = a.usuario_id
   where a.usuario_id::text like '22222222%';
 

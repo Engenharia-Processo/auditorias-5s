@@ -152,19 +152,20 @@ Ver CONFIGURACAO.md.
 | `cancelar_auditoria` | `p_id`, `p_motivo` | Cancela (sem apagar) e recalcula o mês |
 | `iniciar_agendamento` | `p_cronograma` | Marca o agendamento como "em andamento" |
 | `fechar_competencia` | `p_unidade`, `p_competencia`, `p_publicar` | Fecha o mês (congela notas) e, se quiser, libera ao público |
-| `reabrir_competencia` | `p_unidade`, `p_competencia`, `p_motivo` | Reabre o mês (só o administrador geral) e recalcula |
+| `reabrir_competencia` | `p_unidade`, `p_competencia`, `p_motivo` | Reabre o mês (permissão "Reabrir mês fechado") e recalcula |
 | `publicar_resultados` | `p_unidade`, `p_competencia`, `p_publicar` | Libera ou recolhe as notas do painel público |
-| `meu_perfil` | — | Perfil, unidades e auditor do usuário logado |
+| `meu_perfil` | — | Tipo, situação, unidades, permissões e auditor do usuário logado |
 | `registrar_acesso` | — | Grava o acesso no registro de ações |
 | `confirmar_troca_senha` | — | Encerra a obrigação de trocar a senha temporária |
-| `admin_listar_usuarios` | — | Usuários que o administrador pode gerenciar |
-| `admin_salvar_usuario` | `p_id`, `p_nome`, `p_perfil`, `p_ativo`, `p_unidades`, `p_auditor_id` | Altera perfil, unidades, vínculo com auditor e ativação |
+| `admin_listar_usuarios` | — | Usuários que quem chamou pode gerenciar (exige permissão de usuários) |
+| `admin_salvar_usuario` | `p_id`, `p_nome`, `p_perfil`, `p_ativo`, `p_bloqueado`, `p_unidades`, `p_auditor_id`, `p_permissoes` | Altera tipo, situação, unidades, permissões e auditor; cada parte exige a sua permissão administrativa |
+| `pode_gerenciar_usuario` | `p_acao`, `p_alvo`, `p_unidades` | Usada pela função `gerenciar-usuario` com o token de quem chamou |
 | `tipos_auditoria`, `classificacoes_area` | — | Listas fixas do sistema |
 
 **Serviço de servidor `gerenciar-usuario`:**
 
-- `acao: 'criar'`, com nome, login ou e-mail, perfil, unidades e auditor;
-- `acao: 'redefinir_senha'`, com o `usuario_id`.
+- `acao: 'criar'`, com nome, login ou e-mail, tipo, unidades, auditor e senha inicial opcional (exige "Criar usuários");
+- `acao: 'redefinir_senha'`, com o `usuario_id` (exige "Redefinir senhas"; nunca a do administrador principal).
 
 Ele usa a chave secreta do provedor **só no servidor**.
 

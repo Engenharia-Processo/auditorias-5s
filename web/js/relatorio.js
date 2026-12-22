@@ -4,6 +4,7 @@
 import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, fmtCompetencia, classeNota, carregando, mascote, urlsAssinadas, galeria, MESES_LONGOS,
+  TELAS,
 } from './comum.js';
 
 const raiz = document.getElementById('conteudo');
@@ -15,7 +16,7 @@ iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))))
 
 async function iniciar() {
   trocar(raiz, carregando());
-  perfil = await exigirLogin(raiz, ['admin', 'admin_local', 'gestor', 'auditor', 'leitor']);
+  perfil = await exigirLogin(raiz, TELAS.relatorios);
   if (!perfil) return;
   montarCabecalho(perfil, 'relatorio.html');
 
@@ -26,7 +27,7 @@ async function iniciar() {
     dados.executar('classificacoes_area'),
   ]);
   for (const r of [u, s, t, c]) if (r.error) throw r.error;
-  const unidades = u.data.filter((x) => perfil.podeVerDetalhe(x.id));
+  const unidades = u.data.filter((x) => perfil.podeUnidade('relatorios.consultar', x.id));
   const setores = s.data;
   const salvo = local.ler('filtros-relatorio', {});
   const hoje = new Date();
@@ -60,6 +61,8 @@ async function iniciar() {
     if (el.fotos.dataset.tocado !== '1') el.fotos.checked = ['mensal', 'trimestral'].includes(el.periodo.value);
   };
   el.fotos.addEventListener('change', () => { el.fotos.dataset.tocado = '1'; });
+  // sem "Detalhes e fotos das auditorias" o relatorio sai so com as notas
+  if (!perfil.pode('auditorias.detalhes')) { el.fotos.checked = false; el.fotos.disabled = true; el.fotos.dataset.tocado = '1'; }
   el.periodo.addEventListener('change', ajustar);
   const preencherSetores = () => {
     const lista = setores.filter((x) => unidades.some((un) => un.id === x.unidade_id) && (!el.unidade.value || String(x.unidade_id) === el.unidade.value)

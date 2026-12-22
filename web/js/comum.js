@@ -11,12 +11,20 @@ import { autenticacao } from './servicos/autenticacao.js';
 export { dados, arquivos, autenticacao };
 
 export const PAPEIS = {
-  admin: 'Administrador geral',
-  admin_local: 'Administrador da unidade',
-  gestor: 'Gestor da unidade',
+  admin: 'Administrador principal',
+  analista: 'Analista',
   auditor: 'Auditor',
-  leitor: 'Leitor',
-  consulta: 'Consulta',
+};
+
+// Permissoes que abrem cada tela (qualquer uma delas basta). O banco confere de novo.
+export const TELAS = {
+  auditar: ['auditorias.realizar'],
+  gestao: ['gestao.consultar'],
+  relatorios: ['relatorios.consultar'],
+  premiacoes: ['premiacoes.consultar', 'premiacoes.gerenciar'],
+  admin: ['cronograma.gerenciar', 'competencias.gerenciar', 'competencias.reabrir', 'premiacoes.gerenciar', 'padrinho.gerenciar',
+    'cadastros.setores', 'cadastros.auditores', 'cadastros.checklists', 'cadastros.unidades', 'auditorias.cancelar',
+    'usuarios.criar', 'usuarios.editar', 'usuarios.senhas', 'usuarios.permissoes', 'usuarios.unidades', 'seguranca.configurar'],
 };
 
 // ---------------------------------------------------------------------
@@ -161,19 +169,29 @@ export const local = {
 // Perfil vem da tabela "usuarios" (via meu_perfil). Desativar no admin
 // bloqueia o acesso na hora, sem esperar o token expirar.
 function montarPerfil(p) {
-  const papel = p.ativo ? p.perfil : '';
+  const ativo = p.ativo && !p.bloqueado;
+  const papel = ativo ? p.perfil : '';
+  const principal = ativo && Boolean(p.principal);
   const unidades = (p.unidades || []).map(Number);
+  const permissoes = new Set(ativo ? p.permissoes || [] : []);
+  const pode = (codigo) => principal || permissoes.has(codigo);
+  const naUnidade = (uid) => principal || unidades.includes(Number(uid));
   return {
-    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, unidades,
+    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, principal, unidades, permissoes: [...permissoes],
     auditorId: p.auditor_id, auditor: p.auditor, trocarSenha: p.trocar_senha,
-    podeRegistrar: (uid) => papel === 'admin' || (['admin_local', 'gestor', 'auditor'].includes(papel) && unidades.includes(Number(uid))),
-    podeVerDetalhe: (uid) => papel === 'admin' || (['admin_local', 'gestor', 'auditor', 'leitor'].includes(papel) && unidades.includes(Number(uid))),
-    administra: (uid) => papel === 'admin' || (papel === 'admin_local' && unidades.includes(Number(uid))),
+    pode,
+    podeAlguma: (codigos) => codigos.some(pode),
+    podeUnidade: (codigo, uid) => pode(codigo) && naUnidade(uid),
+    podeRegistrar: (uid) => pode('auditorias.realizar') && naUnidade(uid),
+    podeVerDetalhe: (uid) => pode('auditorias.detalhes') && naUnidade(uid),
+    // compatibilidade: administra a unidade para a funcionalidade indicada
+    administra: (uid, codigo) => (codigo ? pode(codigo) : principal) && naUnidade(uid),
   };
 }
 
 // Garante usuario logado, ativo e com perfil. Renderiza login/troca de senha se preciso.
-export async function exigirLogin(raiz, papeisPermitidos) {
+// permissoesAceitas: lista de permissoes (basta uma) para abrir a pagina; vazio = qualquer usuario ativo.
+export async function exigirLogin(raiz, permissoesAceitas) {
   const session = await autenticacao.sessao();
   if (!session) { telaLogin(raiz); return null; }
   document.body.classList.remove('pagina-login');
@@ -184,11 +202,11 @@ export async function exigirLogin(raiz, papeisPermitidos) {
     throw error;
   }
   const linha = Array.isArray(data) ? data[0] : data;
-  if (!linha || !linha.ativo) {
+  if (!linha || !linha.ativo || linha.bloqueado) {
     trocar(raiz, h('section', { class: 'cartao centro' },
       mascote(),
-      h('h2', null, linha ? 'Acesso desativado' : 'Acesso não cadastrado'),
-      h('p', null, linha ? 'Seu usuário está desativado. Fale com o administrador do 5S.'
+      h('h2', null, !linha ? 'Acesso não cadastrado' : linha.bloqueado && linha.ativo ? 'Acesso bloqueado' : 'Acesso desativado'),
+      h('p', null, linha ? `Seu usuário está ${linha.bloqueado && linha.ativo ? 'bloqueado' : 'desativado'}. Fale com o administrador do 5S.`
         : 'Este login ainda não foi cadastrado no aplicativo. Fale com o administrador do 5S.'),
       h('button', { class: 'botao', onclick: sair }, 'Sair')));
     return null;
@@ -197,12 +215,16 @@ export async function exigirLogin(raiz, papeisPermitidos) {
 
   if (perfil.trocarSenha) { telaTrocarSenha(raiz, perfil); return null; }
 
-  if (papeisPermitidos && !papeisPermitidos.includes(perfil.papel)) {
+  if (permissoesAceitas && permissoesAceitas.length && !perfil.podeAlguma(permissoesAceitas)) {
+    const inicio = paginaInicial(perfil);
+    // pagina de entrada (Auditar): leva direto para a primeira tela liberada
+    if (inicio && /(^|\/)(index\.html)?$/.test(location.pathname)) { location.replace(inicio[0]); return null; }
     trocar(raiz, h('section', { class: 'cartao centro' },
       mascote(),
-      h('h2', null, 'Página não disponível para o seu acesso'),
-      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel]}.`),
-      h('a', { class: 'botao', href: 'painel.html' }, 'Ir para o painel de resultados')));
+      h('h2', null, 'Página não liberada para o seu acesso'),
+      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel] || '—'}. Para liberar, fale com o administrador principal do 5S.`),
+      inicio ? h('a', { class: 'botao', href: inicio[0] }, `Ir para ${inicio[1]}`)
+        : h('a', { class: 'botao', href: 'publico.html' }, 'Ir para o Painel Público')));
     return null;
   }
 
@@ -247,7 +269,7 @@ function telaLogin(raiz) {
         const { error } = await autenticacao.entrarComSenha(usuario.value, senha.value);
         senha.value = '';
         botao.disabled = false;
-        if (error) trocar(status, 'Usuário ou senha incorretos.');
+        if (error) trocar(status, error.codigo === 'acesso_bloqueado' ? 'Seu acesso está bloqueado ou desativado. Fale com o administrador do 5S.' : 'Usuário ou senha incorretos.');
         else location.reload();
       },
     }, h('label', null, 'Usuário', usuario), h('label', null, 'Senha', senha), botao));
@@ -323,17 +345,26 @@ function telaTrocarSenha(raiz, perfil) {
 }
 
 // ---------------------------------------------------------------------
-// Cabecalho com navegacao conforme o papel
+// Menus liberados pelas permissoes do usuario
+export function menus(perfil) {
+  return [
+    ['index.html', 'Auditar', TELAS.auditar],
+    ['painel.html', 'Gestão', TELAS.gestao],
+    ['relatorio.html', 'Relatórios', TELAS.relatorios],
+    ['premiacoes.html', 'Premiações', TELAS.premiacoes],
+    ['admin.html', 'Admin', TELAS.admin],
+  ].filter(([, , p]) => perfil.podeAlguma(p)).map(([href, txt]) => [href, txt]);
+}
+export function paginaInicial(perfil) {
+  return menus(perfil)[0] || null;
+}
+
+// Cabecalho com navegacao conforme as permissoes
 // ---------------------------------------------------------------------
 export function montarCabecalho(perfil, atual) {
   const cab = document.getElementById('cabecalho');
   if (!cab) return;
-  const links = [];
-  if (['admin', 'admin_local', 'gestor', 'auditor'].includes(perfil.papel)) links.push(['index.html', 'Auditar']);
-  links.push(['painel.html', 'Gestão']);
-  if (perfil.papel !== 'consulta') links.push(['relatorio.html', 'Relatórios']);
-  if (['admin', 'admin_local', 'gestor', 'leitor'].includes(perfil.papel)) links.push(['premiacoes.html', 'Premiações']);
-  if (['admin', 'admin_local'].includes(perfil.papel)) links.push(['admin.html', 'Admin']);
+  const links = menus(perfil);
   links.push(['publico.html', 'Público']);
   if (CONFIG.AMBIENTE === 'homologacao' && !document.querySelector('.faixa-homologacao')) {
     cab.before(h('div', { class: 'faixa-homologacao', role: 'note' }, `Ambiente de homologação · versão ${CONFIG.VERSAO} · dados de teste`));

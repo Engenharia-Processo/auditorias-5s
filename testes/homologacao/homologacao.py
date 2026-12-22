@@ -115,15 +115,36 @@ def aba(pg, nome):
     pg.wait_for_timeout(700)
 
 
+# v1.4: o perfil antigo vira tipo + permissoes individuais (mesmas funcoes de antes)
+PERFIS_V14 = {
+    'Auditor': ('auditor', ['Gestão', 'Relatórios', 'Detalhes e fotos das auditorias', 'Realizar auditorias']),
+    'Administrador da unidade': ('analista', ['Gestão', 'Relatórios', 'Premiações (consultar)', 'Detalhes e fotos das auditorias', 'Realizar auditorias',
+                                              'Cancelar auditorias', 'Cronograma', 'Fechamento do mês', 'Premiações (administrar)', 'Áreas Padrinho',
+                                              'Setores e áreas comuns', 'Auditores']),
+    'Leitor': ('analista', ['Gestão', 'Relatórios', 'Premiações (consultar)', 'Detalhes e fotos das auditorias']),
+    'Consulta': ('analista', ['Gestão']),
+}
+
+
+def campo_x(escopo, nome):
+    x = f'//label[normalize-space(text()[1])="{nome}"]'
+    return escopo.locator(f'xpath=.{x}/select | .{x}/input').first
+
+
 def criar_usuario(pg, nome, login, perfil, unidades, auditor='novo'):
     aba(pg, 'Usuários')
     form = pg.locator('form.cartao').first
-    form.get_by_label('Nome', exact=True).fill(nome)
-    form.get_by_label('Usuário (nome + número do crachá)').fill(login)
-    form.get_by_label(re.compile('^Perfil')).select_option(label=perfil)
-    form.get_by_label(re.compile('^Auditor')).select_option(value=auditor)
-    for u in unidades:
-        form.locator('.checks label', has_text=u).locator('input').check()
+    tipo, perms = PERFIS_V14[perfil]
+    campo_x(form, 'Nome').fill(nome)
+    campo_x(form, 'Usuário (nome + número do crachá)').fill(login)
+    campo_x(form, 'Tipo de usuário').select_option(tipo)
+    campo_x(form, 'Auditor').select_option(value=auditor)
+    for lab in form.locator('.checks label').all():
+        if perfil == 'Consulta' or lab.inner_text().strip() in unidades:
+            lab.locator('input').check()
+    for lab in form.locator('label.permissao').all():
+        if lab.locator('span').first.inner_text().split(' · ')[0].strip() in perms:
+            lab.locator('input').check()
     form.get_by_role('button', name='Criar usuário').click()
     pg.wait_for_selector('.senha-gerada', timeout=15000)
     senha = pg.locator('.senha-gerada').inner_text().strip()
@@ -536,7 +557,7 @@ def main():
         # ---- Perfis na tela
         def perfil_auditor():
             an.goto(f'{APP}/admin.html'); an.wait_for_timeout(1500)
-            return an.locator('text=Página não disponível').count() == 1 or falha('auditor acessou Admin')
+            return an.locator('text=Página não liberada').count() == 1 or falha('auditor acessou Admin')
         caso('Segurança', 'Auditor não acessa o Admin', 'desk', 'página bloqueada', perfil_auditor)
 
         def perfil_admin_local():
@@ -558,7 +579,7 @@ def main():
             # consulta nao abre o detalhe (onde ficam as fotos): linhas sem acao de clique
             fotos = p3.locator('tr.clicavel').count() + p3.locator('.galeria img').count()
             p3.goto(f'{APP}/admin.html'); p3.wait_for_timeout(1200)
-            bloqueado = p3.locator('text=Página não disponível').count() == 1
+            bloqueado = p3.locator('text=Página não liberada').count() == 1
             c3.close()
             return True if fotos == 0 and bloqueado else falha(f'fotos {fotos}, admin bloqueado {bloqueado}')
         caso('Segurança', 'Usuário de consulta: vê notas, sem fotos e sem Admin', 'desk', 'conforme', perfil_consulta)

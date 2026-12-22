@@ -1,0 +1,141 @@
+{
+ "casos": [
+  {
+   "grupo": "Administrador principal",
+   "caso": "Identificação e acesso a todas as funções administrativas",
+   "ambiente": "desk",
+   "esperado": "etiqueta própria, todas as permissões e abas",
+   "status": "APROVADO",
+   "obs": "16 abas no Admin; principal = edison.admin"
+  },
+  {
+   "grupo": "Administrador principal",
+   "caso": "Principal protegido na tela",
+   "ambiente": "desk",
+   "esperado": "só o nome pode mudar",
+   "status": "APROVADO",
+   "obs": "sem tipo, situação, unidades ou permissões editáveis"
+  },
+  {
+   "grupo": "Permissões",
+   "caso": "Relação das permissões disponíveis",
+   "ambiente": "desk",
+   "esperado": "catálogo igual ao banco, com quem tem cada uma",
+   "status": "APROVADO",
+   "obs": "22 permissões; administrativas: 7"
+  },
+  {
+   "grupo": "Gerenciamento individual",
+   "caso": "Cadastro de Analista com login, senha inicial, unidade e permissão",
+   "ambiente": "desk",
+   "esperado": "gravado exatamente como marcado",
+   "status": "APROVADO",
+   "obs": "Analista · Matriz · Relatórios · troca de senha obrigatória"
+  },
+  {
+   "grupo": "Primeiro acesso",
+   "caso": "Senha genérica com troca obrigatória (Analista)",
+   "ambiente": "desk",
+   "esperado": "só usa o app depois de trocar",
+   "status": "APROVADO",
+   "obs": "troca obrigatória; depois só Relatórios e Público no menu"
+  },
+  {
+   "grupo": "Controle dos Analistas",
+   "caso": "Analista não acessa Admin, Gestão nem Premiações sem autorização",
+   "ambiente": "desk",
+   "esperado": "páginas bloqueadas",
+   "status": "APROVADO",
+   "obs": "bloqueadas: admin.html, painel.html, premiacoes.html; vê só as próprias 1 permissão(ões)"
+  },
+  {
+   "grupo": "Segurança",
+   "caso": "Analista não eleva as próprias permissões chamando o servidor direto",
+   "ambiente": "desk",
+   "esperado": "negado e nada gravado",
+   "status": "APROVADO",
+   "obs": "listar usuários HTTP 403; alterar a si mesmo HTTP 403; criar usuário HTTP 403; gravar permissão direto HTTP 403"
+  },
+  {
+   "grupo": "Liberação de unidades",
+   "caso": "Analista vê só a unidade liberada",
+   "ambiente": "desk",
+   "esperado": "apenas Matriz",
+   "status": "APROVADO",
+   "obs": "unidades no relatório: ['Todas', 'Matriz']"
+  },
+  {
+   "grupo": "Gerenciamento individual",
+   "caso": "Principal libera permissão e troca a unidade",
+   "ambiente": "desk",
+   "esperado": "gravado no banco",
+   "status": "APROVADO",
+   "obs": "+Gestão; Matriz → Unidade Fabril"
+  },
+  {
+   "grupo": "Permissões",
+   "caso": "Permissões continuam valendo após novo login",
+   "ambiente": "desk",
+   "esperado": "Gestão liberada e só a Unidade Fabril",
+   "status": "APROVADO",
+   "obs": "menus ['Gestão', 'Relatórios', 'Público']; unidades ['Todas (consolidado)', 'Unidade Fabril']"
+  },
+  {
+   "grupo": "Segurança",
+   "caso": "Usuário bloqueado ou inativo não consegue fazer login",
+   "ambiente": "desk",
+   "esperado": "login recusado",
+   "status": "APROVADO",
+   "obs": "bloqueado não entra; desbloqueado volta com as mesmas permissões"
+  },
+  {
+   "grupo": "Gerenciamento individual",
+   "caso": "Redefinição de senha",
+   "ambiente": "desk",
+   "esperado": "nova senha temporária e troca obrigatória",
+   "status": "APROVADO",
+   "obs": "senha temporária nova; troca obrigatória de novo"
+  },
+  {
+   "grupo": "Registro",
+   "caso": "Alterações administrativas registradas",
+   "ambiente": "desk",
+   "esperado": "quem, o que mudou (antes/depois) e quando",
+   "status": "APROVADO",
+   "obs": "4 alterações registradas com responsável e data; última: [\"gestao.consultar\", \"relatorios.consultar\"]"
+  },
+  {
+   "grupo": "Controle dos Analistas",
+   "caso": "Analista com Cronograma vê só essa aba no Admin",
+   "ambiente": "desk",
+   "esperado": "sem Usuários, Permissões, Backups",
+   "status": "APROVADO",
+   "obs": "abas do Admin: ['Cronograma', 'Versões']; menus: ['Gestão', 'Premiações', 'Admin', 'Público']"
+  },
+  {
+   "grupo": "Controle dos Analistas",
+   "caso": "Analista só com Relatórios (sem fotos)",
+   "ambiente": "desk",
+   "esperado": "conforme as permissões",
+   "status": "APROVADO",
+   "obs": "só Relatórios; fotos desligadas sem \"Detalhes e fotos\""
+  },
+  {
+   "grupo": "Controle dos Auditores",
+   "caso": "Auditor não acessa funções administrativas",
+   "ambiente": "android",
+   "esperado": "bloqueado na tela e no servidor",
+   "status": "APROVADO",
+   "obs": "Admin bloqueado; servidor recusa; vê só o próprio usuário"
+  },
+  {
+   "grupo": "Responsividade",
+   "caso": "Cadastro de usuários e permissões no celular",
+   "ambiente": "android",
+   "esperado": "sem rolagem lateral",
+   "status": "APROVADO",
+   "obs": "largura da página 412px em tela de 412px"
+  }
+ ],
+ "erros_js": []
+}

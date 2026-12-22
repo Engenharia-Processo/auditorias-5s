@@ -280,6 +280,9 @@ async function auth(req, res, caminho, params, corpo) {
         const { rows: [u] } = await pool.query(`select id from auth.users where lower(email) = lower($1) and encrypted_password is not null
           and encrypted_password = crypt($2, encrypted_password)`, [corpo.email || '', corpo.password || '']);
         if (!u) return erroAuth(res, 400, 'invalid_credentials', 'Invalid login credentials');
+        // como o Supabase: conta banida (usuario inativo ou bloqueado) nao entra
+        const { rows: [b] } = await pool.query('select banned_until > now() as banido from auth.users where id = $1', [u.id]);
+        if (b?.banido) return erroAuth(res, 400, 'user_banned', 'User is banned');
         await pool.query('update auth.users set last_sign_in_at = now() where id = $1', [u.id]);
         return enviar(res, 200, await sessao(u.id));
       }
@@ -287,6 +290,8 @@ async function auth(req, res, caminho, params, corpo) {
         const id = refreshTokens.get(corpo.refresh_token);
         if (!id) return erroAuth(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token');
         refreshTokens.delete(corpo.refresh_token);
+        const { rows: [b] } = await pool.query('select banned_until > now() as banido from auth.users where id = $1', [id]);
+        if (b?.banido) return erroAuth(res, 400, 'user_banned', 'User is banned');
         return enviar(res, 200, await sessao(id));
       }
       return erroAuth(res, 400, 'unsupported_grant_type', 'grant_type nao suportado');

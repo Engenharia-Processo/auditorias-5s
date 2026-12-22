@@ -29,7 +29,7 @@ O Supabase é o **primeiro provedor**, não uma dependência definitiva: as tela
 | Ambiente | Página | Quem acessa |
 | --- | --- | --- |
 | **Administração** | `admin.html` | Administrador geral (tudo) e administrador da unidade (só as unidades dele) |
-| **Gestão e Análise** | `painel.html` e `relatorio.html` | Gestores, auditores, leitores e o usuário de consulta, conforme o perfil |
+| **Gestão e Análise** | `painel.html` e `relatorio.html` | Analistas e auditores, conforme as permissões individuais |
 | **Acompanhamento Público** | `publico.html` | Qualquer pessoa, sem login. Só leitura e sem dados pessoais |
 
 A página `index.html` é onde o auditor faz a auditoria, com a agenda dele do mês.
@@ -44,7 +44,8 @@ A página `index.html` é onde o auditor faz a auditoria, com a agenda dele do m
 | `parametros_penalizacao` | A regra de penalização de uma unidade: classificação que gatilha, nota mínima, pontos, vigência e status |
 | `auditores` | Um auditor (ativo/inativo), ligado ao login dele |
 | `auditores_unidades` | Uma unidade em que o auditor pode auditar |
-| `usuarios` | Um usuário: nome, login ou e-mail, perfil, ativo |
+| `usuarios` | Um usuário: nome, login ou e-mail, tipo, situação, administrador principal |
+| `usuarios_permissoes` | Permissões individuais de cada usuário (catálogo em `permissoes`) |
 | `usuarios_unidades` | Uma unidade liberada para um usuário |
 | `perguntas` | Uma pergunta de checklist (seção, número, versão) |
 | `competencias` | Um mês de uma unidade: aberto ou fechado, e se as notas já foram liberadas ao público |
@@ -135,8 +136,11 @@ Em **Authentication > Sign In / Providers**:
 2. No SQL Editor:
 
 ```sql
-insert into public.usuarios (id, nome, login, perfil)
-select id, 'Seu Nome Completo', 'seulogin', 'admin' from auth.users where email = 'seulogin@login.hennings.com.br';
+-- o administrador principal e unico e protegido: so pode ser criado nesta manutencao direta
+set app.transferir_principal = 'sim';
+insert into public.usuarios (id, nome, login, perfil, administrador_principal)
+select id, 'Seu Nome Completo', 'seulogin', 'admin', true from auth.users where email = 'seulogin@login.hennings.com.br';
+reset app.transferir_principal;
 
 insert into public.auditores (nome, usuario_id)
 select nome, id from public.usuarios where login = 'seulogin';
@@ -156,9 +160,7 @@ supabase functions deploy gerenciar-usuario
 supabase secrets set SITE_URL=https://SEU-APP.vercel.app LOGIN_DOMINIO=login.hennings.com.br
 ```
 
-Na tela **Admin > Usuários**, o administrador informa nome, usuário, perfil, unidades e auditor. O app mostra uma senha temporária uma única vez, e a pessoa cria a própria senha no primeiro acesso. **Redefinir senha** gera uma nova senha temporária.
-
-O usuário genérico de consulta é criado do mesmo jeito, com perfil **Consulta**.
+Na tela **Admin > Usuários**, o administrador principal informa nome, usuário, senha inicial (ou deixa o app gerar), tipo (Analista ou Auditor), unidades, auditor e as permissões individuais. O app mostra a senha inicial uma única vez, e a pessoa cria a própria senha no primeiro acesso. **Redefinir senha** gera uma nova senha temporária. Veja `docs/PERMISSOES.md`.
 
 ### 5. Publicar na Vercel
 
@@ -188,7 +190,7 @@ Coloque a imagem oficial do leão em `web/img/leao.png` (fundo transparente, cer
   - toda auditoria é gravada pela função `registrar_auditoria`, que confere permissão, auditor vinculado, perguntas completas, evidências e fotos, e calcula nota e penalizações;
   - o navegador não grava direto nas tabelas.
 - **Permissões lidas da tabela `usuarios` a cada acesso:** desativar um usuário bloqueia na hora.
-- **Row Level Security em todas as tabelas:** cada perfil só lê o que pode. O anônimo não lê nenhuma tabela: acessa apenas as duas views públicas, sem dados pessoais.
+- **Row Level Security em todas as tabelas:** cada usuário só lê o que as suas permissões e unidades liberam. O anônimo não lê nenhuma tabela: acessa apenas as duas views públicas, sem dados pessoais.
 - **Senhas:** só no Supabase Auth, criptografadas. A tabela `usuarios` não guarda senha.
 - **Registro de ações:** guarda acessos e toda inclusão ou alteração de cadastro. Só o administrador lê, e ninguém altera.
 - **Front:**

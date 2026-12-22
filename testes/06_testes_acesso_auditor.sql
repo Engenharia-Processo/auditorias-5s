@@ -6,10 +6,10 @@ insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-0000000000b1', 'ana@login.5s'),
  ('00000000-0000-0000-0000-0000000000b2', 'bruno@login.5s'),
  ('00000000-0000-0000-0000-0000000000b3', 'carla@login.5s');
-insert into usuarios (id, nome, login, perfil) values
- ('00000000-0000-0000-0000-0000000000b1', 'Ana Auditora', 'ana', 'auditor'),
- ('00000000-0000-0000-0000-0000000000b2', 'Bruno Auditor', 'bruno', 'auditor'),
- ('00000000-0000-0000-0000-0000000000b3', 'Carla Sem Agenda', 'carla', 'auditor');
+\i testes/apoio_usuarios.sql
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000b1', 'Ana Auditora', 'ana', null, 'auditor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000b2', 'Bruno Auditor', 'bruno', null, 'auditor');
+select pg_temp.cadastrar('00000000-0000-0000-0000-0000000000b3', 'Carla Sem Agenda', 'carla', null, 'auditor');
 -- Ana atua na Matriz (1) e na Fabril (2); Bruno e Carla na Matriz
 insert into usuarios_unidades values ('00000000-0000-0000-0000-0000000000b1', 1), ('00000000-0000-0000-0000-0000000000b1', 2),
   ('00000000-0000-0000-0000-0000000000b2', 1), ('00000000-0000-0000-0000-0000000000b3', 1);

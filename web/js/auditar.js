@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import {
   dados, arquivos, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, classeNota, mostrarDetalheAuditoria, mascote, carregando, fmtCompetencia, competenciaAtual,
+  TELAS,
 } from './comum.js';
 import { rascunho } from './rascunho.js';
 import { contarResultados, calcularNota, validarAuditoria, MAX_FOTOS_POR_PERGUNTA } from './regras/index.js';
@@ -16,7 +17,7 @@ iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))))
 
 async function iniciar() {
   trocar(raiz, carregando());
-  perfil = await exigirLogin(raiz, ['admin', 'gestor', 'auditor']);
+  perfil = await exigirLogin(raiz, TELAS.auditar);
   if (!perfil) return;
   montarCabecalho(perfil, 'index.html');
 

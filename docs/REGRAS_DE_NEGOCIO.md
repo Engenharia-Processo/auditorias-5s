@@ -19,7 +19,7 @@ Cada regra aparece com:
 | 9 | Situação do agendamento: Realizada, Cancelada, Em andamento, Atrasada (a data passou) ou Pendente. Usa o fuso de São Paulo. | `vw_cronograma` | `situacaoAgendamento`, `hojeSaoPaulo` | regras.test |
 | 10 | Faixa de desempenho: ≥ 9 Excelente, ≥ 8 Bom, ≥ 7 Regular, abaixo disso Precisa melhorar. | `vw_publico_setores` | `faixaDesempenho` | regras.test |
 | 11 | Painel público: sem dados pessoais e notas só depois que o mês é liberado. | `vw_publico_*` (únicas liberadas ao anônimo) | — | teste 14 |
-| 12 | Permissões por perfil e unidade: administrador geral, administrador da unidade, gestor, auditor, leitor, consulta e público. | RLS + `pode_*`, `e_admin*` | — | testes 1, 2, 10, 18 e 19 |
+| 12 | Permissões individuais por usuário e unidade (v1.4): administrador principal, Analista e Auditor; cada funcionalidade com a sua permissão; público sem login. | RLS + `tem_permissao*`, `pode_*`, `admin_salvar_usuario` | — | testes 1, 2, 10, 18, 19 e 07_testes_permissoes (0 a 14) |
 | 13 | Pergunta já respondida não é editada (cria-se uma nova versão). Registro de ações só para leitura. | `perguntas_protege_historico`, RLS | — | teste 18 |
 
 ## Penalização coletiva, passo a passo

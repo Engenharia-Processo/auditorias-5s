@@ -4,6 +4,7 @@
 import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local, abrirModal,
   fmtNota, fmtPct, fmtData, fmtPontos, fmtCompetencia, classeNota, mostrarDetalheAuditoria, carregando, mascote, MESES_LONGOS,
+  TELAS,
 } from './comum.js';
 
 const raiz = document.getElementById('conteudo');
@@ -22,7 +23,7 @@ iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))))
 
 async function iniciar() {
   trocar(raiz, carregando());
-  perfil = await exigirLogin(raiz);
+  perfil = await exigirLogin(raiz, TELAS.gestao);
   if (!perfil) return;
   montarCabecalho(perfil, 'painel.html');
   Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
@@ -87,7 +88,7 @@ function montarTela() {
   trocar(raiz,
     h('section', { class: 'boas-vindas' }, mascote('', ''),
       h('div', null, h('h1', null, 'Gestão das auditorias 5S'),
-        h('p', null, perfil.papel === 'admin' || perfil.papel === 'consulta' ? 'Consolidado de todas as unidades ou de uma unidade.' : 'Indicadores das suas unidades.'))),
+        h('p', null, perfil.principal ? 'Consolidado de todas as unidades ou de uma unidade.' : 'Indicadores das suas unidades.'))),
     h('details', { class: 'cartao painel-filtros', open: window.matchMedia('(min-width: 720px)').matches },
       h('summary', { class: 'filtros-topo' }, h('h2', null, 'Filtros'), h('span', { class: 'botao botao-leve' }, 'Mostrar / ocultar')),
       h('div', { class: 'filtros' },

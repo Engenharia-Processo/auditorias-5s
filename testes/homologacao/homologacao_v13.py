@@ -231,11 +231,13 @@ def main():
 
         def admin_versoes():
             pg.goto(f'{APP}/admin.html#versoes'); pg.wait_for_selector('text=Controle de versões'); pg.wait_for_timeout(800)
-            exigir(kpi(pg, 'Versão do aplicativo') == '1.3.0' and kpi(pg, 'Versão do banco de dados') == '1.3.0', 'versões')
+            v = json.load(open(os.path.join(RAIZ, 'package.json')))['version']
+            exigir(kpi(pg, 'Versão do aplicativo') == v and kpi(pg, 'Versão do banco de dados') == v, 'versões')
             exigir(pg.get_by_text('Aplicativo e banco de dados estão na mesma versão.').count() == 1, 'compatibilidade')
-            exigir(pg.locator('tbody tr').count() == 4, 'histórico com 4 versões')
+            n = int(sql('select count(*) from versoes_sistema'))
+            exigir(pg.locator('tbody tr').count() == n, f'histórico com {n} versões')
             print_(pg, '13_admin_versoes_desktop', True)
-            return 'app 1.3.0 = banco 1.3.0; histórico 1.0.0 a 1.3.0'
+            return f'app {v} = banco {v}; histórico de {n} versões'
         caso('Admin', 'Controle de versões', 'desk', 'versão do app, do banco, ambiente e histórico', admin_versoes)
 
         def gestao_trimestre():

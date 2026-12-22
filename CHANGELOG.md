@@ -1,5 +1,28 @@
 # Registro de alterações
 
+## 1.4.0 - Usuários, autenticação e controle individual de acessos
+
+Só as alterações do controle de acesso. Telas, cálculos, regras de auditoria, premiações e Painel Público foram preservados.
+
+- **Administrador principal:** um único usuário (marcado em `usuarios.administrador_principal`), com acesso total a todas as unidades e funcionalidades. É o único que concede permissões administrativas. Nenhum caminho (tela, API ou SQL comum) consegue desativá-lo, bloqueá-lo, rebaixá-lo, removê-lo ou criar outro principal.
+- **Tipos de usuário:** Administrador principal, Analista e Auditor. O tipo não dá nenhuma permissão sozinho.
+- **Permissões individuais** (tabelas `permissoes` e `usuarios_permissoes`): 22 permissões em 5 grupos (Consultas, Auditorias, Operação, Cadastros e Administração), marcadas uma a uma em caixas de seleção. Um usuário novo começa com tudo desmarcado.
+- **Regras no servidor** (banco e função `gerenciar-usuario`):
+  - cada tela e cada ação exige a sua permissão;
+  - ninguém altera o próprio acesso;
+  - ninguém concede uma permissão ou unidade que não tem;
+  - permissões administrativas só pelo administrador principal; "Conceder permissões administrativas" não pode ser concedida.
+- **Unidades por usuário:** a liberação vale em todas as consultas, relatórios, auditorias e cadastros.
+- **Situação do usuário:** Ativo, Bloqueado (temporário, mantém permissões) ou Inativo. Bloqueado e inativo não fazem login (bloqueio na conta de autenticação) e não leem nenhum dado.
+- **Primeiro acesso:** a senha inicial (digitada pelo administrador ou gerada pelo app) precisa ser trocada. Até a troca, o banco não entrega nenhum dado. A troca é conferida no servidor pela impressão do hash (a senha nunca é guardada).
+- **Registro:** toda alteração de tipo, situação, unidades e permissões fica em Registro de ações, com o responsável, o antes e depois e a data.
+- **Admin:** abas por permissão; Usuários com tipo, situação, unidades e permissões; nova aba **Permissões** com a relação das permissões e de quem tem cada uma.
+- **Conversão dos perfis antigos** (mesmas funções de antes):
+  - Administrador geral → Administrador principal;
+  - Administrador da unidade, Gestor, Leitor e Consulta → Analista;
+  - gerenciar usuários e o Registro de ações passam a ser só do administrador principal;
+  - o antigo perfil Consulta continua sem fotos: nova permissão "Detalhes e fotos das auditorias".
+
 ## 1.3.0 - Premiações, filtro trimestral, acesso individual dos auditores, Painel Público ampliado e Áreas Padrinho
 
 Só acréscimos, mais as restrições de acesso pedidas. Identidade visual, formulários, pontuação, penalização coletiva, cronograma, fotos e relatórios existentes foram preservados.

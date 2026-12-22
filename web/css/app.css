@@ -487,3 +487,16 @@ tr.destaque td { background: var(--laranja-claro); }
   .cabecalho nav { order: 3; width: 100%; flex-wrap: wrap; overflow-x: visible; }
 }
 .kpi .valor.texto { font-size: 1.1rem; overflow-wrap: normal; }
+
+/* v1.4 · permissoes individuais */
+.grupos-permissoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.grupo-permissoes { border: 1px solid var(--borda, #dde3ee); border-radius: 10px; padding: 0.5rem 0.75rem 0.6rem; margin: 0; min-width: 0; }
+.grupo-permissoes legend { font-weight: 700; color: var(--marinho); padding: 0 0.3rem; }
+.grupo-permissoes label.permissao { flex-direction: row; align-items: flex-start; gap: 0.5rem; font-weight: 500; margin: 0.15rem 0; min-height: 36px; }
+.grupo-permissoes label.permissao input { margin-top: 0.2rem; flex: none; }
+.grupo-permissoes label.permissao small { color: var(--sutil); font-weight: 400; }
+.grupo-permissoes label.travada { opacity: 0.75; }
+.etiqueta.principal { background: var(--laranja-claro, #fbe7c6); color: #8a4f00; }
+.grupo-permissoes:last-child { grid-column: 1 / -1; }
+.grupo-permissoes:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 1rem; }
+.grupo-permissoes:last-child legend { grid-column: 1 / -1; }

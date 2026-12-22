@@ -19,7 +19,8 @@ alter default privileges for role dono in schema public grant all on functions t
 set role dono;
 create table auth.users (
   id uuid primary key, email text, raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}',
-  last_sign_in_at timestamptz, created_at timestamptz default now(), updated_at timestamptz);
+  last_sign_in_at timestamptz, created_at timestamptz default now(), updated_at timestamptz,
+  encrypted_password text, banned_until timestamptz);
 create function auth.jwt() returns jsonb language sql stable as
   $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as
