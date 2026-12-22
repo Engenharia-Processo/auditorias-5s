@@ -91,10 +91,11 @@ async function telaFormulario(setor, nome) {
     onsubmit: async (ev) => {
       ev.preventDefault();
       const faltam = data.filter((p) => !estado.get(p.pergunta_id).resultado);
-      const semObs = data.filter((p) => estado.get(p.pergunta_id).resultado === 'NC' && !estado.get(p.pergunta_id).observacao.trim());
+      // mesma regra da auditoria oficial: Nao conforme precisa de observacao ou foto
+      const semObs = data.filter((p) => { const x = estado.get(p.pergunta_id); return x.resultado === 'NC' && !x.observacao.trim() && !x.fotos.length; });
       for (const [pid, c] of cards) c.classList.toggle('pendente', faltam.some((p) => p.pergunta_id === pid) || semObs.some((p) => p.pergunta_id === pid));
       if (faltam.length) { aviso(`Falta responder: ${faltam.map((p) => p.ordem).join(', ')}.`, 'erro', 7000); cards.get(faltam[0].pergunta_id).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      if (semObs.length) { aviso(`Descreva a não conformidade nos itens: ${semObs.map((p) => p.ordem).join(', ')}.`, 'erro', 7000); cards.get(semObs[0].pergunta_id).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (semObs.length) { aviso(`Itens 'Não conforme' sem foto nem observação: ${semObs.map((p) => p.ordem).join(', ')}.`, 'erro', 7000); cards.get(semObs[0].pergunta_id).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const botao = ev.submitter; const rotulo = botao?.textContent;
       if (botao) botao.disabled = true;
       // 1. Fotos (3 por vez). Reenvio apos falha nao duplica: o caminho e o mesmo.
@@ -129,20 +130,20 @@ async function telaFormulario(setor, nome) {
       const e = estado.get(p.pergunta_id);
       const card = h('div', { class: 'pergunta' });
       cards.set(p.pergunta_id, card);
-      const obs = h('textarea', { maxlength: '1000', rows: '2', placeholder: 'Descreva a não conformidade', 'aria-label': `Observação do item ${p.ordem}`, hidden: true });
+      const obs = h('textarea', { maxlength: '1000', rows: '2', placeholder: 'Observação (opcional; obrigatória em Não conforme sem foto)', 'aria-label': `Observação do item ${p.ordem}` });
       obs.addEventListener('input', () => { e.observacao = obs.value; });
       const botoes = {};
       const marcar = (v) => {
         e.resultado = v;
         for (const [k, b] of Object.entries(botoes)) b.setAttribute('aria-pressed', String(k === v));
         card.classList.add('respondida'); card.classList.remove('pendente'); card.classList.toggle('item-nc', v === 'NC');
-        obs.hidden = v !== 'NC' && !obs.value; obs.required = v === 'NC';
         atualizar();
       };
       for (const [v, rot, cls] of [['C', 'Conforme', 'op-c'], ['NC', 'Não conforme', 'op-nc'], ['NA', 'N/A', 'op-na']]) {
         botoes[v] = h('button', { type: 'button', class: `opcao ${cls}`, 'aria-pressed': 'false', onclick: () => marcar(v) }, rot);
       }
       trocar(card, h('p', { class: 'texto' }, h('strong', null, `${p.ordem}. `), p.texto),
+        p.instrucao ? h('p', { class: 'instrucao' }, p.instrucao) : null,
         h('div', { class: 'opcoes', role: 'group', 'aria-label': `Resposta do item ${p.ordem}` }, Object.values(botoes)), obs,
         blocoFotos(p, e, atualizar));
       return card;

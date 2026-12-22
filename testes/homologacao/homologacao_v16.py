@@ -51,6 +51,23 @@ def responder_tudo(pg, nc_itens=(0,)):
 
 
 def ajustar_pelo_fechamento(pg, mes_rotulo, setor, nota, motivo):
+    """v1.7: o ajuste manual da nota foi retirado. A nota muda corrigindo respostas pelo
+    Fechamento do mes (Corrigir respostas), uma pergunta por vez, ate chegar ao alvo:
+    para baixo, Conforme -> Nao conforme; para cima, Nao conforme -> Conforme."""
+    comp = {'out/2026': '2026-10-01', 'set/2026': '2026-09-01'}[mes_rotulo]
+    aud = sql(f"select a.id from auditorias a join setores s on s.id = a.setor_id where a.unidade_id = 1 and s.nome = '{setor}' "
+              f"and a.competencia = '{comp}' and a.tipo_auditoria = 'Auditoria do Mês' and a.cancelada_em is null order by a.data_auditoria desc limit 1")
+    if sql(f"select count(*) from respostas where auditoria_id = '{aud}'") == '0':
+        # dados sinteticos da homologacao nao tinham respostas por pergunta: gera respostas coerentes com a nota atual
+        sql(f"""set session_replication_role = replica;
+            with p as (select p.id, row_number() over (order by p.ordem) rn, count(*) over () n from perguntas p join auditorias a on a.checklist = p.checklist where a.id = '{aud}' and p.ativo),
+                 k as (select round(max(n) * (1 - (select nota from auditorias where id = '{aud}') / 10))::int nc from p)
+            insert into respostas (auditoria_id, pergunta_id, resultado, observacao)
+            select '{aud}', p.id, case when p.rn <= k.nc then 'NC' else 'C' end, case when p.rn <= k.nc then 'Item fora do padrão (homologação)' end from p, k;
+            update auditorias a set qtd_conforme = x.c, qtd_nao_conforme = x.nc, qtd_na = 0, nota = round(x.c::numeric / (x.c + x.nc) * 10, 3),
+                   nota_final = greatest(0, round(x.c::numeric / (x.c + x.nc) * 10, 3) - coalesce(a.penalizacao, 0)), nota_registrada = round(x.c::numeric / (x.c + x.nc) * 10, 3)
+              from (select count(*) filter (where resultado = 'C') c, count(*) filter (where resultado = 'NC') nc from respostas where auditoria_id = '{aud}') x where a.id = '{aud}';
+            set session_replication_role = origin;""")
     pg.goto(f'{APP}/admin.html#fechamento'); pg.wait_for_selector('text=Fechamento do mês'); pg.wait_for_timeout(1200)
     campo(pg, 'Unidade').select_option(label='Matriz'); pg.wait_for_timeout(1500)
     linha = pg.locator('tbody tr', has=pg.locator('td[data-rotulo="Mês"]', has_text=re.compile(f'^{mes_rotulo}$'))).first
@@ -58,10 +75,22 @@ def ajustar_pelo_fechamento(pg, mes_rotulo, setor, nota, motivo):
     pg.wait_for_selector('text=Clique numa auditoria'); pg.wait_for_timeout(800)
     lista = pg.locator('section.cartao', has_text='Clique numa auditoria')
     lista.locator('tr.clicavel', has=pg.locator('td[data-rotulo=Setor]', has_text=re.compile(f'^{re.escape(setor)}$'))).filter(has_text='Auditoria oficial').first.click()
-    pg.wait_for_selector('.modal >> text=Ajustar nota'); pg.wait_for_timeout(800)
-    pg.get_by_role('button', name='Ajustar nota').click(); pg.wait_for_selector('text=Salvar ajuste')
-    pg.get_by_label('Nova nota').fill(str(nota)); pg.get_by_label('Justificativa').fill(motivo)
-    pg.get_by_role('button', name='Salvar ajuste').click(); pg.wait_for_selector('text=Histórico de ajustes da nota', timeout=20000); pg.wait_for_timeout(1200)
+    pg.wait_for_selector('.modal >> text=Corrigir respostas'); pg.wait_for_timeout(800)
+    for _ in range(40):
+        atual = float(sql(f"select nota from auditorias where id = '{aud}'"))
+        if (nota < 10 and atual <= nota) or (nota == 10 and atual >= 10) or abs(atual - nota) < 1e-9:
+            break
+        de, para, rot = ('C', 'NC', 'Não conforme') if nota < atual else ('NC', 'C', 'Conforme')
+        pid = sql(f"select r.pergunta_id from respostas r join perguntas p on p.id = r.pergunta_id where r.auditoria_id = '{aud}' and r.resultado = '{de}' order by p.ordem limit 1")
+        pg.locator('.modal').get_by_role('button', name='Corrigir respostas').click(); pg.wait_for_selector('.modal >> text=Salvar correção')
+        m = pg.locator('.modal')
+        m.get_by_label('Pergunta').select_option(pid); m.get_by_role('button', name=rot, exact=True).click()
+        if para == 'NC' and m.get_by_label('Observação do item').is_visible():
+            m.get_by_label('Observação do item').fill('Item fora do padrão na reavaliação')
+        m.get_by_label('Motivo da alteração').fill(motivo)
+        m.get_by_role('button', name='Salvar correção').click()
+        pg.wait_for_selector('text=Resposta corrigida', timeout=20000); pg.wait_for_selector('.modal >> text=Corrigir respostas', timeout=20000); pg.wait_for_timeout(900)
+    pg.wait_for_timeout(800)
 
 
 def premiacoes(pg, unidade='Matriz', mes=None, modalidade=None, setor=None, aba_nome='Histórico e pagamentos', apurar=False):

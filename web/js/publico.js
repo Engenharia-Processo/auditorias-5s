@@ -72,7 +72,8 @@ function montarTela() {
       h('div', null, h('h1', null, 'Acompanhe o programa 5S'),
         h('p', null, 'Andamento das auditorias, notas setoriais e resultados mensais e trimestrais das unidades. Somente consulta; atualiza sozinho.'))),
     h('section', { class: 'cartao' }, h('div', { class: 'filtros' },
-      lbl('Unidade', el.unidade), lbl('Ano', el.ano), el.cxMes, el.cxTri, lbl('Classificação', el.classif), el.cxStatus)),
+      lbl('Unidade', el.unidade), lbl('Ano', el.ano), el.cxMes, el.cxTri, lbl('Classificação', el.classif), el.cxStatus),
+      h('div', { class: 'acoes' }, h('button', { class: 'botao', type: 'button', onclick: limparFiltros }, 'Limpar filtros'))),
     el.abas, el.info, el.saida);
 }
 
@@ -128,6 +129,15 @@ async function abaHistorico() {
   trocar(el.saida, cartao(`Histórico de autoauditorias e auditorias oficiais · ${el.mes.value ? fmtCompetencia(el.mes.value) : el.ano.value}`,
     h('p', { class: 'sutil' }, 'A Auditoria oficial do mês prevalece no resultado do mês. As autoauditorias continuam guardadas para consulta. Notas oficiais aparecem quando liberadas pela administração.'),
     lbl('Origem', tipo), corpo));
+}
+// Limpar filtros: todas as unidades, ano e trimestre atuais, mes mais recente e o resto em "Todos"
+function limparFiltros() {
+  local.apagar('filtros-publico');
+  el.unidade.value = ''; el.classif.value = ''; el.status.value = '';
+  el.ano.value = String(new Date().getFullYear());
+  el.tri.value = String(Math.floor(new Date().getMonth() / 3) + 1);
+  el.mesSalvo = null; trocar(el.mes);
+  carregar();
 }
 const salvar = () => local.gravar('filtros-publico', { unidade: el.unidade.value, ano: el.ano.value, mes: el.mes.value, tri: el.tri.value, classif: el.classif.value });
 

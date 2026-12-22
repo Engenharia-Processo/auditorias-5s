@@ -6,7 +6,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Todas: 373 aud., nota 9,355, 315 prog. | Matriz: 127 aud., nota 9,351, 111 prog. | Unidade Fabril: 123 aud., nota 9,363, 102 prog. | Centro de Montagem Sul: 123 aud., nota 9,352, 102 prog."
+   "obs": "Todas: 375 aud., nota 9,358, 315 prog. | Matriz: 129 aud., nota 9,360, 111 prog. | Unidade Fabril: 123 aud., nota 9,363, 102 prog. | Centro de Montagem Sul: 123 aud., nota 9,352, 102 prog."
   },
   {
    "grupo": "Gestão",
@@ -14,7 +14,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Janeiro: 33 aud., nota 9,505, 27 prog. | Fevereiro: 33 aud., nota 9,424, 27 prog. | Março: 33 aud., nota 8,646, 27 prog. | Abril: 33 aud., nota 9,576, 27 prog. | Maio: 30 aud., nota 9,389, 27 prog. | Junho: 33 aud., nota 9,636, 27 prog. | Julho: 33 aud., nota 9,454, 27 prog. | Agosto: 33 aud., nota 8,454, 26 prog. | Setembro: 33 aud., nota 9,677, 27 prog. | Outubro: 33 aud., nota 9,566, 27 prog. | Novembro: 37 aud., nota 9,537, 31 prog. | Dezembro: 9 aud., nota 9,444, 15 prog."
+   "obs": "Janeiro: 33 aud., nota 9,505, 27 prog. | Fevereiro: 33 aud., nota 9,424, 27 prog. | Março: 33 aud., nota 8,646, 27 prog. | Abril: 33 aud., nota 9,576, 27 prog. | Maio: 30 aud., nota 9,389, 27 prog. | Junho: 33 aud., nota 9,636, 27 prog. | Julho: 33 aud., nota 9,454, 27 prog. | Agosto: 33 aud., nota 8,454, 26 prog. | Setembro: 33 aud., nota 9,677, 27 prog. | Outubro: 33 aud., nota 9,566, 27 prog. | Novembro: 37 aud., nota 9,555, 31 prog. | Dezembro: 11 aud., nota 9,475, 15 prog."
   },
   {
    "grupo": "Gestão",
@@ -22,7 +22,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "1º tri: 99 aud., nota 9,192, 81 prog. | 2º tri: 96 aud., nota 9,538, 81 prog. | 3º tri: 99 aud., nota 9,195, 80 prog. | 4º tri: 79 aud., nota 9,539, 73 prog. | 1º sem: 195 aud., nota 9,362, 162 prog. | 2º sem: 178 aud., nota 9,348, 153 prog."
+   "obs": "1º tri: 99 aud., nota 9,192, 81 prog. | 2º tri: 96 aud., nota 9,538, 81 prog. | 3º tri: 99 aud., nota 9,195, 80 prog. | 4º tri: 81 aud., nota 9,549, 73 prog. | 1º sem: 195 aud., nota 9,362, 162 prog. | 2º sem: 180 aud., nota 9,354, 153 prog."
   },
   {
    "grupo": "Gestão",
@@ -30,7 +30,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "fev-mai: 129 aud., nota 9,256, 108 prog. | jul-dez: 178 aud., nota 9,348, 153 prog. | só dez: 9 aud., nota 9,444, 15 prog."
+   "obs": "fev-mai: 129 aud., nota 9,256, 108 prog. | jul-dez: 180 aud., nota 9,354, 153 prog. | só dez: 11 aud., nota 9,475, 15 prog."
   },
   {
    "grupo": "Gestão",
@@ -38,7 +38,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Áreas Comuns: 102 aud., nota 9,239, 102 prog. | Áreas Operacionais: 104 aud., nota 9,410, 106 prog. | Áreas de Suporte: 167 aud., nota 9,392, 107 prog."
+   "obs": "Áreas Comuns: 102 aud., nota 9,230, 102 prog. | Áreas Operacionais: 104 aud., nota 9,420, 106 prog. | Áreas de Suporte: 169 aud., nota 9,398, 107 prog."
   },
   {
    "grupo": "Gestão",
@@ -46,7 +46,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "setor 41: 12 aud., nota 8,972, 12 prog. | setor 14: 12 aud., nota 9,556, 12 prog. | setor 82: 23 aud., nota 9,406, 12 prog. | setor 22: 12 aud., nota 9,028, 12 prog. | setor 1: 12 aud., nota 9,556, 12 prog. | setor 72: 23 aud., nota 9,406, 12 prog. | setor 32: 12 aud., nota 9,056, 12 prog. | setor 10: 12 aud., nota 9,556, 12 prog. | setor 78: 23 aud., nota 9,333, 12 prog."
+   "obs": "setor 41: 12 aud., nota 8,895, 12 prog. | setor 14: 12 aud., nota 9,583, 12 prog. | setor 82: 23 aud., nota 9,424, 12 prog. | setor 22: 12 aud., nota 9,028, 12 prog. | setor 1: 12 aud., nota 9,556, 12 prog. | setor 72: 23 aud., nota 9,406, 12 prog. | setor 32: 12 aud., nota 9,056, 12 prog. | setor 10: 12 aud., nota 9,556, 12 prog. | setor 78: 23 aud., nota 9,333, 12 prog."
   },
   {
    "grupo": "Gestão",
@@ -54,7 +54,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "auditor 1: 123 aud., nota 9,382, 59 prog. | auditor 2: 88 aud., nota 9,292, 92 prog. | auditor 3: 82 aud., nota 9,299, 84 prog. | auditor 4: 80 aud., nota 9,442, 80 prog."
+   "obs": "auditor 1: 123 aud., nota 9,382, 59 prog. | auditor 2: 88 aud., nota 9,299, 92 prog. | auditor 3: 82 aud., nota 9,292, 84 prog. | auditor 4: 80 aud., nota 9,447, 80 prog."
   },
   {
    "grupo": "Gestão",
@@ -62,7 +62,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Auditoria do Mês: 310 aud., nota 9,360, 315 prog. | Auto Auditoria: 63 aud., nota 9,333, 0 prog."
+   "obs": "Auditoria do Mês: 310 aud., nota 9,361, 315 prog. | Auto Auditoria: 65 aud., nota 9,344, 0 prog."
   },
   {
    "grupo": "Gestão",
@@ -70,7 +70,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Realizada: 373 aud., nota 9,355, 309 prog. | Pendente: 373 aud., nota 9,355, 2 prog. | Em andamento: 373 aud., nota 9,355, 0 prog. | Atrasada: 373 aud., nota 9,355, 4 prog. | Cancelada: 373 aud., nota 9,355, 0 prog."
+   "obs": "Realizada: 375 aud., nota 9,358, 309 prog. | Pendente: 375 aud., nota 9,358, 2 prog. | Em andamento: 375 aud., nota 9,358, 0 prog. | Atrasada: 375 aud., nota 9,358, 4 prog. | Cancelada: 375 aud., nota 9,358, 0 prog."
   },
   {
    "grupo": "Gestão",
@@ -78,7 +78,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Unidade + Mês + Tipo: 3 aud., nota 9,111, 9 prog. | Unidade + Trimestre + Classificação: 9 aud., nota 9,222, 9 prog. | Unidade + Semestre + Auditor: 16 aud., nota 9,313, 20 prog. | Mês + Status: 9 aud., nota 9,444, 2 prog. | Unidade + Setor + Status: 12 aud., nota 8,972, 12 prog. | Período + Classificação + Tipo: 39 aud., nota 9,333, 0 prog. | Unidade 3 + Auditor + Trimestre: 5 aud., nota 9,533, 5 prog. | Tudo junto: 1 aud., nota 9,000, 1 prog."
+   "obs": "Unidade + Mês + Tipo: 3 aud., nota 9,050, 9 prog. | Unidade + Trimestre + Classificação: 9 aud., nota 9,222, 9 prog. | Unidade + Semestre + Auditor: 16 aud., nota 9,354, 20 prog. | Mês + Status: 11 aud., nota 9,475, 2 prog. | Unidade + Setor + Status: 12 aud., nota 8,895, 12 prog. | Período + Classificação + Tipo: 39 aud., nota 9,333, 0 prog. | Unidade 3 + Auditor + Trimestre: 5 aud., nota 9,533, 5 prog. | Tudo junto: 1 aud., nota 9,661, 1 prog."
   },
   {
    "grupo": "Gestão",
@@ -142,7 +142,7 @@
    "ambiente": "desk",
    "esperado": "linhas = banco",
    "status": "APROVADO",
-   "obs": "9 combinações (unidade, mês, classificação × origem) = banco: [3, 0, 3, 373, 63, 310, 55, 21, 34]"
+   "obs": "9 combinações (unidade, mês, classificação × origem) = banco: [5, 2, 3, 375, 65, 310, 55, 21, 34]"
   },
   {
    "grupo": "Relatórios",
@@ -150,7 +150,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Mensal dez: 9 aud., nota 9,444 | Mensal mar: 33 aud., nota 8,646 | Trimestral 2º: 96 aud., nota 9,538 | Trimestral 4º: 79 aud., nota 9,539 | Semestral 1º: 195 aud., nota 9,362 | Semestral 2º: 178 aud., nota 9,348 | Anual: 373 aud., nota 9,355"
+   "obs": "Mensal dez: 11 aud., nota 9,475 | Mensal mar: 33 aud., nota 8,646 | Trimestral 2º: 96 aud., nota 9,538 | Trimestral 4º: 81 aud., nota 9,549 | Semestral 1º: 195 aud., nota 9,362 | Semestral 2º: 180 aud., nota 9,354 | Anual: 375 aud., nota 9,358"
   },
   {
    "grupo": "Relatórios",
@@ -158,7 +158,7 @@
    "ambiente": "desk",
    "esperado": "indicadores = banco",
    "status": "APROVADO",
-   "obs": "Matriz: 33 aud., nota 9,212 | Unidade Fabril: 33 aud., nota 9,192 | Centro de Montagem Sul: 33 aud., nota 9,182 | Áreas Comuns: 9 aud., nota 9,704 | Áreas Operacionais: 11 aud., nota 9,335 | Áreas de Suporte: 17 aud., nota 9,580 | Setor: 6 aud., nota 9,445 | Tipo Auto: 63 aud., nota 9,333 | Tipo Oficial + Unidade 2: 9 aud., nota 9,741 | Tudo junto: 9 aud., nota 9,298"
+   "obs": "Matriz: 33 aud., nota 9,212 | Unidade Fabril: 33 aud., nota 9,192 | Centro de Montagem Sul: 33 aud., nota 9,182 | Áreas Comuns: 9 aud., nota 9,704 | Áreas Operacionais: 11 aud., nota 9,395 | Áreas de Suporte: 17 aud., nota 9,580 | Setor: 6 aud., nota 9,499 | Tipo Auto: 65 aud., nota 9,344 | Tipo Oficial + Unidade 2: 9 aud., nota 9,741 | Tudo junto: 9 aud., nota 9,408"
   },
   {
    "grupo": "Premiações",
@@ -206,7 +206,7 @@
    "ambiente": "desk",
    "esperado": "usuários = banco",
    "status": "APROVADO",
-   "obs": "filtro Perfil lista os usuários certos: todos=6, analista=2, auditor=3, agente=1"
+   "obs": "filtro Perfil lista os usuários certos: todos=11, analista=7, auditor=3, agente=1"
   },
   {
    "grupo": "Admin",
@@ -258,5 +258,5 @@
   }
  ],
  "erros_js": [],
- "checagens": 900
+ "checagens": 957
 }

@@ -969,24 +969,24 @@ async function abaFechamento(unidadeInicial) {
             } }, 'Reabrir') : null)));
       })));
   }
-  // Auditorias do mes: clicar abre o detalhe; "Ajustar nota" para quem tem Auditorias: Administrar
+  // Auditorias do mes: clicar abre o detalhe; "Corrigir respostas" para quem tem Alterar alternativas das respostas
   async function listarAuditoriasDoMes(uid, comp) {
     trocar(lista, carregando());
     const { data, error } = await dados.de('vw_auditorias')
       .campos('id, numero, setor, classificacao, tipo_auditoria, identificacao, auditor, data_auditoria, nota, penalizacao, nota_final, nota_registrada, nota_ajustada')
       .igual('unidade_id', uid).igual('competencia', comp).ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true });
     if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
-    const ajusta = perfil.podeUnidade('auditorias.administrar', uid);
-    const abrir = (id) => mostrarDetalheAuditoria(id, { ajustar: ajusta, aoAjustar: desenhar });
+    const corrige = perfil.podeUnidade('respostas.editar', uid);
+    const abrir = (id) => mostrarDetalheAuditoria(id, { aoCorrigir: desenhar });
     trocar(lista, h('section', { class: 'cartao' },
       h('div', { class: 'filtros-topo' }, h('h3', null, `Auditorias de ${fmtCompetencia(comp)} · ${nomeUnidade(uid)} (${data.length})`),
         h('button', { class: 'botao botao-leve', onclick: () => { mesAberto = null; trocar(lista); } }, 'Fechar lista')),
-      h('p', { class: 'sutil' }, `Clique numa auditoria para ver o detalhe${ajusta ? ' e, se preciso, ajustar a nota (justificativa obrigatória, também em mês fechado)' : ''}.`),
+      h('p', { class: 'sutil' }, `Clique numa auditoria para ver o detalhe${corrige ? ' e, se preciso, corrigir uma resposta (justificativa obrigatória; nota e penalizações recalculadas, também em mês fechado)' : ''}.`),
       data.length ? tabela(['Nº', 'Data', 'Setor', 'Origem', 'Auditor', 'Nota', 'Penalização', 'Nota final', ''],
         data.map((a) => h('tr', { class: 'clicavel', tabindex: '0', onclick: () => abrir(a.id), onkeydown: (e) => { if (e.key === 'Enter') abrir(a.id); } },
           td('Nº', String(a.numero)), td('Data', fmtData(a.data_auditoria)), td('Setor', a.setor),
           td('Origem', a.identificacao || a.tipo_auditoria), td('Auditor', a.auditor || '—'),
-          td('Nota', a.nota_ajustada ? h('span', { title: `Registrada pelo auditor: ${fmtNota(a.nota_registrada)}` }, `${fmtNota(a.nota)} (ajustada)`) : fmtNota(a.nota)),
+          td('Nota', a.nota_registrada !== null && Number(a.nota_registrada) !== Number(a.nota) ? h('span', { title: `Nota original no envio: ${fmtNota(a.nota_registrada)}` }, `${fmtNota(a.nota)} (corrigida)`) : fmtNota(a.nota)),
           td('Penalização', Number(a.penalizacao) ? `−${fmtNota(a.penalizacao)}` : '—'), td('Nota final', fmtNota(a.nota_final)),
           td('', h('div', { class: 'acoes' },
             h('button', { class: 'botao botao-leve', onclick: (e) => { e.stopPropagation(); abrir(a.id); } }, 'Abrir'))))))
@@ -1114,7 +1114,7 @@ async function abaAuditorias() {
           h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}${data.origem === 'painel_publico' ? ' · Painel Público' : ''}`),
           h('dt', null, data.origem === 'painel_publico' ? 'Feita por' : 'Auditor'), h('dd', null, data.origem === 'painel_publico' ? (data.colaborador_nome || '—') : (data.auditores?.nome ?? '—')),
           h('dt', null, 'Nota final'), h('dd', null, `${fmtNota(data.nota_final)} (nota ${fmtNota(data.nota)} − ${fmtPontos(data.penalizacao)})`)),
-        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id, { ajustar: perfil.podeUnidade('auditorias.administrar', data.unidade_id) }) }, 'Ver detalhe e fotos'),
+        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id) }, 'Ver detalhe e fotos'),
         data.cancelada_em
           ? h('p', { class: 'erro' }, `Cancelada em ${fmtData(data.cancelada_em)} por ${data.cancelada_por}: ${data.motivo_cancelamento}`)
           : h('form', {

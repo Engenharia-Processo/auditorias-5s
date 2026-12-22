@@ -52,7 +52,7 @@ async function iniciar() {
 // ---------------------------------------------------------------------
 const ABAS = [
   ['geral', 'Visão geral'], ['setores', 'Notas setoriais'], ['autoauditorias', 'Autoauditorias'], ['semestres', 'Semestres'], ['auditores', 'Auditores'],
-  ['conformidade', 'Conformidade'], ['recorrencia', 'Recorrência'], ['penalizacoes', 'Penalizações'], ['historico', 'Histórico'],
+  ['conformidade', 'Conformidade'], ['recorrencia', 'Recorrência'], ['penalizacoes', 'Penalizações'], ['historico', 'Histórico'], ['correcoes', 'Correções'],
 ];
 
 function montarTela() {
@@ -83,7 +83,10 @@ function montarTela() {
 
   el.info = h('p', { class: 'sutil' });
   el.conteudo = h('div');
-  const botoes = ABAS.map(([id, nome]) => h('button', {
+  // a aba Correções so aparece para quem recebeu "Consultar histórico de alterações"
+  const abasVisiveis = ABAS.filter(([id]) => id !== 'correcoes' || perfil.pode('historico_alteracoes.visualizar'));
+  if (!abasVisiveis.some(([id]) => id === abaAtual)) abaAtual = 'geral';
+  const botoes = abasVisiveis.map(([id, nome]) => h('button', {
     class: 'botao', role: 'tab', 'aria-selected': String(id === abaAtual), dataset: { aba: id },
     onclick: () => { abaAtual = id; for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id)); desenhar(); },
   }, nome));
@@ -167,7 +170,7 @@ async function atualizar(silencioso = false) {
   local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
-    const [aud, perg, crono, pen, oc, cons] = await Promise.all([
+    const [aud, perg, crono, pen, oc, cons, corr] = await Promise.all([
       buscarTudo(() => filtrar(dados.de('vw_auditorias').campos('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status, cronograma_id, origem, identificacao, nota_ajustada'), 'competencia')
         .ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true })),
       buscarTudo(() => filtrar(dados.de('vw_conformidade_perguntas').campos('unidade_id, unidade, setor_id, setor, classificacao, checklist, tipo_auditoria, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').ordenar('pergunta_id')),
@@ -176,8 +179,14 @@ async function atualizar(silencioso = false) {
       buscarTudo(() => filtrar(dados.de('vw_penalizacoes').campos('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).ordenar('id')),
       buscarTudo(() => { let q = dados.de('vw_penalizacao_ocorrencias').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('id'); }),
       buscarTudo(() => { let q = dados.de('vw_consolidacoes').campos('consolidacao_id, nome, unidade_id, unidade, competencia, nota, nota_parcial, situacao, setores_total, setores_com_nota, composicao'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('competencia'); }),
+      !perfil.pode('historico_alteracoes.visualizar') ? Promise.resolve([])
+        : buscarTudo(() => { let q = dados.de('vw_historico_respostas').campos('id, auditoria_id, numero, unidade_id, unidade, setor_id, setor, competencia, pergunta_ordem, pergunta, resultado_anterior, resultado_novo, nota_anterior, nota_nova, penalizacao_anterior, penalizacao_nova, nota_final_anterior, nota_final_nova, setores_afetados, motivo, mes_fechado, responsavel, criado_em');
+          const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate);
+          if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+          if (el.setor.value) q = q.igual('setor_id', Number(el.setor.value));
+          return q.ordenar('criado_em', { desc: true }).ordenar('id', { desc: true }); }),
     ]);
-    D = { aud, perg, crono, pen, oc, cons };
+    D = { aud, perg, crono, pen, oc, cons, corr: el.classif.value ? corr.filter((x) => ref.setores.some((st) => st.id === x.setor_id && st.classificacao === el.classif.value)) : corr };
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${aud.length} auditoria(s) · ${crono.length} agendamento(s) no filtro.`);
   } catch (e) {
@@ -244,7 +253,7 @@ function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
   const fn = { geral: abaGeral, setores: abaSetores, semestres: abaSemestres, auditores: abaAuditores, conformidade: abaConformidade,
-    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico, autoauditorias: abaAutoauditorias }[abaAtual];
+    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico, autoauditorias: abaAutoauditorias, correcoes: abaCorrecoes }[abaAtual];
   trocar(el.conteudo, fn());
 }
 
@@ -596,7 +605,7 @@ async function ocorrenciasPergunta(perguntaId, p) {
     const a = porId[r.auditoria_id];
     return h('li', { class: 'nc' }, h('strong', null, `${a.setor} · ${a.unidade} · ${fmtData(a.data_auditoria)}`),
       r.observacao ? h('p', { class: 'comentario' }, r.observacao) : null,
-      h('button', { class: 'botao botao-leve', onclick: () => mostrarDetalheAuditoria(a.id) }, `Abrir auditoria nº ${a.numero} (fotos)`));
+      h('button', { class: 'botao botao-leve', onclick: () => mostrarDetalheAuditoria(a.id, { aoCorrigir: () => atualizar(true) }) }, `Abrir auditoria nº ${a.numero} (fotos)`));
   })) : vazio('Nenhuma ocorrência visível para você.'));
 }
 
@@ -670,12 +679,32 @@ function abaHistorico() {
     tabela([['Nº'], ['Data'], ['Mês'], ['Unidade'], ['Setor'], ['Classificação'], ['Tipo'], ['Auditor'], ['Nota', true], ['Penal.', true], ['Nota final', true]],
       lista.map((a) => {
         const pode = perfil.podeVerDetalhe(a.unidade_id);
-        return h('tr', { class: pode ? 'clicavel' : null, tabindex: pode ? '0' : null, onclick: pode ? () => mostrarDetalheAuditoria(a.id) : null },
+        return h('tr', { class: pode ? 'clicavel' : null, tabindex: pode ? '0' : null, onclick: pode ? () => mostrarDetalheAuditoria(a.id, { aoCorrigir: () => atualizar(true) }) : null },
           td('Nº', String(a.numero)), td('Data', fmtData(a.data_auditoria)), td('Mês', rotuloMes(a.competencia)), td('Unidade', a.unidade), td('Setor', a.setor),
           td('Classificação', a.classificacao), td('Tipo', a.tipo_auditoria), td('Auditor', a.auditor),
           td('Nota', fmtNota(a.nota), true), td('Penal.', Number(a.penalizacao) ? `−${fmtNota(a.penalizacao)}` : '—', true), td('Nota final', notaSpan(a.nota_final), true));
       })),
     A.length > limite ? h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: () => { limite += 50; desenhar(); } }, `Mostrar mais (${limite} de ${A.length})`)) : null);
+}
+
+// ---------------------------------------------------------------------
+// 9. CORRECOES (historico de alteracoes das respostas; permissao propria)
+// ---------------------------------------------------------------------
+const ROT = { C: 'Conforme', NC: 'Não conforme', NA: 'N/A' };
+function abaCorrecoes() {
+  const L = D.corr || [];
+  const pen = (v) => (Number(v) ? `−${fmtNota(v)}` : '—');
+  return cartao(`Histórico de correções das respostas (${L.length})`,
+    h('p', { class: 'sutil' }, 'Cada correção de alternativa feita nas auditorias, em ordem: o que mudou, nota, penalização e nota final antes e depois, justificativa, responsável e data. Nada é apagado.'),
+    tabela([['Data'], ['Nº'], ['Unidade'], ['Setor'], ['Mês'], ['Item'], ['Alternativa'], ['Nota'], ['Penal.'], ['Nota final'], ['Outros setores'], ['Justificativa'], ['Responsável']],
+      L.map((x) => h('tr', null,
+        td('Data', new Date(x.criado_em).toLocaleString('pt-BR')), td('Nº', String(x.numero)), td('Unidade', x.unidade), td('Setor', x.setor),
+        td('Mês', `${rotuloMes(x.competencia)}${x.mes_fechado ? ' (fechado)' : ''}`), td('Item', h('span', { title: x.pergunta }, String(x.pergunta_ordem))),
+        td('Alternativa', `${ROT[x.resultado_anterior]} → ${ROT[x.resultado_novo]}`),
+        td('Nota', `${fmtNota(x.nota_anterior)} → ${fmtNota(x.nota_nova)}`), td('Penal.', `${pen(x.penalizacao_anterior)} → ${pen(x.penalizacao_nova)}`),
+        td('Nota final', `${fmtNota(x.nota_final_anterior)} → ${fmtNota(x.nota_final_nova)}`),
+        td('Outros setores', (x.setores_afetados || []).length ? x.setores_afetados.map((s) => `${s.setor} (${fmtNota(s.nota_final_anterior)} → ${fmtNota(s.nota_final_nova)})`).join(', ') : '—'),
+        td('Justificativa', x.motivo), td('Responsável', x.responsavel)))));
 }
 
 function exportarCsv() {

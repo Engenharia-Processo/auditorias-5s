@@ -53,6 +53,23 @@ def igual(tela, esperado, ctx):
         raise AssertionError(f'{ctx}: tela "{t}" x banco "{esperado}"')
 
 
+UNIDADES_NOMES = None
+
+
+def sem_outras_unidades(pg, unidade, ctx):
+    """Item 36: com uma unidade escolhida, nada de outra unidade aparece na tela (fora das listas de filtro)."""
+    global UNIDADES_NOMES
+    if not unidade:
+        return
+    if UNIDADES_NOMES is None:
+        UNIDADES_NOMES = dict(l.split('|') for l in sql("select id || '|' || nome from unidades").split('\n'))
+    texto = pg.evaluate("""() => { const c = document.querySelector('main').cloneNode(true);
+        c.querySelectorAll('select, option, nav').forEach((e) => e.remove()); return c.innerText; }""")
+    outras = [n for i, n in UNIDADES_NOMES.items() if i != str(unidade) and n in texto]
+    CHECAGENS['n'] += 1
+    exigir(not outras, f'{ctx}: aparece {outras} com {UNIDADES_NOMES[str(unidade)]} escolhida')
+
+
 def abrir_filtros(pg):
     # no celular o quadro de filtros comeca recolhido
     pg.evaluate("() => document.querySelectorAll('details.painel-filtros').forEach((d) => { d.open = true; })")
@@ -117,6 +134,7 @@ def testar_gestao(pg, nome, f):
     esp = esperado_gestao(f)
     for k, v in esp.items():
         igual(kpi(pg, k), str(v), f'Gestão [{nome}] {k}')
+    sem_outras_unidades(pg, f.get('unidade'), f'Gestão [{nome}]')
     return f"{nome}: {esp['Auditorias registradas']} aud., nota {esp['Nota média geral (final)']}, {esp['Auditorias programadas']} prog."
 
 
@@ -164,6 +182,7 @@ def testar_publico_mes(pg, nome, f):
         return f'{nome}: sem informações (banco também vazio)'
     for k, v in esp.items():
         igual(kpi(pg, k), v, f'Público [{nome}] {k}')
+    sem_outras_unidades(pg, f.get('unidade'), f'Público [{nome}]')
     tab = pg.locator('section.cartao', has=pg.locator('th', has_text='Origem do resultado')).locator('tbody tr')
     CHECAGENS['n'] += 1
     exigir(tab.count() == n_lista, f'Público [{nome}] linhas da tabela {tab.count()} x {n_lista}')
@@ -231,6 +250,7 @@ def testar_relatorio(pg, nome, f):
     esp = esperado_relatorio(f, de, ate)
     for k, v in esp.items():
         igual(kpi(pg, k), str(v), f'Relatório [{nome}] {k}')
+    sem_outras_unidades(pg, f.get('unidade'), f'Relatório [{nome}]')
     return f"{nome}: {esp['Auditorias']} aud., nota {esp['Nota final média']}"
 
 
@@ -269,6 +289,7 @@ def testar_premiacoes(pg, nome, f):
     esp = esperado_premiacoes(f)
     CHECAGENS['n'] += 1
     exigir(n == esp, f'Premiações [{nome}]: tela {n} x banco {esp}')
+    sem_outras_unidades(pg, f.get('unidade'), f'Premiações [{nome}]')
     return f'{nome}: {n}'
 
 

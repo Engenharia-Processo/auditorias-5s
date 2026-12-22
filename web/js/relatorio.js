@@ -74,6 +74,21 @@ async function iniciar() {
   el.classif.addEventListener('change', preencherSetores);
   el.saida = h('div');
   ajustar();
+  // Limpar filtros: tudo volta ao estado inicial da tela (mes atual, todas as unidades)
+  limparFiltros = () => {
+    local.apagar('filtros-relatorio');
+    el.periodo.value = 'mensal';
+    el.ano.value = String(hoje.getFullYear());
+    el.mes.value = String(hoje.getMonth() + 1);
+    el.semestre.value = String(hoje.getMonth() < 6 ? 1 : 2);
+    el.trimestre.value = String(Math.floor(hoje.getMonth() / 3) + 1);
+    el.unidade.value = ''; el.classif.value = ''; el.tipo.value = '';
+    el.todas.checked = false;
+    if (!el.fotos.disabled) { delete el.fotos.dataset.tocado; }
+    ajustar();
+    preencherSetores();
+    gerar();
+  };
 
   trocar(raiz,
     h('section', { class: 'boas-vindas nao-imprimir' }, mascote('', ''),
@@ -86,12 +101,14 @@ async function iniciar() {
         h('label', null, el.todas, 'Mostrar todas as perguntas (não só as com não conformidade, observação ou foto)')),
       h('div', { class: 'acoes' },
         h('button', { class: 'botao botao-primario', type: 'submit' }, 'Gerar relatório'),
+        h('button', { class: 'botao', type: 'button', onclick: limparFiltros }, 'Limpar filtros'),
         h('button', { class: 'botao', type: 'button', onclick: () => window.print() }, 'Imprimir / salvar PDF'))),
     el.saida);
   gerar();
 }
 
 const lbl = (t, c) => h('label', null, t, c);
+let limparFiltros = () => {};
 
 function intervalo() {
   const a = Number(el.ano.value);
@@ -126,7 +143,9 @@ async function buscarAuditorias() {
     linhas.push(...data);
     if (data.length < 200) break;
   }
-  return linhas.filter((a) => !el.classif.value || a.setores?.classificacao === el.classif.value);
+  // a consulta ja filtra no banco; a conferencia aqui garante que nada de outra unidade ou setor entre no relatorio
+  return linhas.filter((a) => (!el.classif.value || a.setores?.classificacao === el.classif.value)
+    && (!el.unidade.value || String(a.unidade_id) === el.unidade.value) && (!el.setor.value || String(a.setor_id) === el.setor.value));
 }
 
 async function emLotes(ids, montar) {
@@ -286,7 +305,7 @@ function blocoAuditoria(a, imgPor, penalizacoes, urls, multiMes) {
     h('div', { class: 'rel-cabecalho' },
       h('div', null,
         h('strong', null, `${multiMes ? fmtCompetencia(a.competencia) + ' · ' : ''}Nº ${a.numero} · ${a.tipo_auditoria}`),
-        h('div', { class: 'sutil' }, `${fmtData(a.data_auditoria)} · ${a.origem === 'painel_publico' ? `Autoauditoria pelo Painel Público: ${a.colaborador_nome ?? '—'}` : `Auditor: ${a.auditores?.nome ?? '—'}`}${a.nota_ajustada ? ` · Nota ajustada (registrada: ${fmtNota(a.nota_registrada)})` : ''} · Responsável: ${a.responsavel} · ${a.qtd_conforme} C / ${a.qtd_nao_conforme} NC`)),
+        h('div', { class: 'sutil' }, `${fmtData(a.data_auditoria)} · ${a.origem === 'painel_publico' ? `Autoauditoria pelo Painel Público: ${a.colaborador_nome ?? '—'}` : `Auditor: ${a.auditores?.nome ?? '—'}`}${a.nota_registrada !== null && Number(a.nota_registrada) !== Number(a.nota) ? ` · Nota corrigida (original no envio: ${fmtNota(a.nota_registrada)})` : ''} · Responsável: ${a.responsavel} · ${a.qtd_conforme} C / ${a.qtd_nao_conforme} NC`)),
       h('div', { class: 'rel-notas' },
         Number(a.penalizacao) ? h('span', { class: 'sutil' }, `Original ${fmtNota(a.nota)} − ${fmtPontos(a.penalizacao)}`) : null,
         h('span', { class: `nota ${classeNota(a.nota_final)}` }, fmtNota(a.nota_final)))),
