@@ -486,3 +486,4 @@ tr.destaque td { background: var(--laranja-claro); }
   .cabecalho { flex-wrap: wrap; row-gap: 0.45rem; }
   .cabecalho nav { order: 3; width: 100%; flex-wrap: wrap; overflow-x: visible; }
 }
+.kpi .valor.texto { font-size: 1.1rem; overflow-wrap: normal; }

@@ -1158,7 +1158,7 @@ async function abaVersoes() {
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Versão do aplicativo'), h('div', { class: 'valor' }, CONFIG.VERSAO)),
         h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Versão do banco de dados'), h('div', { class: 'valor' }, banco || '—')),
-        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Ambiente'), h('div', { class: 'valor' }, ambiente)),
+        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Ambiente'), h('div', { class: 'valor texto' }, ambiente)),
         h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Código publicado'), h('div', { class: 'valor' }, CONFIG.COMMIT || '—'))),
       h('p', { class: ok ? 'aviso-backup positivo' : 'aviso-backup negativo' }, ok
         ? 'Aplicativo e banco de dados estão na mesma versão.'
