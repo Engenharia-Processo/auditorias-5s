@@ -1,4 +1,4 @@
-# Manual do Administrador Mestre — Auditorias 5S v1.5
+# Manual do Administrador Mestre — Auditorias 5S v1.6
 
 Dec 22, 2026 · @Edison
 
@@ -61,6 +61,16 @@ O que acontece depois:
 - a penalização coletiva da unidade é recalculada, **também em mês fechado**;
 - o ajuste entra no **Histórico de ajustes da nota** (nota anterior, nova, responsável, data, justificativa) e no Registro de ações;
 - Gestão, Relatórios e Painel Público passam a usar a nota ajustada.
+
+**Premiações depois de um ajuste.** As premiações já apuradas da unidade, no mês e no trimestre da auditoria, são recalculadas na hora, mesmo com o período fechado. O mesmo vale para cancelamento, penalização recalculada ou nova auditoria.
+
+| Situação da premiação | O que acontece |
+| --- | --- |
+| Ainda não validada | passa ao novo resultado |
+| Aprovada, aguardando pagamento | continua aprovada se o resultado não mudar; se mudar, a validação é desfeita e o motivo fica anotado |
+| Paga | o pagamento original não muda; se o valor devido mudar, abre uma regularização com a diferença |
+
+Em **Premiações > Recálculos e regularizações** ficam o histórico de cada mudança (antes e depois, motivo e responsável) e as regularizações pendentes. Para cada uma, clique em **Registrar ajuste** (por exemplo, desconto ou pagamento complementar na próxima carga) ou **Dispensar**, sempre descrevendo o que foi feito.
 
 A autoauditoria não tem botão de ajuste: ela não entra no resultado oficial.
 

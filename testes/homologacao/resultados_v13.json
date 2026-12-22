@@ -86,7 +86,7 @@
    "ambiente": "desk",
    "esperado": "versão do app, do banco, ambiente e histórico",
    "status": "APROVADO",
-   "obs": "app 1.5.0 = banco 1.5.0; histórico de 6 versões"
+   "obs": "app 1.6.0 = banco 1.6.0; histórico de 7 versões"
   },
   {
    "grupo": "Gestão",

@@ -20,6 +20,7 @@ auditorias|id
 respostas|auditoria_id, pergunta_id
 historico_notas|id
 imagens|id
+autoauditorias_publicas_envios|id
 penalizacao_ocorrencias|id
 penalizacoes|id
 registro_acoes|id
@@ -29,6 +30,8 @@ modalidades_premiacao|codigo|semeada
 configuracao_premiacoes|id
 sorteios_premiacao|id
 historico_premiacoes|id
+premiacoes_regularizacoes|id
+historico_recalculos_premiacoes|id
 consolidacoes|id|semeada
 consolidacoes_setores|consolidacao_id, setor_id|semeada
 versoes_sistema|versao|semeada

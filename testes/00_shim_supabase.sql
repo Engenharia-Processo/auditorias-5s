@@ -32,4 +32,5 @@ create table storage.objects (id uuid default gen_random_uuid() primary key, buc
 create unique index if not exists objects_bucket_nome_uk on storage.objects (bucket_id, name);  -- como no Supabase
 alter table storage.objects enable row level security;
 grant select, insert, delete on storage.objects to authenticated;
+grant insert on storage.objects to anon;   -- como no Supabase: o RLS decide
 reset role;

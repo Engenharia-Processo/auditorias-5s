@@ -1,4 +1,4 @@
-# Premiações do Programa 5S (v1.3.0)
+# Premiações do Programa 5S (v1.6.0)
 
 As regras ficam no banco (migration 10) e valem igual em qualquer tela ou chamada.
 
@@ -37,11 +37,25 @@ Valores e notas padrão podem ser ajustados em cada participação.
 
 **Reabrir** uma premiação validada é só para o administrador geral e exige motivo.
 
-## Períodos fechados
+## Recálculo automático (v1.6)
 
-Se todos os meses do período estão fechados e o resultado já foi apurado, nada é recalculado, mesmo que a configuração mude depois.
+Sempre que uma nota muda, o banco refaz as premiações **já apuradas** que podem ter sido afetadas. Isso vale para ajuste de nota, cancelamento, penalização coletiva recalculada e nova auditoria.
 
-Premiações aprovadas ou pagas nunca são recalculadas. Retirar ou desativar um setor tira esse setor só dos períodos abertos; o histórico fica preservado.
+- **O que é recalculado:** só a unidade da auditoria, no mês dela (Troféu Rotativo e mensal operacional) e no trimestre dela (administrativas e suporte). Outras unidades e períodos não mudam.
+- **Quando:** no fim da mesma operação, depois da penalização coletiva, uma vez só por unidade e período (`premiacoes_fila` + gatilho adiado).
+- **Período fechado:** é recalculado. O fechamento não impede a correção de uma nota ajustada com justificativa.
+- **Validada e ainda não paga:** se o resultado continuar elegível com o mesmo valor, a validação fica. Se mudar, a validação é desfeita, a premiação volta ao novo status e o motivo fica nas observações.
+- **Paga:** o pagamento original (status Pago, valor e data) não muda. O resultado recalculado fica em `recalculado_status`, `recalculado_valor` e `recalculado_nota`.
+    - Se o valor devido ficar diferente do pago, abre uma regularização pendente em `premiacoes_regularizacoes`, com o valor pago, o devido e a diferença.
+    - Se um novo recálculo voltar ao valor pago, a regularização se encerra sozinha ("sem diferença").
+    - Quem administra as premiações da unidade registra o ajuste feito ou dispensa, sempre com descrição.
+- **Histórico:** `historico_recalculos_premiacoes` guarda cada mudança de resultado e nunca é apagado. Cada registro tem a premiação, o setor, o período, a auditoria de origem, as notas antes e depois, o status, o valor e o conquistado antes e depois, o motivo, o responsável e a data. O Registro de ações também anota cada recálculo.
+- **Sem duplicidade:** resultado igual não grava nada. Continua um único resultado por setor, modalidade e período, e no máximo uma regularização pendente por premiação.
+- **Mudança de configuração:** trocar participantes, valores ou exigências continua valendo só para os períodos abertos.
+
+## Períodos fechados e configuração
+
+Mudanças na configuração (setores participantes, valores, exigências) não alteram períodos já fechados. Retirar ou desativar um setor tira esse setor só dos períodos abertos, e o histórico fica preservado.
 
 ## Pontos a confirmar com o Programa 5S
 

@@ -1,5 +1,17 @@
 # Registro de alterações
 
+## 1.6.0 - Fotos na autoauditoria e recálculo automático das premiações
+
+Publicada junto com a 1.4.0 e a 1.5.0. Só as duas correções pedidas; telas, regras e cálculos aprovados foram preservados.
+
+- **Fotos na autoauditoria do Painel Público:** câmera do celular ou galeria, até 20 fotos por pergunta, pré-visualização, legenda, trocar e remover antes de concluir. As fotos vão para o mesmo banco de imagens das auditorias (bucket `fotos` e tabela `imagens`), ligadas à pergunta, à autoauditoria, ao setor e à unidade. Aparecem no detalhe e nos relatórios para quem tem Auditorias: Consultar. Sem login, o servidor só aceita fotos na pasta de uma autoauditoria aberta por ele (válida por 2 horas, de uma área de suporte) e não permite ler nem apagar fotos.
+- **Recálculo automático das premiações:** ajuste de nota, cancelamento, penalização recalculada ou nova auditoria refazem, no fim da mesma operação, as premiações já apuradas da unidade e do período (mês e trimestre), inclusive com o período fechado. Outras unidades e períodos não são tocados.
+- **Premiação validada e ainda não paga:** continua validada se o resultado continuar o mesmo; se mudar, a validação é desfeita e o motivo fica anotado.
+- **Premiação paga:** status, valor e data do pagamento original não mudam. O resultado recalculado fica ao lado e, se o valor devido mudar, abre uma regularização (diferença a pagar ou a devolver). O administrador registra o ajuste feito ou dispensa, com justificativa.
+- **Histórico de recálculos:** cada mudança guarda premiação, unidade, setor, período, auditoria de origem, notas antes e depois, resultado e valores antes e depois, motivo, responsável e data. Nova aba **Recálculos e regularizações** em Premiações, e o indicador "Regularizações pendentes".
+- **Sem duplicidade:** repetir o recálculo sem mudança nos dados não gera nada novo; continua um único resultado por setor, modalidade e período.
+- **Painel de Premiações:** o "Valor conquistado" segue o resultado recalculado; o "Valor pago" continua sendo o que foi efetivamente pago.
+
 ## 1.5.0 - Autoauditoria pelo Painel Público, indicadores gerenciais, ajuste de nota e documentação
 
 Publicada junto com a 1.4.0. Telas, cálculos e regras anteriores foram preservados.

@@ -4,7 +4,11 @@
 // e nunca entra no resultado oficial: a Auditoria do Mes prevalece.
 // O servidor confere tudo (setor de suporte, respostas, limites de envio).
 import { CONFIG } from './config.js';
-import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtData, fmtCompetencia, classeNota, mascote, carregando } from './comum.js';
+import { dados, arquivos, h, trocar, aviso, mensagemErro, fmtNota, fmtData, fmtCompetencia, classeNota, mascote, carregando } from './comum.js';
+import { MAX_FOTOS_POR_PERGUNTA } from './regras/index.js';
+import { comprimirImagem } from './fotos.js';
+
+const MAX_FOTOS = MAX_FOTOS_POR_PERGUNTA;
 
 const raiz = document.getElementById('conteudo');
 let setores = [];
@@ -66,13 +70,17 @@ async function telaFormulario(setor, nome) {
   trocar(raiz, carregando());
   const { data, error } = await dados.executar('publico_formulario_autoauditoria', { p_setor: setor.setor_id });
   if (error || !data?.length) { aviso(error ? mensagemErro(error) : 'Formulário não encontrado para este setor.', 'erro'); telaEscolha({ unidade: setor.unidade_id, nome }); return; }
-  const id = crypto.randomUUID();
-  const estado = new Map(data.map((p) => [p.pergunta_id, { resultado: null, observacao: '' }]));
+  // O servidor abre a autoauditoria: o identificador libera o envio das fotos so para esta pasta
+  const aberta = await dados.executar('iniciar_autoauditoria_publica', { p_setor: setor.setor_id });
+  if (aberta.error) { aviso(mensagemErro(aberta.error), 'erro', 8000); telaEscolha({ unidade: setor.unidade_id, setor: setor.setor_id, nome }); return; }
+  const id = Array.isArray(aberta.data) ? aberta.data[0] : aberta.data;
+  const estado = new Map(data.map((p) => [p.pergunta_id, { resultado: null, observacao: '', fotos: [] }]));
   const progresso = h('div', { class: 'progresso-auditoria', role: 'status' });
   const atualizar = () => {
     const v = [...estado.values()];
     const resp = v.filter((x) => x.resultado).length;
-    trocar(progresso, `${resp} de ${v.length} respondidas · ${v.filter((x) => x.resultado === 'C').length} C · ${v.filter((x) => x.resultado === 'NC').length} NC · ${v.filter((x) => x.resultado === 'NA').length} N/A`);
+    const fotos = v.reduce((n, x) => n + x.fotos.length, 0);
+    trocar(progresso, `${resp} de ${v.length} respondidas · ${v.filter((x) => x.resultado === 'C').length} C · ${v.filter((x) => x.resultado === 'NC').length} NC · ${v.filter((x) => x.resultado === 'NA').length} N/A${fotos ? ` · ${fotos} foto(s)` : ''}`);
   };
   const cards = new Map();
   const secoes = [...new Set(data.map((p) => p.secao || ''))];
@@ -87,12 +95,31 @@ async function telaFormulario(setor, nome) {
       for (const [pid, c] of cards) c.classList.toggle('pendente', faltam.some((p) => p.pergunta_id === pid) || semObs.some((p) => p.pergunta_id === pid));
       if (faltam.length) { aviso(`Falta responder: ${faltam.map((p) => p.ordem).join(', ')}.`, 'erro', 7000); cards.get(faltam[0].pergunta_id).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (semObs.length) { aviso(`Descreva a não conformidade nos itens: ${semObs.map((p) => p.ordem).join(', ')}.`, 'erro', 7000); cards.get(semObs[0].pergunta_id).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      const botao = ev.submitter; if (botao) botao.disabled = true;
+      const botao = ev.submitter; const rotulo = botao?.textContent;
+      if (botao) botao.disabled = true;
+      // 1. Fotos (3 por vez). Reenvio apos falha nao duplica: o caminho e o mesmo.
+      const fila = [];
+      for (const p of data) for (const f of estado.get(p.pergunta_id).fotos) fila.push({ p, f });
+      try {
+        let feitas = 0;
+        const enviarUma = async ({ p, f }) => {
+          f.caminho = await arquivos.enviarFoto(arquivos.caminhoFoto({ unidadeId: setor.unidade_id, auditoriaId: id, perguntaId: p.pergunta_id, fotoId: f.id }), f.blob);
+          feitas++;
+          if (botao) botao.textContent = `Enviando fotos ${feitas} de ${fila.length}...`;
+        };
+        for (let i = 0; i < fila.length; i += 3) await Promise.all(fila.slice(i, i + 3).map(enviarUma));
+      } catch (err) {
+        if (botao) { botao.disabled = false; botao.textContent = rotulo; }
+        aviso('As fotos não foram enviadas: ' + mensagemErro(err) + '. Confira a conexão e tente de novo.', 'erro', 9000); return;
+      }
+      // 2. Grava a autoauditoria; o servidor confere respostas e fotos e calcula a nota
+      if (botao) botao.textContent = 'Calculando a nota...';
       const { data: r, error: e } = await dados.executar('registrar_autoauditoria_publica', { dados: {
         id, setor_id: setor.setor_id, colaborador: nome, observacoes: obsGeral.value,
-        respostas: data.map((p) => ({ pergunta_id: p.pergunta_id, resultado: estado.get(p.pergunta_id).resultado, observacao: estado.get(p.pergunta_id).observacao || null })),
+        respostas: data.map((p) => { const x = estado.get(p.pergunta_id); return { pergunta_id: p.pergunta_id, resultado: x.resultado, observacao: x.observacao || null,
+          imagens: x.fotos.map((f) => ({ caminho: f.caminho, nome_arquivo: f.nome, legenda: f.legenda || null })) }; }),
       } });
-      if (botao) botao.disabled = false;
+      if (botao) { botao.disabled = false; botao.textContent = rotulo; }
       if (e) { aviso('Autoauditoria não registrada: ' + mensagemErro(e), 'erro', 9000); return; }
       telaConcluida(Array.isArray(r) ? r[0] : r, setor, nome);
     },
@@ -116,7 +143,8 @@ async function telaFormulario(setor, nome) {
         botoes[v] = h('button', { type: 'button', class: `opcao ${cls}`, 'aria-pressed': 'false', onclick: () => marcar(v) }, rot);
       }
       trocar(card, h('p', { class: 'texto' }, h('strong', null, `${p.ordem}. `), p.texto),
-        h('div', { class: 'opcoes', role: 'group', 'aria-label': `Resposta do item ${p.ordem}` }, Object.values(botoes)), obs);
+        h('div', { class: 'opcoes', role: 'group', 'aria-label': `Resposta do item ${p.ordem}` }, Object.values(botoes)), obs,
+        blocoFotos(p, e, atualizar));
       return card;
     }))),
   h('section', { class: 'cartao' }, lbl('Observações gerais', obsGeral)),
@@ -125,9 +153,60 @@ async function telaFormulario(setor, nome) {
   trocar(raiz,
     h('div', { class: 'trilha' }, h('button', { class: 'botao botao-leve', onclick: () => telaEscolha({ unidade: setor.unidade_id, setor: setor.setor_id, nome }) }, '← Voltar')),
     h('section', { class: 'cartao' }, h('h2', null, `2. Formulário · ${setor.setor}`),
-      h('p', { class: 'sutil' }, `${setor.unidade} · ${data[0].checklist_nome || ''} · respondido por ${nome}. Marque cada item. Em "Não conforme", descreva o que encontrou.`)),
+      h('p', { class: 'sutil' }, `${setor.unidade} · ${data[0].checklist_nome || ''} · respondido por ${nome}. Marque cada item. Em "Não conforme", descreva o que encontrou. `
+        + `Se quiser, anexe fotos pela câmera ou pela galeria (até ${MAX_FOTOS} por item).`)),
     progresso, form);
   window.scrollTo(0, 0);
+}
+
+// Fotos de um item: camera, galeria, pre-visualizacao, legenda, trocar e remover (ate 20).
+// As fotos ficam so no aparelho ate o envio.
+function blocoFotos(p, e, atualizar) {
+  const grade = h('div', { class: 'fotos-item' });
+  const contador = h('span', { class: 'sutil' });
+  const inCamera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', 'aria-label': `Tirar foto do item ${p.ordem}` });
+  const inGaleria = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': `Escolher fotos do item ${p.ordem}` });
+  const inTrocar = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'Substituir foto' });
+  let trocarIndice = -1;
+  const btCamera = h('label', { class: 'botao botao-foto' }, 'Tirar foto', inCamera);
+  const btGaleria = h('label', { class: 'botao botao-foto' }, 'Galeria', inGaleria);
+  async function adicionar(lista0, substituir = -1) {
+    const lista = [...lista0];
+    const vagas = MAX_FOTOS - e.fotos.length + (substituir >= 0 ? 1 : 0);
+    if (lista.length > vagas) aviso(`Limite de ${MAX_FOTOS} fotos por pergunta. ${lista.length - vagas} foto(s) não foram incluídas.`, 'alerta');
+    for (const arq of lista.slice(0, Math.max(0, vagas))) {
+      try {
+        const blob = await comprimirImagem(arq);
+        const foto = { id: crypto.randomUUID(), blob, nome: (arq.name || 'foto.jpg').slice(0, 120), legenda: '' };
+        if (substituir >= 0) { e.fotos.splice(substituir, 1, foto); substituir = -1; } else e.fotos.push(foto);
+      } catch (err) { aviso('Não foi possível ler a foto: ' + mensagemErro(err), 'erro'); }
+    }
+    desenhar(); atualizar();
+  }
+  inCamera.addEventListener('change', () => { adicionar(inCamera.files); inCamera.value = ''; });
+  inGaleria.addEventListener('change', () => { adicionar(inGaleria.files); inGaleria.value = ''; });
+  inTrocar.addEventListener('change', () => { if (inTrocar.files.length) adicionar(inTrocar.files, trocarIndice); inTrocar.value = ''; });
+  function desenhar() {
+    const cheio = e.fotos.length >= MAX_FOTOS;
+    btCamera.classList.toggle('desativado', cheio); inCamera.disabled = cheio;
+    btGaleria.classList.toggle('desativado', cheio); inGaleria.disabled = cheio;
+    contador.textContent = e.fotos.length ? `${e.fotos.length}/${MAX_FOTOS} foto(s)` : '';
+    trocar(grade, e.fotos.map((f, i) => {
+      const url = URL.createObjectURL(f.blob);
+      const leg = h('input', { type: 'text', maxlength: '300', placeholder: 'Legenda', value: f.legenda, 'aria-label': `Legenda da foto ${i + 1}`,
+        oninput: () => { f.legenda = leg.value; } });
+      return h('figure', { class: 'foto-miniatura' },
+        h('img', { src: url, alt: `Foto ${i + 1} do item ${p.ordem}`, onload: () => URL.revokeObjectURL(url) }),
+        h('div', { class: 'foto-acoes' },
+          h('button', { type: 'button', class: 'botao botao-leve', 'aria-label': `Substituir foto ${i + 1}`, onclick: () => { trocarIndice = i; inTrocar.click(); } }, 'Trocar'),
+          h('button', { type: 'button', class: 'botao botao-leve', 'aria-label': `Remover foto ${i + 1}`, onclick: () => { e.fotos.splice(i, 1); desenhar(); atualizar(); } }, 'Remover')),
+        leg);
+    }));
+  }
+  desenhar();
+  return h('div', { class: 'item-extra' },
+    h('div', { class: 'fotos-botoes' }, btCamera, btGaleria, contador, h('span', { class: 'oculto' }, inTrocar)),
+    grade);
 }
 
 function telaConcluida(r, setor, nome) {

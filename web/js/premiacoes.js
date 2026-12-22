@@ -19,11 +19,18 @@ const STATUS = {
 // Conquistado = definido e nao reprovado (aguardando avaliacao nunca conta)
 const CONQUISTADO = ['elegivel', 'aprovada', 'pagamento_pendente', 'pago'];
 const PENDENTE_PAGAMENTO = ['elegivel', 'pagamento_pendente'];
+// Premiacao paga e depois recalculada: o pagamento original fica, mas o que vale
+// como conquistado e o resultado recalculado (a diferenca vai para regularizacao).
+const recalculadaPaga = (x) => x.status === 'pago' && !!x.recalculado_status;
+const conquistado = (x) => (recalculadaPaga(x) ? x.recalculado_status === 'elegivel' : CONQUISTADO.includes(x.status));
+const valorConquistado = (x) => (recalculadaPaga(x) ? (x.recalculado_status === 'elegivel' ? Number(x.recalculado_valor || 0) : 0) : (CONQUISTADO.includes(x.status) ? Number(x.valor || 0) : 0));
+const somaConquistado = (l) => l.reduce((t, x) => t + valorConquistado(x), 0);
+const SITUACAO_REG = { pendente: 'Pendente', regularizada: 'Regularizada', dispensada: 'Dispensada', sem_diferenca: 'Sem diferença (encerrada)' };
 const TRI = ['1º trimestre · janeiro a março', '2º trimestre · abril a junho', '3º trimestre · julho a setembro', '4º trimestre · outubro a dezembro'];
 
 let perfil;
 let ref = { unidades: [], setores: [], modalidades: [], classificacoes: [] };
-let D = { prem: [], sorteios: [], comps: [], config: [] };
+let D = { prem: [], sorteios: [], comps: [], config: [], recalc: [], regs: [] };
 let graficos = [];
 let aba = 'geral';
 const el = {};
@@ -98,7 +105,7 @@ function montarTela() {
 
   el.info = h('p', { class: 'sutil' });
   el.conteudo = h('div');
-  const abas = [['geral', 'Painel'], ['linha', 'Linha do tempo'], ['trofeu', 'Troféu Rotativo'], ['historico', 'Histórico e pagamentos']];
+  const abas = [['geral', 'Painel'], ['linha', 'Linha do tempo'], ['trofeu', 'Troféu Rotativo'], ['historico', 'Histórico e pagamentos'], ['recalculos', 'Recálculos e regularizações']];
   const botoes = abas.map(([id, nome]) => h('button', { class: 'botao', role: 'tab', 'aria-selected': String(id === aba), dataset: { aba: id },
     onclick: () => { aba = id; for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id)); desenhar(); } }, nome));
   const admin = perfil.pode('premiacoes.administrar');
@@ -143,15 +150,17 @@ async function atualizar(apurar = false) {
       }
     }
     const de = `${ano}-01-01`; const ate = `${ano}-12-01`;
-    const [p, so, co, cf] = await Promise.all([
+    const [p, so, co, cf, rc, rg] = await Promise.all([
       dados.de('vw_premiacoes').campos('*').maiorIgual('competencia', de).menorIgual('competencia', ate).ordenar('competencia').ordenar('setor').limite(10000),
       dados.de('vw_sorteios_premiacao').campos('*').maiorIgual('competencia', de).menorIgual('competencia', ate).ordenar('realizado_em', { desc: true }),
       dados.de('competencias').campos('unidade_id, competencia, status, fechada_em').maiorIgual('competencia', de).menorIgual('competencia', ate),
       dados.de('vw_configuracao_premiacoes').campos('id, unidade_id, setor_id, modalidade, ativo, vigencia_inicio, vigencia_fim, valor'),
+      dados.de('vw_recalculos_premiacoes').campos('*').maiorIgual('competencia', de).menorIgual('competencia', ate).ordenar('criado_em', { desc: true }).ordenar('id', { desc: true }).limite(5000),
+      dados.de('vw_regularizacoes_premiacoes').campos('*').maiorIgual('competencia', de).menorIgual('competencia', ate).ordenar('criada_em', { desc: true }),
     ]);
-    for (const r of [p, so, co, cf]) if (r.error) throw r.error;
+    for (const r of [p, so, co, cf, rc, rg]) if (r.error) throw r.error;
     if (minha !== carga) return;
-    D = { prem: p.data, sorteios: so.data, comps: co.data, config: cf.data };
+    D = { prem: p.data, sorteios: so.data, comps: co.data, config: cf.data, recalc: rc.data, regs: rg.data };
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${D.prem.length} apuração(ões) em ${ano}.`);
   } catch (e) {
@@ -173,7 +182,7 @@ function filtrados() {
 function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
-  const fn = { geral: abaGeral, linha: abaLinha, trofeu: abaTrofeu, historico: abaHistorico }[aba];
+  const fn = { geral: abaGeral, linha: abaLinha, trofeu: abaTrofeu, historico: abaHistorico, recalculos: abaRecalculos }[aba];
   trocar(el.conteudo, fn(filtrados()));
 }
 
@@ -182,8 +191,8 @@ function desenhar() {
 // ---------------------------------------------------------------------
 function abaGeral(P) {
   const fin = P.filter((x) => x.tipo_premio === 'financeiro');
-  const conq = P.filter((x) => CONQUISTADO.includes(x.status));
-  const conqFin = fin.filter((x) => CONQUISTADO.includes(x.status));
+  const conq = P.filter(conquistado);
+  const conqFin = fin.filter(conquistado);
   const porUn = [...new Set(P.map((x) => x.unidade))].sort();
   const meses = Array.from({ length: 12 }, (_, i) => i + 1);
   return h('div', null,
@@ -192,24 +201,25 @@ function abaGeral(P) {
       kpi('Premiações trimestrais', String(conq.filter((x) => x.periodicidade === 'trimestral').length)),
       kpi('Setores premiados', String(new Set(conq.map((x) => x.setor_id)).size)),
       kpi('Valor total previsto', fmtMoeda(soma(fin)), 'Soma dos valores de todos os setores participantes nos períodos apurados'),
-      kpi('Valor conquistado', fmtMoeda(soma(conqFin)), 'Elegíveis, aprovadas e pagas. Aguardando avaliação não conta.'),
+      kpi('Valor conquistado', fmtMoeda(somaConquistado(conqFin)), 'Elegíveis, aprovadas e pagas. Aguardando avaliação não conta.'),
       kpi('Pendente de pagamento', fmtMoeda(soma(fin.filter((x) => PENDENTE_PAGAMENTO.includes(x.status)))), 'Elegíveis ainda não pagas e aprovadas aguardando pagamento'),
       kpi('Valor pago', fmtMoeda(soma(fin.filter((x) => x.status === 'pago')))),
-      kpi('Aguardando avaliação', String(P.filter((x) => x.status === 'aguardando_avaliacao').length))),
+      kpi('Aguardando avaliação', String(P.filter((x) => x.status === 'aguardando_avaliacao').length)),
+      kpi('Regularizações pendentes', `${P.filter((x) => x.regularizacao_id).length} · ${fmtMoeda(P.reduce((t, x) => t + Number(x.regularizacao_diferenca || 0), 0))}`, 'Premiações pagas cujo recálculo mudou o valor devido: diferença a pagar (+) ou a devolver (−)')),
     P.length ? null : cartao(null, mascote(), vazio('Nenhuma premiação apurada para este filtro. O administrador escolhe os setores participantes em Admin › Premiações.')),
     P.length ? h('div', { class: 'graficos' },
       cartao('Distribuição dos valores por unidade', grafico('bar', {
         labels: porUn,
         datasets: [
           { label: 'Previsto', data: porUn.map((u) => soma(fin.filter((x) => x.unidade === u))), backgroundColor: '#C9D2E6', borderRadius: 6 },
-          { label: 'Conquistado', data: porUn.map((u) => soma(conqFin.filter((x) => x.unidade === u))), backgroundColor: '#0F234E', borderRadius: 6 },
+          { label: 'Conquistado', data: porUn.map((u) => somaConquistado(conqFin.filter((x) => x.unidade === u))), backgroundColor: '#0F234E', borderRadius: 6 },
           { label: 'Pago', data: porUn.map((u) => soma(fin.filter((x) => x.unidade === u && x.status === 'pago'))), backgroundColor: '#1E8A5A', borderRadius: 6 }],
       }, { scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmtMoeda(v) } } } })),
       cartao('Valor conquistado por mês', grafico('bar', {
         labels: MESES_LONGOS.map((m) => m.slice(0, 3)),
         datasets: ref.modalidades.filter((m) => m.tipo_premio === 'financeiro').map((m, i) => ({
           label: m.nome, backgroundColor: CORES[(i + 1) % CORES.length], borderRadius: 4, stack: 'v',
-          data: meses.map((mm) => soma(conqFin.filter((x) => x.modalidade === m.codigo && Number(x.periodo_fim.slice(5, 7)) === mm))) })),
+          data: meses.map((mm) => somaConquistado(conqFin.filter((x) => x.modalidade === m.codigo && Number(x.periodo_fim.slice(5, 7)) === mm))) })),
       }, { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { callback: (v) => fmtMoeda(v) } } } })),
       cartao('Situação das apurações', grafico('doughnut', {
         labels: Object.values(STATUS),
@@ -250,13 +260,13 @@ function abaLinha(P) {
         h('div', { class: 'filtros-topo' }, h('h3', null, TRI[t - 1]), h('span', { class: 'sutil' }, futuro ? 'Período ainda não iniciado' : fechamento(t))),
         h('div', { class: 'kpis compactos' },
           kpi('Participantes', String(new Set(l.map((x) => `${x.setor_id}|${x.modalidade}`)).size)),
-          kpi('Elegíveis', String(l.filter((x) => CONQUISTADO.includes(x.status)).length)),
+          kpi('Elegíveis', String(l.filter(conquistado).length)),
           kpi('Previsto', fmtMoeda(soma(l.filter((x) => x.tipo_premio === 'financeiro')))),
-          kpi('Conquistado', fmtMoeda(soma(l.filter((x) => x.tipo_premio === 'financeiro' && CONQUISTADO.includes(x.status))))),
+          kpi('Conquistado', fmtMoeda(somaConquistado(l.filter((x) => x.tipo_premio === 'financeiro')))),
           kpi('Pago', fmtMoeda(soma(pagos)))),
         h('ul', { class: 'linha-tempo-grupos' }, grupos.map(([nome, g]) => h('li', null,
           h('strong', null, nome), ' · ',
-          g.length ? `${new Set(g.map((x) => x.setor_id)).size} participante(s), ${g.filter((x) => CONQUISTADO.includes(x.status)).length} elegível(is)${g[0].tipo_premio === 'financeiro' ? `, ${fmtMoeda(soma(g.filter((x) => CONQUISTADO.includes(x.status))))} conquistado` : ''}`
+          g.length ? `${new Set(g.map((x) => x.setor_id)).size} participante(s), ${g.filter(conquistado).length} elegível(is)${g[0].tipo_premio === 'financeiro' ? `, ${fmtMoeda(somaConquistado(g))} conquistado` : ''}`
             : h('span', { class: 'sutil' }, 'sem participantes'),
           g.some((x) => x.status === 'aguardando_avaliacao') ? h('span', { class: 'sutil' }, ` · ${g.filter((x) => x.status === 'aguardando_avaliacao').length} aguardando avaliação`) : null))),
         pagos.length ? h('details', null, h('summary', null, `Pagamentos registrados (${pagos.length})`),
@@ -282,7 +292,7 @@ function abaTrofeu(P) {
       return cartao(`Troféu Rotativo · ${nomeUn(uid)}`, tabela([['Mês'], ['Vencedor'], ['Nota', true], ['Concorrentes (≥ 8)', true], ['Situação'], ['']],
         meses.map((m) => {
           const lm = lu.filter((x) => x.competencia === m);
-          const venc = lm.find((x) => CONQUISTADO.includes(x.status));
+          const venc = lm.find(conquistado);
           const empate = lm.filter((x) => x.status === 'aguardando_avaliacao' && (x.criterios_pendentes || [])[0]?.startsWith('Empate'));
           const sorteio = D.sorteios.find((s) => s.unidade_id === uid && s.competencia === m);
           const concorrentes = lm.filter((x) => (x.criterios_atendidos || []).some((c) => c.startsWith('Nota igual ou acima'))).length;
@@ -342,7 +352,9 @@ function abaHistorico(P) {
         h('td', { class: 'texto-longo', 'data-rotulo': 'Critérios' }, criterios(x)),
         td('Valor', x.tipo_premio === 'trofeu' ? 'Troféu' : x.valor === null ? 'A definir' : fmtMoeda(x.valor), true),
         td('Status', h('span', null, etiqueta(x.status), x.periodo_fechado ? null : h('span', { class: 'sutil bloco' }, 'período aberto'))),
-        td('Validação / pagamento', [x.validado_em ? `Validado em ${fmtData(x.validado_em)} por ${x.validado_por || '—'}` : null, x.pago_em ? `Pago em ${fmtData(x.pago_em)}` : null, x.observacoes].filter(Boolean).join(' · ') || '—'),
+        td('Validação / pagamento', h('span', null, [x.validado_em ? `Validado em ${fmtData(x.validado_em)} por ${x.validado_por || '—'}` : null, x.pago_em ? `Pago em ${fmtData(x.pago_em)}` : null, x.observacoes].filter(Boolean).join(' · ') || '—',
+          recalculadaPaga(x) ? h('span', { class: 'bloco aviso-recalculo' }, `Recalculado em ${fmtData(x.recalculado_em)}: ${STATUS[x.recalculado_status]}, nota ${fmtNota(x.recalculado_nota)}${x.regularizacao_id ? ` · regularização pendente ${fmtMoeda(x.regularizacao_diferenca)}` : ''}`) : null,
+          x.qtd_recalculos ? h('button', { class: 'botao botao-leve bloco', onclick: () => verRecalculos(x) }, `Ver ${x.qtd_recalculos} recálculo(s)`) : null)),
         td('', perfil.administra(x.unidade_id, 'premiacoes.administrar') ? acoes(x) : null)))),
     lista.length > limite ? h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: () => { limite += 60; desenhar(); } }, `Mostrar mais (${limite} de ${lista.length})`)) : null);
 }
@@ -389,6 +401,69 @@ function formReabrir(x) {
   const fechar = abrirModal(`Reabrir · ${x.setor}`, h('form', { onsubmit: async (ev) => { ev.preventDefault(); if (await acao(x, 'reabrir', { obs: obs.value })) fechar(); } },
     h('p', null, 'A premiação volta para apuração e é recalculada com os dados atuais. Use só para corrigir um erro.'),
     lbl('Motivo', obs), h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Reabrir')));
+}
+
+// ---------------------------------------------------------------------
+// 5. RECALCULOS E REGULARIZACOES
+// ---------------------------------------------------------------------
+const periodoTxt = (x) => (x.periodicidade === 'trimestral' || x.modalidade?.includes('trimestral') ? `${Math.floor((Number(x.competencia.slice(5, 7)) - 1) / 3) + 1}º tri/${x.competencia.slice(0, 4)}` : fmtCompetencia(x.competencia));
+function linhaRecalculo(r) {
+  return h('tr', null,
+    td('Data', new Date(r.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })),
+    td('Período', periodoTxt(r)), td('Unidade', r.unidade), td('Setor', r.setor), td('Modalidade', r.modalidade_nome),
+    td('Auditoria de origem', r.auditoria_origem_numero ? `nº ${r.auditoria_origem_numero} · ${r.auditoria_origem_setor} · ${r.tipo_auditoria_origem}${r.nota_auditoria_anterior !== null || r.nota_auditoria_nova !== null ? ` · ${fmtNota(r.nota_auditoria_anterior)} → ${fmtNota(r.nota_auditoria_nova)}` : ''}` : '—'),
+    td('Resultado', h('span', null, etiqueta(r.status_anterior), ' → ', etiqueta(r.status_novo), r.validacao_desfeita ? h('span', { class: 'sutil bloco' }, 'validação desfeita') : null, r.premiacao_paga ? h('span', { class: 'sutil bloco' }, 'premiação já paga: pagamento preservado') : null)),
+    td('Valor conquistado', r.tipo_premio === 'trofeu' ? 'Troféu' : `${fmtMoeda(r.conquistado_anterior)} → ${fmtMoeda(r.conquistado_novo)}`, true),
+    h('td', { class: 'texto-longo', 'data-rotulo': 'Motivo' }, r.motivo), td('Responsável', r.responsavel));
+}
+const CAB_RECALC = [['Data'], ['Período'], ['Unidade'], ['Setor'], ['Modalidade'], ['Auditoria de origem'], ['Resultado'], ['Valor conquistado', true], ['Motivo'], ['Responsável']];
+function verRecalculos(x) {
+  const l = D.recalc.filter((r) => r.premiacao_id === x.id);
+  abrirModal(`Recálculos · ${x.setor} · ${x.modalidade_nome}`, h('div', null,
+    h('p', { class: 'sutil' }, 'Cada mudança no resultado desta premiação, da mais recente para a mais antiga. As apurações anteriores ficam guardadas.'),
+    l.length ? tabela(CAB_RECALC, l.map(linhaRecalculo)) : vazio('Nenhum recálculo no ano carregado.')));
+}
+function abaRecalculos(P) {
+  const ids = new Set(P.map((x) => x.id));
+  const regs = D.regs.filter((g) => ids.has(g.premiacao_id));
+  const rec = D.recalc.filter((r) => ids.has(r.premiacao_id));
+  const pend = regs.filter((g) => g.situacao === 'pendente');
+  return h('div', null,
+    h('div', { class: 'kpis' },
+      kpi('Recálculos com mudança', String(rec.length), 'Cada vez que uma alteração de nota mudou o resultado de uma premiação'),
+      kpi('Premiações recalculadas', String(new Set(rec.map((r) => r.premiacao_id)).size)),
+      kpi('Regularizações pendentes', String(pend.length)),
+      kpi('Diferença pendente', fmtMoeda(pend.reduce((t, g) => t + Number(g.diferenca || 0), 0)), 'Positiva: pagar a mais. Negativa: valor pago a mais, a devolver ou descontar.')),
+    cartao('Regularizações de premiações já pagas',
+      h('p', { class: 'sutil' }, 'Quando uma nota muda depois do pagamento, o pagamento original não é alterado. O sistema mostra o resultado original, o recalculado e a diferença; o administrador registra o ajuste feito ou dispensa com justificativa.'),
+      regs.length ? tabela([['Período'], ['Unidade'], ['Setor'], ['Modalidade'], ['Pago', true], ['Recalculado'], ['Devido', true], ['Diferença', true], ['Motivo'], ['Situação'], ['']],
+        regs.map((g) => h('tr', null, td('Período', periodoTxt(g)), td('Unidade', g.unidade), td('Setor', g.setor), td('Modalidade', g.modalidade_nome),
+          td('Pago', `${fmtMoeda(g.valor_pago)}${g.pago_em ? ` em ${fmtData(g.pago_em)}` : ''}`, true), td('Recalculado', etiqueta(g.status_recalculado)),
+          td('Devido', fmtMoeda(g.valor_devido), true), td('Diferença', h('strong', { class: Number(g.diferenca) < 0 ? 'texto-erro' : null }, fmtMoeda(g.diferenca)), true),
+          h('td', { class: 'texto-longo', 'data-rotulo': 'Motivo' }, g.motivo),
+          td('Situação', h('span', null, SITUACAO_REG[g.situacao], g.resolvida_em ? h('span', { class: 'sutil bloco' }, `${fmtData(g.resolvida_em)}${g.resolvida_por ? ` · ${g.resolvida_por}` : ''}${g.observacao ? ` · ${g.observacao}` : ''}`) : null)),
+          td('', g.situacao === 'pendente' && perfil.administra(g.unidade_id, 'premiacoes.administrar') ? h('div', { class: 'acoes-linha' },
+            h('button', { class: 'botao botao-primario', onclick: () => formRegularizar(g, 'regularizar') }, 'Registrar ajuste'),
+            h('button', { class: 'botao botao-leve', onclick: () => formRegularizar(g, 'dispensar') }, 'Dispensar')) : null))))
+        : vazio('Nenhuma regularização no filtro.')),
+    cartao('Histórico de recálculos',
+      h('p', { class: 'sutil' }, 'Toda vez que uma nota é ajustada, uma auditoria é cancelada, a penalização muda ou uma nova auditoria entra, o sistema refaz as premiações já apuradas da unidade e do período e registra aqui o que mudou.'),
+      rec.length ? tabela(CAB_RECALC, rec.slice(0, 300).map(linhaRecalculo)) : vazio('Nenhum recálculo no filtro.')));
+}
+function formRegularizar(g, acaoReg) {
+  const obs = h('textarea', { rows: '3', maxlength: '1000', required: true, minlength: '5', placeholder: acaoReg === 'regularizar' ? 'Ex.: desconto de R$ 50 na carga de agosto' : 'Motivo da dispensa' });
+  const fechar = abrirModal(`${acaoReg === 'regularizar' ? 'Registrar ajuste' : 'Dispensar regularização'} · ${g.setor}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const { error } = await dados.executar('resolver_regularizacao_premiacao', { p_id: g.id, p_acao: acaoReg, p_observacao: obs.value });
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso(acaoReg === 'regularizar' ? 'Ajuste registrado.' : 'Regularização dispensada.', 'ok');
+      fechar(); await atualizar(false);
+    },
+  },
+  h('p', null, `Pago ${fmtMoeda(g.valor_pago)} · devido após o recálculo ${fmtMoeda(g.valor_devido)} · diferença ${fmtMoeda(g.diferenca)}.`),
+  lbl(acaoReg === 'regularizar' ? 'O que foi feito' : 'Justificativa', obs),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
 }
 
 function exportar(lista) {

@@ -1,4 +1,4 @@
-# Manual do Painel Público — Auditorias 5S v1.5
+# Manual do Painel Público — Auditorias 5S v1.6
 
 Dec 22, 2026 · @Edison
 
@@ -31,7 +31,7 @@ Funciona no computador e no celular, sem login e sem código.
 2. Escolha a **Unidade**, o **Setor** (aparecem só as áreas de suporte) e escreva **Seu nome** completo.
 3. Clique em **Abrir o formulário do setor**. É o mesmo formulário da auditoria oficial.
 4. Marque cada item: **Conforme**, **Não conforme** ou **N/A**. O contador no topo mostra quantos faltam.
-5. Em **Não conforme**, descreva o que encontrou na caixa que aparece. Sem descrição, o envio é bloqueado e o item fica destacado.
+5. Em **Não conforme**, descreva o que encontrou na caixa que aparece. Sem descrição, o envio é bloqueado e o item fica destacado. Se quiser, anexe fotos do item: “Tirar foto” abre a câmera do celular e “Galeria” escolhe várias de uma vez, até 20 por item. Cada foto aparece em miniatura, com legenda e os botões Trocar e Remover.
 6. Se quiser, escreva observações gerais e clique em **Concluir e registrar a autoauditoria**.
 7. A tela mostra a nota, o número da autoauditoria e a contagem de conformes, não conformes e N/A. Clique em **Ver no Painel Público** para conferir o marcador Autoauditoria do seu setor.
 
@@ -41,7 +41,7 @@ A nota segue a mesma regra oficial: conformes ÷ (conformes + não conformes) ×
 
 - A autoauditoria é **mensal e obrigatória** para as áreas de suporte, e pode ser feita em qualquer dia do mês.
 - Ela **não substitui** a Auditoria oficial do mês. Quando a oficial é feita, a nota dela vale no resultado; a autoauditoria continua guardada no Histórico.
-- **Não há envio de fotos** pela autoauditoria pública.
+- **Cada item aceita até 20 fotos. Elas só são enviadas ao concluir; quem abre o Painel Público não vê as fotos, só a equipe 5S autorizada, no detalhe e nos relatórios**.
 - Seu nome fica registrado para a administração, mas **não aparece** no Painel Público.
 - Cada setor pode registrar até **3 autoauditorias por dia**; acima disso o sistema recusa para evitar envios repetidos.
 - Depois que o mês é **fechado** pela administração, não entram mais autoauditorias daquele mês.

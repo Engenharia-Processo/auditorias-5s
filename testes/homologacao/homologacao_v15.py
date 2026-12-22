@@ -86,8 +86,9 @@ def main():
             n = pub.locator('.pergunta').count()
             bd = sql("select count(*) from perguntas p join setores s on s.checklist = p.checklist where s.unidade_id = 1 and s.nome = 'TI' and p.ativo")
             exigir(str(n) == bd, f'{n} x {bd}')
-            exigir(pub.locator('input[type=file]').count() == 0, 'tem envio de foto')
-            return f'{n} itens = formulário oficial do setor; sem fotos'
+            # v1.6: a autoauditoria passou a aceitar fotos (camera e galeria em cada item)
+            exigir(pub.locator('input[type=file][capture]').count() == n, 'envio de foto em cada item')
+            return f'{n} itens = formulário oficial do setor, com fotos por item (v1.6)'
         caso('4. Formulário', 'Mesmo formulário da auditoria oficial', 'desk', 'itens = banco', t4)
 
         def t5():

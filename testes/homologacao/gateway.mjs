@@ -376,7 +376,9 @@ async function storage(req, res, caminho, params, corpoBruto) {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
       return res.end(readFileSync(arq));
     }
-    if (!claims) return enviar(res, 401, { statusCode: '401', error: 'Unauthorized', message: 'token ausente ou invalido' });
+    // envio de foto sem login (papel anon; as politicas do storage decidem, como no Supabase)
+    const envioAnonimo = !claims && /^object\/[^/]+\/.+$/.test(caminho) && !caminho.startsWith('object/sign/') && (req.method === 'POST' || req.method === 'PUT');
+    if (!claims && !envioAnonimo) return enviar(res, 401, { statusCode: '401', error: 'Unauthorized', message: 'token ausente ou invalido' });
     if (m && req.method === 'POST') { // um link
       return assinarLinks(res, claims, m[1], [decodeURIComponent(m[2])], JSON.parse(corpoBruto.toString() || '{}').expiresIn, true);
     }

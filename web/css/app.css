@@ -528,3 +528,6 @@ tr.destaque td { background: var(--laranja-claro); }
 .form-ajuste { display: grid; gap: 0.8rem; max-width: 560px; }
 .form-ajuste label { display: grid; gap: 0.3rem; font-weight: 600; }
 .form-ajuste input, .form-ajuste textarea { width: 100%; }
+/* v1.6 · recalculo das premiacoes */
+.aviso-recalculo { margin-top: 0.3rem; padding: 0.3rem 0.5rem; border-left: 3px solid var(--laranja); background: var(--laranja-claro); font-size: 0.85rem; }
+.texto-erro { color: #C2362F; }

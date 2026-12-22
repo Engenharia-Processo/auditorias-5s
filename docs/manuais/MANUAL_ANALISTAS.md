@@ -1,4 +1,4 @@
-# Manual dos Analistas — Auditorias 5S v1.5
+# Manual dos Analistas — Auditorias 5S v1.6
 
 Dec 22, 2026 · @Edison
 
@@ -46,7 +46,7 @@ Como ler os números:
 
 ## Relatórios, detalhe da auditoria e ajuste de nota
 
-**Relatórios.** Escolha o tipo (Mensal, Trimestral, Semestral ou Anual), o período e os filtros e clique em **Gerar relatório**. O relatório traz indicadores, resultados por unidade, notas por setor e mês, Resultados consolidados e cada auditoria com os itens não conformes. As fotos só aparecem se você tiver Auditorias: Consultar. Autoauditorias do Painel Público aparecem identificadas com o nome de quem fez; notas ajustadas mostram também a nota registrada. Use o botão de imprimir do navegador para salvar em PDF.
+**Relatórios.** Escolha o tipo (Mensal, Trimestral, Semestral ou Anual), o período e os filtros e clique em **Gerar relatório**. O relatório traz indicadores, resultados por unidade, notas por setor e mês, Resultados consolidados e cada auditoria com os itens não conformes. As fotos só aparecem se você tiver Auditorias: Consultar. Autoauditorias do Painel Público aparecem identificadas com o nome de quem fez e com as fotos anexadas; notas ajustadas mostram também a nota registrada. Use o botão de imprimir do navegador para salvar em PDF.
 
 **Detalhe da auditoria.** Abre ao clicar numa auditoria (Fechamento do mês, ocorrências de NC na Gestão, Admin > Auditorias). Mostra unidade, setor, tipo, auditor ou colaborador, notas, penalização, itens com NC, fotos e o **Histórico de ajustes da nota**.
 
@@ -73,4 +73,4 @@ Com a permissão certa, a aba correspondente aparece no Admin. Cada ação fica 
 | Cadastrar pessoas | Usuários: Cadastrar, Editar ou Administrar (liberada só pelo Mestre) | Admin > Analistas, Auditores, Agentes 5S |
 | Premiações e sorteios | Premiações: Administrar | Premiações |
 
-Quem cadastra pessoas só concede o que tem e só nas próprias unidades. Ninguém altera as próprias permissões.
+Com Premiações: Administrar, a aba Recálculos e regularizações da tela Premiações mostra cada premiação recalculada depois de uma mudança de nota e permite registrar o ajuste de uma premiação já paga (ou dispensá-lo), sempre com descrição. Quem cadastra pessoas só concede o que tem e só nas próprias unidades. Ninguém altera as próprias permissões.

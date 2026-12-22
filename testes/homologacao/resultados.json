@@ -664,7 +664,7 @@
     "funcionalidade": "Execução agendada, arquivos, validação, armazenamento externo e restauração em servidor separado",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": ".dump, .sql e .zip gerados, conferidos, restaurados com registros e fotos idênticos",
-    "obtido": "agendado (devido=true); concluído; restauração: estrutura e dados restaurados sem erro; 32 tabelas e 1617 registros identicos (checksum); 65 chaves estrangeiras integras; 4 fotografias recuperadas e vinculada",
+    "obtido": "agendado (devido=true); concluído; restauração: estrutura e dados restaurados sem erro; 36 tabelas e 1618 registros identicos (checksum); 79 chaves estrangeiras integras; 4 fotografias recuperadas e vinculada",
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
