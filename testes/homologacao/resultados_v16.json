@@ -142,7 +142,7 @@
    "ambiente": "desk",
    "esperado": "idempotente",
    "status": "APROVADO",
-   "obs": "\"Atualizar apuração\" 2 vezes: nada novo (recálculos | premiações | regularizações = 18|360|1)"
+   "obs": "\"Atualizar apuração\" 2 vezes: nada novo (recálculos | premiações | regularizações = 61|360|1)"
   },
   {
    "grupo": "5.2-9",
@@ -150,7 +150,7 @@
    "ambiente": "desk",
    "esperado": "tela = banco",
    "status": "APROVADO",
-   "obs": "18 recálculos na tela = banco, cada um com data, período, setor, auditoria de origem, notas, resultado, valores, motivo e responsável; 3 só do Inventário"
+   "obs": "61 recálculos na tela = banco, cada um com data, período, setor, auditoria de origem, notas, resultado, valores, motivo e responsável; 21 só do Inventário"
   },
   {
    "grupo": "5.2-10",

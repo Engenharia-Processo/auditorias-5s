@@ -1,4 +1,4 @@
-# Manual do Painel Público — Auditorias 5S v1.6
+# Manual do Painel Público — Auditorias 5S v1.7
 
 Dec 22, 2026 · @Edison
 
@@ -6,7 +6,7 @@ O Painel Público é aberto a todos os colaboradores, sem login. Nele você acom
 
 ## Como acompanhar
 
-Abra o endereço do Painel Público; ele atualiza sozinho a cada 2 minutos. Escolha **Unidade**, **Ano**, **Mês** (ou Trimestre) e **Classificação** nos filtros do topo.
+Abra o endereço do Painel Público; ele atualiza sozinho a cada 2 minutos. Escolha **Unidade**, **Ano**, **Mês** (ou Trimestre) e **Classificação** nos filtros do topo. O botão Limpar filtros volta tudo ao início: todas as unidades, o ano atual e o mês mais recente.
 
 | Aba | O que mostra |
 | --- | --- |
@@ -29,9 +29,9 @@ Funciona no computador e no celular, sem login e sem código.
 
 1. No topo do Painel Público, clique em **Realizar autoauditoria** (ao lado de “Painel público”).
 2. Escolha a **Unidade**, o **Setor** (aparecem só as áreas de suporte) e escreva **Seu nome** completo.
-3. Clique em **Abrir o formulário do setor**. É o mesmo formulário da auditoria oficial.
+3. Clique em **Abrir o formulário do setor**. É o mesmo formulário da auditoria oficial: mesmas perguntas, alternativas e instruções.
 4. Marque cada item: **Conforme**, **Não conforme** ou **N/A**. O contador no topo mostra quantos faltam.
-5. Em **Não conforme**, descreva o que encontrou na caixa que aparece. Sem descrição, o envio é bloqueado e o item fica destacado. Se quiser, anexe fotos do item: “Tirar foto” abre a câmera do celular e “Galeria” escolhe várias de uma vez, até 20 por item. Cada foto aparece em miniatura, com legenda e os botões Trocar e Remover.
+5. Em **Não conforme**, descreva o que encontrou na caixa de observação ou anexe uma foto, como na auditoria oficial. Sem observação nem foto, o envio é bloqueado e o item fica destacado. Todo item tem a caixa de observação, para anotar algo mesmo quando está conforme. Se quiser, anexe fotos do item: “Tirar foto” abre a câmera do celular e “Galeria” escolhe várias de uma vez, até 20 por item. Cada foto aparece em miniatura, com legenda e os botões Trocar e Remover.
 6. Se quiser, escreva observações gerais e clique em **Concluir e registrar a autoauditoria**.
 7. A tela mostra a nota, o número da autoauditoria e a contagem de conformes, não conformes e N/A. Clique em **Ver no Painel Público** para conferir o marcador Autoauditoria do seu setor.
 
@@ -45,6 +45,6 @@ A nota segue a mesma regra oficial: conformes ÷ (conformes + não conformes) ×
 - Seu nome fica registrado para a administração, mas **não aparece** no Painel Público.
 - Cada setor pode registrar até **3 autoauditorias por dia**; acima disso o sistema recusa para evitar envios repetidos.
 - Depois que o mês é **fechado** pela administração, não entram mais autoauditorias daquele mês.
-- Erros na autoauditoria não são corrigidos depois: se precisar, faça uma nova, que também fica no histórico.
+- Se uma resposta foi marcada errado, a equipe 5S autorizada pode corrigi-la, com justificativa, e a correção fica no histórico. Você também pode fazer uma nova autoauditoria.
 
 Dúvidas ou problemas: procure o Analista 5S da sua unidade.

@@ -70,7 +70,7 @@
    "ambiente": "desk",
    "esperado": "oficial na tela",
    "status": "APROVADO",
-   "obs": "TI passou a mostrar \"Auditoria oficial do mês\" com nota 9,412; a autoauditoria continua no banco e no histórico"
+   "obs": "TI passou a mostrar \"Auditoria oficial do mês\" com nota 8,412; a autoauditoria continua no banco e no histórico"
   },
   {
    "grupo": "14. Gráfico público",
@@ -118,7 +118,7 @@
    "ambiente": "desk",
    "esperado": "valores = banco",
    "status": "APROVADO",
-   "obs": "15 itens com mais NC (só oficiais) = banco: [1, 1]…"
+   "obs": "15 itens com mais NC (só oficiais) = banco: [2, 2, 2, 2, 1]…"
   },
   {
    "grupo": "21. Consolidação",
@@ -142,47 +142,47 @@
    "ambiente": "desk",
    "esperado": "lista = banco; detalhe abre",
    "status": "APROVADO",
-   "obs": "5 auditorias do mês = banco; clique abre o detalhe com \"Ajustar nota\""
+   "obs": "5 auditorias do mês = banco; clique abre o detalhe com \"Corrigir respostas\" (v1.7)"
   },
   {
    "grupo": "24. Justificativa",
    "caso": "Ajuste exige justificativa",
    "ambiente": "desk",
    "esperado": "bloqueia",
-   "status": "APROVADO",
-   "obs": "sem justificativa (ou com menos de 10 caracteres) não salva"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "25-26. Ajuste e histórico",
    "caso": "Nota ajustada, nota original preservada, histórico cronológico",
    "ambiente": "desk",
    "esperado": "banco e tela",
-   "status": "APROVADO",
-   "obs": "nota registrada 9,412 preservada; ajustes 9,500 e 9,250 em ordem, com responsável, data e justificativa"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "31. Relatórios",
    "caso": "Origem e ajuste nos relatórios",
    "ambiente": "desk",
    "esperado": "visível",
-   "status": "APROVADO",
-   "obs": "relatório mostra a autoauditoria do Painel Público (com quem fez) e a nota ajustada"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "28. Sem permissão",
    "caso": "Analista sem \"Auditorias: Administrar\" não ajusta",
    "ambiente": "desk",
    "esperado": "recusado",
-   "status": "APROVADO",
-   "obs": "Analista sem permissão: servidor recusa (403)"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "29. Permissão concedida",
    "caso": "Ajuste por permissão expressamente concedida",
    "ambiente": "desk",
    "esperado": "ajusta e registra",
-   "status": "APROVADO",
-   "obs": "Mestre concedeu \"Auditorias: Administrar\"; a Analista ajustou e ficou registrada como responsável"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "33. Celular",
@@ -205,16 +205,16 @@
    "caso": "Ajuste em mês fechado recalcula penalização e registra",
    "ambiente": "desk",
    "esperado": "recalculado",
-   "status": "APROVADO",
-   "obs": "mês fechado: ajuste registrado e penalização do TI recalculada (0.000 → 1.000)"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   },
   {
    "grupo": "30. Registro de ações",
    "caso": "Ajustes ficam no registro de ações",
    "ambiente": "desk",
    "esperado": "registrado",
-   "status": "APROVADO",
-   "obs": "ajustes no Registro de ações (antes/depois e motivo)"
+   "status": "SUBSTITUÍDO",
+   "obs": "Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)"
   }
  ],
  "erros_js": []

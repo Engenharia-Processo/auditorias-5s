@@ -154,7 +154,7 @@ async function telaFormulario(setor, nome) {
   trocar(raiz,
     h('div', { class: 'trilha' }, h('button', { class: 'botao botao-leve', onclick: () => telaEscolha({ unidade: setor.unidade_id, setor: setor.setor_id, nome }) }, '← Voltar')),
     h('section', { class: 'cartao' }, h('h2', null, `2. Formulário · ${setor.setor}`),
-      h('p', { class: 'sutil' }, `${setor.unidade} · ${data[0].checklist_nome || ''} · respondido por ${nome}. Marque cada item. Em "Não conforme", descreva o que encontrou. `
+      h('p', { class: 'sutil' }, `${setor.unidade} · ${data[0].checklist_nome || ''} · respondido por ${nome}. Marque cada item. Em "Não conforme", descreva o que encontrou ou anexe uma foto; a observação pode ser usada em qualquer item. `
         + `Se quiser, anexe fotos pela câmera ou pela galeria (até ${MAX_FOTOS} por item).`)),
     progresso, form);
   window.scrollTo(0, 0);
