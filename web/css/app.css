@@ -513,3 +513,15 @@ tr.destaque td { background: var(--laranja-claro); }
 .lista-niveis { margin: 0; padding-left: 1rem; }
 .faixa-mestre { background: var(--laranja-claro); padding: 0.5rem 0.8rem; border-radius: 8px; }
 .grupo-permissoes:last-child { display: block; }
+/* v1.5 · autoauditoria e origem do resultado */
+.cabecalho nav a.destaque-auto { border: 2px solid var(--laranja); }
+.farol { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.farol::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
+.farol-oficial { color: var(--marinho); }
+.farol-oficial::before { background: var(--marinho); box-shadow: 0 0 0 3px var(--marinho-claro); }
+.farol-auto { color: var(--laranja-escuro); }
+.farol-auto::before { background: var(--laranja); box-shadow: 0 0 0 3px var(--laranja-claro); }
+.nota-provisoria { font-style: italic; color: var(--laranja-escuro); border-bottom: 1px dashed var(--laranja); }
+.nota-grande .nota { font-size: 2rem; padding: 0.3rem 1rem; }
+.historico-notas { border-left: 4px solid var(--laranja); padding-left: 0.8rem; margin: 0.8rem 0; }
+.historico-notas li { margin-bottom: 0.4rem; }

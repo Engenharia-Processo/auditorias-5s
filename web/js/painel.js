@@ -34,7 +34,7 @@ async function iniciar() {
 
   const [u, s, a, t, c] = await Promise.all([
     dados.de('unidades').campos('id, nome').ordenar('nome'),
-    dados.de('setores').campos('id, nome, unidade_id, classificacao').ordenar('nome'),
+    dados.de('setores').campos('id, nome, unidade_id, classificacao, ativo').ordenar('nome'),
     dados.de('auditores').campos('id, nome, ativo').ordenar('nome'),
     dados.executar('tipos_auditoria'),
     dados.executar('classificacoes_area'),
@@ -51,7 +51,7 @@ async function iniciar() {
 // Filtros e abas
 // ---------------------------------------------------------------------
 const ABAS = [
-  ['geral', 'Visão geral'], ['setores', 'Notas setoriais'], ['semestres', 'Semestres'], ['auditores', 'Auditores'],
+  ['geral', 'Visão geral'], ['setores', 'Notas setoriais'], ['autoauditorias', 'Autoauditorias'], ['semestres', 'Semestres'], ['auditores', 'Auditores'],
   ['conformidade', 'Conformidade'], ['recorrencia', 'Recorrência'], ['penalizacoes', 'Penalizações'], ['historico', 'Histórico'],
 ];
 
@@ -167,16 +167,17 @@ async function atualizar(silencioso = false) {
   local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
-    const [aud, perg, crono, pen, oc] = await Promise.all([
-      buscarTudo(() => filtrar(dados.de('vw_auditorias').campos('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status'), 'competencia')
+    const [aud, perg, crono, pen, oc, cons] = await Promise.all([
+      buscarTudo(() => filtrar(dados.de('vw_auditorias').campos('id, numero, unidade_id, unidade, setor_id, setor, classificacao, checklist_nome, tipo_auditoria, auditor_id, auditor, responsavel, data_auditoria, competencia, ano, semestre, qtd_conforme, qtd_nao_conforme, qtd_na, nota, penalizacao, nota_final, competencia_status, cronograma_id, origem, identificacao, nota_ajustada'), 'competencia')
         .ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true })),
-      buscarTudo(() => filtrar(dados.de('vw_conformidade_perguntas').campos('unidade_id, unidade, setor_id, setor, classificacao, checklist, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').ordenar('pergunta_id')),
+      buscarTudo(() => filtrar(dados.de('vw_conformidade_perguntas').campos('unidade_id, unidade, setor_id, setor, classificacao, checklist, tipo_auditoria, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').ordenar('pergunta_id')),
       perfil.papel === 'consulta' ? Promise.resolve([])
         : buscarTudo(() => { let q = filtrar(dados.de('vw_cronograma').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao'), 'competencia'); if (el.status.value) q = q.igual('situacao', el.status.value); return q.ordenar('id'); }),
       buscarTudo(() => filtrar(dados.de('vw_penalizacoes').campos('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).ordenar('id')),
       buscarTudo(() => { let q = dados.de('vw_penalizacao_ocorrencias').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('id'); }),
+      buscarTudo(() => { let q = dados.de('vw_consolidacoes').campos('consolidacao_id, nome, unidade_id, unidade, competencia, nota, nota_parcial, situacao, setores_total, setores_com_nota, composicao'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('competencia'); }),
     ]);
-    D = { aud, perg, crono, pen, oc };
+    D = { aud, perg, crono, pen, oc, cons };
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${aud.length} auditoria(s) · ${crono.length} agendamento(s) no filtro.`);
   } catch (e) {
@@ -243,7 +244,7 @@ function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
   const fn = { geral: abaGeral, setores: abaSetores, semestres: abaSemestres, auditores: abaAuditores, conformidade: abaConformidade,
-    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico }[abaAtual];
+    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico, autoauditorias: abaAutoauditorias }[abaAtual];
   trocar(el.conteudo, fn());
 }
 
@@ -297,7 +298,78 @@ function abaGeral() {
       })()) : null,
       cartao('Conformidade', (c + nc) ? grafico('doughnut', {
         labels: ['Conformes', 'Não conformes'], datasets: [{ data: [c, nc], backgroundColor: ['#1E8A5A', '#C2362F'] }],
-      }) : vazio())));
+      }) : vazio())),
+    graficoNcPorItem());
+}
+
+// Itens dos formularios com maior incidencia de NC: somente auditorias oficiais
+// (Auditoria do Mes); respeita unidade, periodo, setor, classificacao e auditor.
+function graficoNcPorItem() {
+  const P = D.perg.filter((x) => x.tipo_auditoria === 'Auditoria do Mês');
+  const itens = [...agrupar(P, 'pergunta_id').values()].map((l) => ({ p: l[0], nc: soma(l, 'qtd_nao_conforme'), c: soma(l, 'qtd_conforme') }))
+    .filter((x) => x.nc > 0).sort((a, b) => b.nc - a.nc || a.p.ordem - b.p.ordem).slice(0, 15);
+  const total = soma(P, 'qtd_nao_conforme');
+  const curto = (t) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
+  return cartao('Itens dos formulários com maior incidência de não conformidades',
+    h('p', { class: 'sutil' }, `Somente auditorias oficiais (Auditoria do Mês) · ${rotuloPeriodo()}. Os 15 itens com mais não conformidades; passe o mouse para ver o texto completo.`),
+    itens.length ? grafico('bar', {
+      labels: itens.map((x) => `${x.p.ordem}. ${curto(x.p.pergunta)}`),
+      datasets: [{ label: 'Não conformidades', data: itens.map((x) => x.nc), backgroundColor: '#C2362F', borderRadius: 5, maxBarThickness: 48 }],
+    }, { plugins: { legend: { display: false }, tooltip: { callbacks: {
+      title: (ctx) => { const x = itens[ctx[0].dataIndex]; return `${x.p.ordem}. ${x.p.pergunta}`; },
+      afterLabel: (ctx) => { const x = itens[ctx.dataIndex]; return [`Seção: ${x.p.secao || '—'} · Formulário: ${x.p.checklist}`, `${fmtPct(total ? x.nc / total : null)} do total de NC · ${fmtPct(x.nc + x.c ? x.nc / (x.nc + x.c) : null)} de NC no item`]; } } } },
+    extra: { scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Não conformidades' } }, x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 40, font: { size: 10 } } } } } }, 420)
+      : vazio('Nenhuma não conformidade em auditorias oficiais no filtro.'),
+    itens.length ? tabela([['Item'], ['Seção'], ['Formulário'], ['Não conformidades', true], ['% do total de NC', true]],
+      itens.map((x) => h('tr', null, h('td', { class: 'texto-longo', 'data-rotulo': 'Item' }, `${x.p.ordem}. ${x.p.pergunta}`), td('Seção', x.p.secao || '—'), td('Formulário', x.p.checklist),
+        td('Não conformidades', String(x.nc), true), td('% do total de NC', fmtPct(total ? x.nc / total : null), true)))) : null);
+}
+
+// ---------------------------------------------------------------------
+// AUTOAUDITORIAS (areas de suporte: obrigacao mensal)
+// ---------------------------------------------------------------------
+function abaAutoauditorias() {
+  const meses = mesesDoPeriodo();
+  const sup = ref.setores.filter((s) => s.ativo !== false && s.classificacao === 'Áreas de Suporte'
+    && (!el.unidade.value || String(s.unidade_id) === el.unidade.value) && (!el.setor.value || String(s.id) === el.setor.value)
+    && (!el.classif.value || el.classif.value === 'Áreas de Suporte'));
+  const auto = D.aud.filter((a) => a.tipo_auditoria === 'Auto Auditoria' && sup.some((s) => s.id === a.setor_id));
+  const ofic = D.aud.filter((a) => a.tipo_auditoria === 'Auditoria do Mês');
+  const feitas = new Set(auto.map((a) => `${a.setor_id}|${a.competencia}`));
+  const previstas = sup.length * meses.length;
+  const cumpridas = sup.reduce((n, s) => n + meses.filter((m) => feitas.has(`${s.id}|${m}`)).length, 0);
+  const nomeU = Object.fromEntries(ref.unidades.map((u) => [u.id, u.nome]));
+  const linhas = sup.map((s) => {
+    const l = auto.filter((a) => a.setor_id === s.id);
+    const o = ofic.filter((a) => a.setor_id === s.id);
+    return { s, n: l.length, meses: meses.filter((m) => feitas.has(`${s.id}|${m}`)).length, ultima: l.map((a) => a.data_auditoria).sort().at(-1),
+      nota: media(l.map((a) => a.nota)), oficial: media(o.map((a) => a.nota_final)), publico: l.filter((a) => a.origem === 'painel_publico').length };
+  }).sort((a, b) => a.meses - b.meses || a.s.nome.localeCompare(b.s.nome));
+  const porMes = meses.map((m) => ({ m, auto: auto.filter((a) => a.competencia === m).length, ofic: ofic.filter((a) => a.competencia === m).length,
+    areas: sup.filter((s) => feitas.has(`${s.id}|${m}`)).length }));
+  const nao = linhas.filter((x) => x.meses < meses.length);
+  return h('div', null,
+    h('p', { class: 'sutil' }, `Autoauditoria mensal obrigatória das áreas de suporte (${sup.length} área(s) no filtro · ${rotuloPeriodo()}). Feita pelo Painel Público ou pelo app. Não substitui a Auditoria do Mês.`),
+    h('div', { class: 'kpis' },
+      kpi('Autoauditorias previstas', String(previstas), 'Áreas de suporte ativas × meses do período'),
+      kpi('Autoauditorias realizadas', String(auto.length), 'Pode haver mais de uma por área no mês'),
+      kpi('Áreas × meses cumpridos', `${cumpridas} de ${previstas}`), kpi('% de cumprimento', fmtPct(previstas ? cumpridas / previstas : null)),
+      kpi('Áreas que realizaram', String(linhas.filter((x) => x.n > 0).length)), kpi('Áreas com pendência', String(nao.length)),
+      kpi('Nota média das autoauditorias', fmtNota(media(auto.map((a) => a.nota)))), kpi('Nota média oficial (mesmas áreas)', fmtNota(media(linhas.map((x) => x.oficial))))),
+    h('div', { class: 'graficos' },
+      cartao('Autoauditorias realizadas × Auditorias do mês', porMes.length ? grafico('bar', { labels: porMes.map((x) => rotuloMes(x.m)), datasets: [
+        { label: 'Autoauditorias realizadas', data: porMes.map((x) => x.auto), backgroundColor: '#D98816', borderRadius: 5 },
+        { label: 'Auditorias do mês realizadas', data: porMes.map((x) => x.ofic), backgroundColor: '#0F234E', borderRadius: 5 }] },
+      { extra: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }) : vazio()),
+      cartao('Cumprimento mensal (áreas de suporte)', porMes.length ? grafico('line', { labels: porMes.map((x) => rotuloMes(x.m)), datasets: [
+        { label: '% cumprimento', data: porMes.map((x) => (sup.length ? (x.areas / sup.length) * 100 : null)), borderColor: '#1E8A5A', backgroundColor: '#1E8A5A', tension: 0.3, formato: 'pct' }] },
+      { extra: { scales: { y: { min: 0, max: 100 } } } }) : vazio())),
+    cartao('Situação por área de suporte', tabela([['Área'], ['Unidade'], ['Meses cumpridos', true], ['Autoauditorias', true], ['Pelo Painel Público', true], ['Última', true], ['Nota média (auto)', true], ['Nota oficial média', true], ['Situação']],
+      linhas.map((x) => h('tr', null, td('Área', x.s.nome), td('Unidade', nomeU[x.s.unidade_id] || ''), td('Meses cumpridos', `${x.meses} de ${meses.length}`, true),
+        td('Autoauditorias', String(x.n), true), td('Pelo Painel Público', String(x.publico), true), td('Última', x.ultima ? fmtData(x.ultima) : '—', true),
+        td('Nota média (auto)', fmtNota(x.nota), true), td('Nota oficial média', fmtNota(x.oficial), true),
+        td('Situação', h('span', { class: `etiqueta ${x.meses >= meses.length ? 'situacao-Concluído' : x.n ? 'situacao-Emandamento' : 'situacao-Nãoauditado'}` },
+          x.meses >= meses.length ? 'Em dia' : x.n ? 'Parcial' : 'Não realizou')))))));
 }
 
 // ---------------------------------------------------------------------
@@ -341,12 +413,24 @@ function abaSetores() {
       anos.size > 1 ? cartao('Evolução anual (nota final média)', grafico('bar', {
         labels: [...anos.keys()].sort(), datasets: [{ label: 'Nota final', data: [...anos.keys()].sort().map((a) => media(anos.get(a).map((x) => x.nota_final))), backgroundColor: '#0F234E', borderRadius: 6 }],
       }, { extra: { scales: { y: { min: 0, max: 10 } } } })) : null),
+    cartaoConsolidacoes(meses),
     cartao('Histórico mensal por setor (nota final; passe o mouse para ver a original)',
       tabela([['Setor'], ['Classificação'], ...meses.map((m) => [rotuloMes(m), true]), ['Média original', true], ['Média final', true]],
         [...porSetor].sort((a, b) => a.unidade.localeCompare(b.unidade) || a.setor.localeCompare(b.setor)).map((x) => h('tr', null,
           td('Setor', variasU ? `${x.setor} · ${x.unidade}` : x.setor), td('Classificação', x.classif),
           meses.map((m) => td(rotuloMes(m), x.mes[m] ? notaSpan(x.mes[m].f, `Original ${fmtNota(x.mes[m].o)}`) : '—', true)),
           td('Média original', fmtNota(x.original), true), td('Média final', notaSpan(x.final), true))), 'matriz')));
+}
+
+function cartaoConsolidacoes(meses) {
+  if (!D.cons.length) return null;
+  const grupos = [...agrupar(D.cons, (x) => `${x.nome} · ${x.unidade}`)];
+  return cartao('Resultados consolidados',
+    h('p', { class: 'sutil' }, 'Departamento Técnico: média aritmética das notas finais (Auditoria do Mês) dos setores que o compõem. Definitiva quando todos os setores têm nota no mês; senão, pendente (com a nota parcial).'),
+    tabela([['Consolidação'], ['Setores'], ...meses.map((m) => [rotuloMes(m), true])], grupos.map(([nome, g]) => h('tr', null, td('Consolidação', nome),
+      td('Setores', g[0].composicao || ''),
+      ...meses.map((m) => { const x = g.find((y) => y.competencia === m); return td(rotuloMes(m), !x ? '—' : x.situacao === 'Definitiva' ? notaSpan(x.nota)
+        : h('span', { class: 'sutil', title: `${x.setores_com_nota} de ${x.setores_total} setores com nota` }, x.nota_parcial !== null ? `pendente (parcial ${fmtNota(x.nota_parcial)})` : 'pendente'), true); })))));
 }
 
 // ---------------------------------------------------------------------
@@ -389,7 +473,7 @@ function abaSemestres() {
 function abaAuditores() {
   if (perfil.papel === 'consulta') return vazio('Indicadores de auditores não estão disponíveis para o acesso de consulta.');
   const nomes = Object.fromEntries(ref.auditores.map((a) => [a.id, a.nome]));
-  const ids = [...new Set([...D.crono.map((c) => c.auditor_id), ...D.aud.map((a) => a.auditor_id)])];
+  const ids = [...new Set([...D.crono.map((c) => c.auditor_id), ...D.aud.map((a) => a.auditor_id)])].filter((x) => x !== null && x !== undefined);
   const linhas = ids.map((id) => {
     const C = D.crono.filter((c) => c.auditor_id === id && c.status !== 'cancelada');
     const A = D.aud.filter((a) => a.auditor_id === id);
@@ -433,24 +517,29 @@ function rotuloPeriodo() {
   if (p.rotulo === 'ano') return `Ano ${el.ano.value}`;
   return `${el.de.value ? f(p.de) : 'início'} a ${el.ate.value ? f(p.ate) : 'hoje'}`;
 }
+// Ranking: so auditorias oficiais (Auditoria do Mes) programadas no cronograma e
+// concluidas; fora autoauditorias, auditorias sem cronograma, pendentes e canceladas.
+// Empates recebem a mesma posicao (ranking denso).
 function auditoriasPorAuditor() {
-  const unicos = [...new Map(D.aud.map((a) => [a.id, a])).values()];
+  const unicos = [...new Map(D.aud.filter((a) => a.tipo_auditoria === 'Auditoria do Mês' && a.cronograma_id && a.auditor_id).map((a) => [a.id, a])).values()];
   const linhas = [...agrupar(unicos, 'auditor_id')].map(([id, l]) => ({
     id, nome: l[0].auditor || '—', total: l.length,
     unidades: [...new Set(l.map((a) => a.unidade))].sort().join(', '),
   })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
+  let pos = 0; let ant = null;
+  for (const x of linhas) { if (x.total !== ant) { pos += 1; ant = x.total; } x.pos = pos; }
   const per = rotuloPeriodo();
   return h('div', null,
-    cartao('Auditorias realizadas por auditor',
-      h('p', { class: 'sutil' }, `Período: ${per}. Conta só auditorias concluídas; não entram agendamentos pendentes nem auditorias canceladas.`),
+    cartao('Ranking de auditorias realizadas por auditor',
+      h('p', { class: 'sutil' }, `Período: ${per}. Conta só auditorias oficiais (Auditoria do Mês) programadas no cronograma e concluídas; não entram autoauditorias, agendamentos pendentes nem auditorias canceladas. Quantidades iguais ocupam a mesma posição.`),
       linhas.length ? grafico('bar', {
-        labels: linhas.map((x) => x.nome),
+        labels: linhas.map((x) => `${x.pos}º ${x.nome}`),
         datasets: [{ label: 'Auditorias realizadas', data: linhas.map((x) => x.total), backgroundColor: linhas.map((_, i) => (i % 2 ? '#D98816' : '#0F234E')), borderRadius: 6, maxBarThickness: 56 }],
       }, { rotulos: true, plugins: { legend: { display: false } },
         extra: { layout: { padding: { top: 22 } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Auditorias' } }, x: { ticks: { autoSkip: false, maxRotation: 50 } } } } },
       Math.max(300, 260 + (linhas.length > 8 ? 40 : 0))) : vazio('Nenhuma auditoria concluída no período.'),
-      tabela([['Auditor'], ['Auditorias realizadas', true], ['Unidade'], ['Período analisado']],
-        linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Auditorias realizadas', String(x.total), true), td('Unidade', x.unidades), td('Período analisado', per))))));
+      tabela([['Posição', true], ['Auditor'], ['Auditorias realizadas', true], ['Unidade'], ['Período analisado']],
+        linhas.map((x) => h('tr', null, td('Posição', `${x.pos}º${linhas.filter((y) => y.pos === x.pos).length > 1 ? ' (empate)' : ''}`, true), td('Auditor', x.nome), td('Auditorias realizadas', String(x.total), true), td('Unidade', x.unidades), td('Período analisado', per))))));
 }
 
 // ---------------------------------------------------------------------

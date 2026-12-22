@@ -419,16 +419,20 @@ const ROTULO_RESULTADO = { C: 'Conforme', NC: 'Não conforme', NA: 'N/A' };
 // ---------------------------------------------------------------------
 // Detalhe de uma auditoria (usado no app, no painel e no admin)
 // ---------------------------------------------------------------------
-export async function mostrarDetalheAuditoria(id) {
+// opcoes.ajustar: true mostra o botao "Ajustar nota" (quem tem Auditorias: Administrar);
+// opcoes.aoAjustar(): chamado depois de um ajuste salvo (para atualizar a tela de origem).
+export async function mostrarDetalheAuditoria(id, opcoes = {}) {
   const corpo = h('div', null, carregando());
-  abrirModal('Detalhe da auditoria', corpo);
-  const [ra, ri, rp] = await Promise.all([
+  const fecharModal = abrirModal('Detalhe da auditoria', corpo);
+  const [ra, ri, rp, rh] = await Promise.all([
     dados.de('auditorias')
-      .campos('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
+      .campos('numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, origem, colaborador_nome, nota_registrada, nota_ajustada, competencia, unidades(nome), setores(nome), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
       .igual('id', id).talvezUm(),
     dados.de('imagens').campos('pergunta_id, caminho, legenda, criado_em').igual('auditoria_id', id).ordenar('criado_em'),
     dados.de('vw_penalizacoes').campos('causas, pontos, nota_minima_regra, classificacao_gatilho, competencia_status').igual('auditoria_id', id),
+    dados.de('vw_historico_notas').campos('id, nota_anterior, nota_nova, nota_final_anterior, nota_final_nova, motivo, mes_fechado, responsavel, criado_em').igual('auditoria_id', id).ordenar('criado_em').ordenar('id'),
   ]);
+  const historico = rh.error ? [] : (rh.data || []);
   const a = ra.data;
   if (ra.error || !a) { trocar(corpo, h('p', null, ra.error ? mensagemErro(ra.error) : 'Auditoria não encontrada.')); return; }
   const imagens = ri.data || [];
@@ -440,10 +444,11 @@ export async function mostrarDetalheAuditoria(id) {
       h('dt', null, 'Nº'), h('dd', null, String(a.numero)),
       h('dt', null, 'Unidade / setor'), h('dd', null, `${a.unidades?.nome ?? '—'} / ${a.setores?.nome ?? '—'}`),
       h('dt', null, 'Data'), h('dd', null, fmtData(a.data_auditoria)),
-      h('dt', null, 'Tipo'), h('dd', null, a.tipo_auditoria),
-      h('dt', null, 'Auditor'), h('dd', null, a.auditores?.nome ?? '—'),
+      h('dt', null, 'Tipo'), h('dd', null, a.origem === 'painel_publico' ? `${a.tipo_auditoria} · feita pelo Painel Público` : a.tipo_auditoria),
+      h('dt', null, a.origem === 'painel_publico' ? 'Feita por' : 'Auditor'), h('dd', null, a.origem === 'painel_publico' ? (a.colaborador_nome || '—') : (a.auditores?.nome ?? '—')),
       h('dt', null, 'Responsável'), h('dd', null, a.responsavel),
-      h('dt', null, 'Nota da auditoria'), h('dd', null, fmtNota(a.nota)),
+      a.nota_ajustada ? [h('dt', null, 'Nota registrada pelo auditor'), h('dd', null, fmtNota(a.nota_registrada))] : null,
+      h('dt', null, a.nota_ajustada ? 'Nota ajustada' : 'Nota da auditoria'), h('dd', null, fmtNota(a.nota), a.nota_ajustada ? h('span', { class: 'etiqueta' }, ' ajustada') : null),
       h('dt', null, 'Penalizações'), h('dd', null, Number(a.penalizacao) ? fmtPontos(a.penalizacao) : 'Nenhuma'),
       h('dt', null, 'Nota final'), h('dd', { class: classeNota(a.nota_final) }, fmtNota(a.nota_final)),
       h('dt', null, 'Respostas'), h('dd', null, `${a.qtd_conforme} conformes · ${a.qtd_nao_conforme} não conformes · ${a.qtd_na} N/A`)),
@@ -451,6 +456,13 @@ export async function mostrarDetalheAuditoria(id) {
       h('ul', null, rp.data.map((p) => h('li', null,
         `−${fmtPontos(p.pontos)}: ${p.classificacao_gatilho.toLowerCase()} abaixo de ${fmtNota(p.nota_minima_regra)} no mês — ${p.causas}`,
         p.competencia_status === 'aberta' ? h('span', { class: 'sutil' }, ' (mês aberto: pode mudar até o fechamento)') : null)))) : null,
+    historico.length ? h('div', { class: 'historico-notas' }, h('h3', null, `Histórico de ajustes da nota (${historico.length})`),
+      h('ol', null, historico.map((x) => h('li', null,
+        h('strong', null, `${fmtNota(x.nota_anterior)} → ${fmtNota(x.nota_nova)}`), ` (nota final ${fmtNota(x.nota_final_anterior)} → ${fmtNota(x.nota_final_nova)})`,
+        h('br'), h('span', { class: 'sutil' }, `${new Date(x.criado_em).toLocaleString('pt-BR')} · ${x.responsavel}${x.mes_fechado ? ' · mês fechado' : ''}`),
+        h('p', { class: 'comentario' }, 'Justificativa: ', x.motivo))))) : null,
+    opcoes.ajustar && a.tipo_auditoria === 'Auditoria do Mês' ? h('div', { class: 'acoes' },
+      h('button', { class: 'botao', onclick: () => { fecharModal(); ajustarNota(id, a, opcoes); } }, 'Ajustar nota')) : null,
     a.observacoes ? h('p', { class: 'comentario' }, 'Observações gerais: ', a.observacoes) : null,
     h('h3', null, `Itens com não conformidade, observação ou foto (${comConteudo.length})`),
     comConteudo.length ? h('ol', { class: 'lista-nc' }, comConteudo.map((r) => h('li', { class: r.resultado === 'NC' ? 'nc' : null },
@@ -459,4 +471,30 @@ export async function mostrarDetalheAuditoria(id) {
       r.observacao ? h('p', { class: 'comentario' }, r.observacao) : null,
       galeria(imagens.filter((im) => im.pergunta_id === r.pergunta_id), urls))))
       : h('p', { class: 'sutil' }, 'Nenhum.'));
+}
+
+// Ajuste de nota com justificativa obrigatoria. A validacao (permissao, faixa,
+// motivo, recalculo da penalizacao e historico) e toda do servidor.
+function ajustarNota(id, a, opcoes) {
+  const nota = h('input', { type: 'number', min: '0', max: '10', step: '0.001', required: true, value: String(a.nota), 'aria-label': 'Nova nota' });
+  const motivo = h('textarea', { required: true, minlength: '10', maxlength: '1000', rows: '4', placeholder: 'Explique o motivo do ajuste (mínimo 10 caracteres)', 'aria-label': 'Justificativa' });
+  const fechar = abrirModal(`Ajustar nota · auditoria nº ${a.numero}`, h('form', {
+    class: 'form-grade',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const b = ev.submitter; if (b) b.disabled = true;
+      const { data, error } = await dados.executar('ajustar_nota_auditoria', { p_auditoria: id, p_nota: Number(nota.value), p_motivo: motivo.value.trim() });
+      if (b) b.disabled = false;
+      if (error) { aviso('Nota não ajustada: ' + mensagemErro(error), 'erro', 8000); return; }
+      const r = Array.isArray(data) ? data[0] : data;
+      aviso(`Nota ajustada para ${fmtNota(r.nota)} (nota final ${fmtNota(r.nota_final)}). O ajuste ficou no histórico.`, 'ok', 6000);
+      fechar();
+      if (opcoes.aoAjustar) opcoes.aoAjustar();
+      mostrarDetalheAuditoria(id, opcoes);
+    },
+  },
+  h('p', null, `${a.setores?.nome ?? ''} · ${a.unidades?.nome ?? ''} · ${fmtData(a.data_auditoria)}. Nota atual ${fmtNota(a.nota)}`, a.nota_ajustada ? ` (registrada pelo auditor: ${fmtNota(a.nota_registrada)})` : '', '.'),
+  h('p', { class: 'sutil' }, 'A nota registrada pelo auditor fica guardada. A penalização coletiva da unidade é recalculada, inclusive em mês fechado, e tudo fica no histórico e no registro de ações.'),
+  h('label', null, 'Nova nota (0 a 10)', nota), h('label', null, 'Justificativa (obrigatória)', motivo),
+  h('div', { class: 'acoes' }, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar ajuste'))));
 }

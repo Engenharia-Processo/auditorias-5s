@@ -1,6 +1,7 @@
 # Ordem de exportacao/importacao (pais antes dos filhos).
 # tabela | chave primaria (ordena e assina) | "semeada" = linha padrao criada pela migration, substituida na importacao
 unidades|id
+niveis_acesso|codigo|semeada
 permissoes|codigo|semeada
 usuarios|id
 usuarios_unidades|usuario_id, unidade_id
@@ -17,6 +18,7 @@ competencias|id
 cronograma|id
 auditorias|id
 respostas|auditoria_id, pergunta_id
+historico_notas|id
 imagens|id
 penalizacao_ocorrencias|id
 penalizacoes|id
@@ -27,4 +29,6 @@ modalidades_premiacao|codigo|semeada
 configuracao_premiacoes|id
 sorteios_premiacao|id
 historico_premiacoes|id
+consolidacoes|id|semeada
+consolidacoes_setores|consolidacao_id, setor_id|semeada
 versoes_sistema|versao|semeada

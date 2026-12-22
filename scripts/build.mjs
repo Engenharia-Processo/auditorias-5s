@@ -70,7 +70,7 @@ rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/js', { recursive: true });
 
 // JavaScript: um arquivo por pagina, minificado
-const entradas = ['auditar', 'painel', 'admin', 'relatorio', 'publico', 'premiacoes'];
+const entradas = ['auditar', 'painel', 'admin', 'relatorio', 'publico', 'premiacoes', 'autoauditoria'];
 const js = await build({
   entryPoints: entradas.map((e) => `web/js/${e}.js`),
   bundle: true,
@@ -104,7 +104,7 @@ const saidaJs = Object.entries(js.metafile.outputs)
   .map(([arq, o]) => [o.entryPoint.split('/').pop(), arq.replace(/^dist\//, '')]);
 const saidaCss = Object.keys(css.metafile.outputs).find((f) => f.endsWith('.css')).replace(/^dist\//, '');
 
-for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html', 'premiacoes.html']) {
+for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html', 'premiacoes.html', 'autoauditoria.html']) {
   let html = readFileSync(`web/${pagina}`, 'utf8');
   for (const [orig, novo] of saidaJs) html = html.replace(`js/${orig}`, novo);
   html = html.replace('css/app.css', saidaCss);

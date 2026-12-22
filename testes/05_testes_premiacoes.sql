@@ -238,7 +238,7 @@ do $$ begin
   if (select count(*) from public.vw_configuracao_premiacoes where unidade_id = 2) <> 1 then raise exception 'FALHA: leitor ve config da sua unidade'; end if;
   begin perform public.atualizar_premiacao((select id from public.vw_premiacoes limit 1), 'aprovar');
         raise exception 'FALHA: leitor validou'; exception when insufficient_privilege then null; end;
-  if public.versao_banco() <> '1.4.0' then raise exception 'FALHA: versao do banco'; end if;
+  if public.versao_banco() <> '1.5.0' then raise exception 'FALHA: versao do banco'; end if;
 end $$;
 reset role;
 set role anon;

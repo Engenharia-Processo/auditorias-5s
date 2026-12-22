@@ -1,0 +1,221 @@
+{
+ "casos": [
+  {
+   "grupo": "1. Botão",
+   "caso": "REALIZAR AUTOAUDITORIA ao lado do Painel Público",
+   "ambiente": "desk",
+   "esperado": "botão visível",
+   "status": "APROVADO",
+   "obs": "botão ao lado de \"Painel público\", sem login"
+  },
+  {
+   "grupo": "2. Acesso",
+   "caso": "Abre sem login nem código",
+   "ambiente": "desk",
+   "esperado": "formulário de identificação",
+   "status": "APROVADO",
+   "obs": "abre sem login"
+  },
+  {
+   "grupo": "3. Setores",
+   "caso": "Só áreas de suporte da unidade",
+   "ambiente": "desk",
+   "esperado": "lista = banco",
+   "status": "APROVADO",
+   "obs": "19 áreas de suporte da Matriz = banco (operacionais e comuns não aparecem)"
+  },
+  {
+   "grupo": "4. Formulário",
+   "caso": "Mesmo formulário da auditoria oficial",
+   "ambiente": "desk",
+   "esperado": "itens = banco",
+   "status": "APROVADO",
+   "obs": "34 itens = formulário oficial do setor; sem fotos"
+  },
+  {
+   "grupo": "5. Validação",
+   "caso": "Não conformidade exige descrição",
+   "ambiente": "desk",
+   "esperado": "bloqueia",
+   "status": "APROVADO",
+   "obs": "NC sem descrição: bloqueado e destacado; nada gravado"
+  },
+  {
+   "grupo": "6-7. Registro e nota",
+   "caso": "Grava tipo, origem, data, mês e nota pela regra oficial",
+   "ambiente": "desk",
+   "esperado": "banco = regra",
+   "status": "APROVADO",
+   "obs": "gravada como Auto Auditoria/Painel Público, mês atual, nota 9,706 = C/(C+NC)×10"
+  },
+  {
+   "grupo": "8-9-11. Painel Público",
+   "caso": "Marcador Autoauditoria, nota provisória e sem dados pessoais",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "TI: farol \"Autoauditoria\", nota provisória 9,706 = banco; nome do colaborador não aparece"
+  },
+  {
+   "grupo": "10. Histórico público",
+   "caso": "Consulta posterior das autoauditorias",
+   "ambiente": "desk",
+   "esperado": "lista = banco",
+   "status": "APROVADO",
+   "obs": "1 autoauditorias da Matriz no mês = banco"
+  },
+  {
+   "grupo": "12-13. Prevalência",
+   "caso": "Auditoria oficial do mês prevalece sem excluir a autoauditoria",
+   "ambiente": "desk",
+   "esperado": "oficial na tela",
+   "status": "APROVADO",
+   "obs": "TI passou a mostrar \"Auditoria oficial do mês\" com nota 9,412; a autoauditoria continua no banco e no histórico"
+  },
+  {
+   "grupo": "14. Gráfico público",
+   "caso": "AUTOAUDITORIAS REALIZADAS X AUDITORIAS DO MÊS",
+   "ambiente": "desk",
+   "esperado": "valores = banco",
+   "status": "APROVADO",
+   "obs": "Matriz: 1 autoauditorias × 10 oficiais programadas = banco (valores nas barras)"
+  },
+  {
+   "grupo": "22. Consolidação pública",
+   "caso": "Departamento Técnico no Painel Público",
+   "ambiente": "desk",
+   "esperado": "cartão visível",
+   "status": "APROVADO",
+   "obs": "Departamento Técnico no Painel Público (meses liberados)"
+  },
+  {
+   "grupo": "15-16. Gestão Autoauditorias",
+   "caso": "Indicadores de autoauditorias",
+   "ambiente": "desk",
+   "esperado": "KPIs = banco",
+   "status": "APROVADO",
+   "obs": "previstas 228, realizadas 22, áreas que realizaram 3: tudo = banco"
+  },
+  {
+   "grupo": "17. Ranking",
+   "caso": "RANKING DE AUDITORIAS REALIZADAS POR AUDITOR só com oficiais programadas e concluídas",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "ranking = banco (Ana Auditora:32|Bruno Auditor:28|Carla Auditora:26|Edison (Administrador):20); 1 oficial(is) sem cronograma e as autoauditorias ficaram de fora"
+  },
+  {
+   "grupo": "18. Empates",
+   "caso": "Empates mostrados na mesma posição",
+   "ambiente": "desk",
+   "esperado": "mesma posição",
+   "status": "APROVADO",
+   "obs": "posições ['1º', '2º', '3º', '4º']: quantidades iguais na mesma posição (ranking denso)"
+  },
+  {
+   "grupo": "19-20. NC por item",
+   "caso": "Gráfico vertical de itens com maior incidência de NC (só oficiais)",
+   "ambiente": "desk",
+   "esperado": "valores = banco",
+   "status": "APROVADO",
+   "obs": "15 itens com mais NC (só oficiais) = banco: [1, 1]…"
+  },
+  {
+   "grupo": "21. Consolidação",
+   "caso": "Departamento Técnico = média dos 4 setores; pendente até todos terem nota",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "nov/26 Definitiva 8,971 = banco; mês atual Pendente (nem todos os 4 setores auditados)"
+  },
+  {
+   "grupo": "32. Filtros",
+   "caso": "Tipo identifica Auto Auditoria x Auditoria do Mês",
+   "ambiente": "desk",
+   "esperado": "filtro funciona",
+   "status": "APROVADO",
+   "obs": "filtro Tipo separa Auto Auditoria e Auditoria do Mês"
+  },
+  {
+   "grupo": "23. Fechamento",
+   "caso": "Auditoria do Fechamento abre em detalhe",
+   "ambiente": "desk",
+   "esperado": "lista = banco; detalhe abre",
+   "status": "APROVADO",
+   "obs": "5 auditorias do mês = banco; clique abre o detalhe com \"Ajustar nota\""
+  },
+  {
+   "grupo": "24. Justificativa",
+   "caso": "Ajuste exige justificativa",
+   "ambiente": "desk",
+   "esperado": "bloqueia",
+   "status": "APROVADO",
+   "obs": "sem justificativa (ou com menos de 10 caracteres) não salva"
+  },
+  {
+   "grupo": "25-26. Ajuste e histórico",
+   "caso": "Nota ajustada, nota original preservada, histórico cronológico",
+   "ambiente": "desk",
+   "esperado": "banco e tela",
+   "status": "APROVADO",
+   "obs": "nota registrada 9,412 preservada; ajustes 9,500 e 9,250 em ordem, com responsável, data e justificativa"
+  },
+  {
+   "grupo": "31. Relatórios",
+   "caso": "Origem e ajuste nos relatórios",
+   "ambiente": "desk",
+   "esperado": "visível",
+   "status": "APROVADO",
+   "obs": "relatório mostra a autoauditoria do Painel Público (com quem fez) e a nota ajustada"
+  },
+  {
+   "grupo": "28. Sem permissão",
+   "caso": "Analista sem \"Auditorias: Administrar\" não ajusta",
+   "ambiente": "desk",
+   "esperado": "recusado",
+   "status": "APROVADO",
+   "obs": "Analista sem permissão: servidor recusa (403)"
+  },
+  {
+   "grupo": "29. Permissão concedida",
+   "caso": "Ajuste por permissão expressamente concedida",
+   "ambiente": "desk",
+   "esperado": "ajusta e registra",
+   "status": "APROVADO",
+   "obs": "Mestre concedeu \"Auditorias: Administrar\"; a Analista ajustou e ficou registrada como responsável"
+  },
+  {
+   "grupo": "33. Celular",
+   "caso": "Autoauditoria no Android",
+   "ambiente": "android",
+   "esperado": "conclui",
+   "status": "APROVADO",
+   "obs": "autoauditoria completa no celular (34 itens), 412px sem rolagem lateral"
+  },
+  {
+   "grupo": "34. Limite",
+   "caso": "Proteção contra envios em massa",
+   "ambiente": "desk",
+   "esperado": "recusa o excesso",
+   "status": "APROVADO",
+   "obs": "o 4º envio do mesmo setor no dia é recusado pelo servidor com mensagem (proteção contra abuso)"
+  },
+  {
+   "grupo": "27. Mês fechado",
+   "caso": "Ajuste em mês fechado recalcula penalização e registra",
+   "ambiente": "desk",
+   "esperado": "recalculado",
+   "status": "APROVADO",
+   "obs": "mês fechado: ajuste registrado e penalização do TI recalculada (0.000 → 1.000)"
+  },
+  {
+   "grupo": "30. Registro de ações",
+   "caso": "Ajustes ficam no registro de ações",
+   "ambiente": "desk",
+   "esperado": "registrado",
+   "status": "APROVADO",
+   "obs": "ajustes no Registro de ações (antes/depois e motivo)"
+  }
+ ],
+ "erros_js": []
+}

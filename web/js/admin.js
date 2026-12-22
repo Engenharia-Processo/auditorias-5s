@@ -927,9 +927,12 @@ async function abaFechamento(unidadeInicial) {
   const gerenciaMesDe = (uid) => perfil.podeUnidade('competencias.editar', uid);
   const filtro = seletorUnidade(unidadeInicial);
   const saida = h('div');
+  const lista = h('div');
+  let mesAberto = null;
   async function desenhar() {
     const uid = Number(filtro.value);
     trocar(saida, carregando());
+    if (mesAberto) listarAuditoriasDoMes(uid, mesAberto);
     const [rc, ro, rcr, rp] = await Promise.all([
       dados.de('competencias').campos('*').igual('unidade_id', uid).ordenar('competencia', { desc: true }).limite(24),
       dados.de('vw_penalizacao_ocorrencias').campos('competencia, setor, nota, nota_minima, areas_penalizadas').igual('unidade_id', uid),
@@ -945,7 +948,9 @@ async function abaFechamento(unidadeInicial) {
         const cr = (rcr.data || []).filter((x) => x.competencia === c.competencia);
         const feitas = (rp.data || []).filter((x) => x.competencia === c.competencia).length;
         return h('tr', null,
-          td('Mês', fmtCompetencia(c.competencia)), td('Auditorias do Mês', String(feitas)),
+          td('Mês', fmtCompetencia(c.competencia)),
+          td('Auditorias do Mês', h('button', { class: 'botao botao-leve', title: 'Ver as auditorias do mês', 'aria-label': `Ver as auditorias de ${fmtCompetencia(c.competencia)}`,
+            onclick: () => { mesAberto = c.competencia; listarAuditoriasDoMes(uid, c.competencia); } }, `${feitas} · ver`)),
           td('Programadas / realizadas', `${cr.length} / ${cr.filter((x) => x.situacao === 'Realizada').length}`),
           td('Áreas abaixo da nota mínima', oc.length ? oc.map((o) => `${o.setor} (${fmtNota(o.nota)})`).join(', ') + ` → ${oc[0].areas_penalizadas} área(s) penalizada(s)` : 'Nenhuma'),
           td('Situação', h('span', { class: `etiqueta ${c.status === 'fechada' ? 'situacao-Realizada' : 'situacao-Pendente'}` }, c.status === 'fechada' ? `Fechado${c.fechada_em ? ' em ' + fmtData(c.fechada_em) : ''}` : 'Aberto')),
@@ -964,6 +969,30 @@ async function abaFechamento(unidadeInicial) {
             } }, 'Reabrir') : null)));
       })));
   }
+  // Auditorias do mes: clicar abre o detalhe; "Ajustar nota" para quem tem Auditorias: Administrar
+  async function listarAuditoriasDoMes(uid, comp) {
+    trocar(lista, carregando());
+    const { data, error } = await dados.de('vw_auditorias')
+      .campos('id, numero, setor, classificacao, tipo_auditoria, identificacao, auditor, data_auditoria, nota, penalizacao, nota_final, nota_registrada, nota_ajustada')
+      .igual('unidade_id', uid).igual('competencia', comp).ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true });
+    if (error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+    const ajusta = perfil.podeUnidade('auditorias.administrar', uid);
+    const abrir = (id) => mostrarDetalheAuditoria(id, { ajustar: ajusta, aoAjustar: desenhar });
+    trocar(lista, h('section', { class: 'cartao' },
+      h('div', { class: 'filtros-topo' }, h('h3', null, `Auditorias de ${fmtCompetencia(comp)} · ${nomeUnidade(uid)} (${data.length})`),
+        h('button', { class: 'botao botao-leve', onclick: () => { mesAberto = null; trocar(lista); } }, 'Fechar lista')),
+      h('p', { class: 'sutil' }, `Clique numa auditoria para ver o detalhe${ajusta ? ' e, se preciso, ajustar a nota (justificativa obrigatória, também em mês fechado)' : ''}.`),
+      data.length ? tabela(['Nº', 'Data', 'Setor', 'Origem', 'Auditor', 'Nota', 'Penalização', 'Nota final', ''],
+        data.map((a) => h('tr', { class: 'clicavel', tabindex: '0', onclick: () => abrir(a.id), onkeydown: (e) => { if (e.key === 'Enter') abrir(a.id); } },
+          td('Nº', String(a.numero)), td('Data', fmtData(a.data_auditoria)), td('Setor', a.setor),
+          td('Origem', a.identificacao || a.tipo_auditoria), td('Auditor', a.auditor || '—'),
+          td('Nota', a.nota_ajustada ? h('span', { title: `Registrada pelo auditor: ${fmtNota(a.nota_registrada)}` }, `${fmtNota(a.nota)} (ajustada)`) : fmtNota(a.nota)),
+          td('Penalização', Number(a.penalizacao) ? `−${fmtNota(a.penalizacao)}` : '—'), td('Nota final', fmtNota(a.nota_final)),
+          td('', h('div', { class: 'acoes' },
+            h('button', { class: 'botao botao-leve', onclick: (e) => { e.stopPropagation(); abrir(a.id); } }, 'Abrir'))))))
+        : h('p', { class: 'sutil' }, 'Nenhuma auditoria neste mês.')));
+    lista.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   async function fecharMes(uid, comp, oc) {
     const publicar = h('input', { type: 'checkbox', checked: true });
     const fechar = abrirModal(`Fechar ${fmtCompetencia(comp)} · ${nomeUnidade(uid)}`, h('div', null,
@@ -978,10 +1007,10 @@ async function abaFechamento(unidadeInicial) {
         desenhar();
       } }, 'Confirmar fechamento')));
   }
-  filtro.addEventListener('change', desenhar);
+  filtro.addEventListener('change', () => { mesAberto = null; trocar(lista); desenhar(); });
   trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Fechamento do mês'),
     h('p', { class: 'sutil' }, 'Enquanto o mês está aberto, a penalização coletiva é recalculada a cada auditoria. Ao fechar, notas e penalizações ficam congeladas. As notas só aparecem no painel público quando liberadas.'),
-    campo('Unidade', filtro), saida));
+    campo('Unidade', filtro), saida), lista);
   desenhar();
 }
 
@@ -1074,7 +1103,7 @@ async function abaAuditorias() {
       ev.preventDefault();
       trocar(res, carregando());
       const { data, error } = await dados.de('auditorias')
-        .campos('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome)')
+        .campos('id, numero, data_auditoria, tipo_auditoria, responsavel, nota, penalizacao, nota_final, cancelada_em, cancelada_por, motivo_cancelamento, unidades(nome), setores(nome), auditores(nome), origem, colaborador_nome, unidade_id')
         .igual('numero', Number(numero.value)).talvezUm();
       if (error || !data) { trocar(res, h('p', { class: 'erro' }, error ? mensagemErro(error) : 'Auditoria não encontrada.')); return; }
       const motivo = h('textarea', { maxlength: '500', rows: '2', required: true, placeholder: 'Motivo do cancelamento' });
@@ -1082,10 +1111,10 @@ async function abaAuditorias() {
         h('dl', { class: 'dados' },
           h('dt', null, 'Nº'), h('dd', null, String(data.numero)),
           h('dt', null, 'Unidade / setor'), h('dd', null, `${data.unidades?.nome} / ${data.setores?.nome}`),
-          h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}`),
-          h('dt', null, 'Auditor'), h('dd', null, data.auditores?.nome ?? '—'),
+          h('dt', null, 'Data / tipo'), h('dd', null, `${fmtData(data.data_auditoria)} · ${data.tipo_auditoria}${data.origem === 'painel_publico' ? ' · Painel Público' : ''}`),
+          h('dt', null, data.origem === 'painel_publico' ? 'Feita por' : 'Auditor'), h('dd', null, data.origem === 'painel_publico' ? (data.colaborador_nome || '—') : (data.auditores?.nome ?? '—')),
           h('dt', null, 'Nota final'), h('dd', null, `${fmtNota(data.nota_final)} (nota ${fmtNota(data.nota)} − ${fmtPontos(data.penalizacao)})`)),
-        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id) }, 'Ver detalhe e fotos'),
+        h('button', { class: 'botao', onclick: () => mostrarDetalheAuditoria(data.id, { ajustar: perfil.podeUnidade('auditorias.administrar', data.unidade_id) }) }, 'Ver detalhe e fotos'),
         data.cancelada_em
           ? h('p', { class: 'erro' }, `Cancelada em ${fmtData(data.cancelada_em)} por ${data.cancelada_por}: ${data.motivo_cancelamento}`)
           : h('form', {

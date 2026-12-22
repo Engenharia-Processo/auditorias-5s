@@ -377,3 +377,16 @@ insert into public.setores (unidade_id, nome, checklist, classificacao) select u
 insert into public.setores (unidade_id, nome, checklist, classificacao) select u.id, 'Retrabalho Depto. Técnico', 'areas_produtivas', 'Áreas Operacionais' from public.unidades u where u.nome = 'Matriz' on conflict (unidade_id, nome) do nothing;
 
 commit;
+
+-- v1.5: Departamento Tecnico (consolidacao dos 4 setores tecnicos), para bancos novos
+-- em que os setores sao criados por esta carga depois das migrations.
+insert into public.consolidacoes (unidade_id, nome)
+select u.id, 'Departamento Técnico' from public.unidades u
+where exists (select 1 from public.setores s where s.unidade_id = u.id
+              and s.nome in ('CQ Depto. Técnico', 'Depto. Técnico Interno', 'Depto. Técnico Externo', 'Retrabalho Depto. Técnico'))
+on conflict do nothing;
+insert into public.consolidacoes_setores (consolidacao_id, setor_id)
+select c.id, s.id from public.consolidacoes c join public.setores s on s.unidade_id = c.unidade_id
+where c.nome = 'Departamento Técnico'
+  and s.nome in ('CQ Depto. Técnico', 'Depto. Técnico Interno', 'Depto. Técnico Externo', 'Retrabalho Depto. Técnico')
+on conflict do nothing;

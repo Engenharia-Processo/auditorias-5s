@@ -253,15 +253,16 @@ def main():
 
         def gestao_auditores():
             aba(pg, 'Auditores'); pg.wait_for_timeout(1200)
-            exigir(pg.get_by_text('Auditorias realizadas por auditor').count() >= 1, 'gráfico')
-            linhas = pg.locator('section:has(h2:text("Auditorias realizadas por auditor")) tbody tr')
-            banco = dict(l.split('|') for l in sql("select au.nome, count(*) from auditorias a join auditores au on au.id=a.auditor_id where a.cancelada_em is null and a.competencia between '2026-04-01' and '2026-06-01' group by 1").splitlines())
+            exigir(pg.get_by_text('Ranking de auditorias realizadas por auditor').count() >= 1, 'gráfico')
+            linhas = pg.locator('section:has(h2:text("Ranking de auditorias realizadas por auditor")) tbody tr')
+            banco = dict(l.split('|') for l in sql("select au.nome, count(*) from auditorias a join auditores au on au.id=a.auditor_id where a.cancelada_em is null and a.tipo_auditoria = 'Auditoria do Mês' and a.cronograma_id is not null and a.competencia between '2026-04-01' and '2026-06-01' group by 1").splitlines())
+            # v1.5: o ranking passou a contar so auditorias oficiais programadas no cronograma (regra aprovada)
             tela = {}
             for i in range(linhas.count()):
                 tds = linhas.nth(i).locator('td')
-                tela[tds.nth(0).inner_text()] = tds.nth(1).inner_text()
+                tela[tds.nth(1).inner_text()] = tds.nth(2).inner_text()
             exigir(tela == banco, f'tela {tela} x banco {banco}')
-            pg.locator('section:has(h2:text("Auditorias realizadas por auditor"))').screenshot(path=os.path.join(PRINTS, '15_gestao_auditorias_por_auditor_desktop.png'))
+            pg.locator('section:has(h2:text("Ranking de auditorias realizadas por auditor"))').screenshot(path=os.path.join(PRINTS, '15_gestao_auditorias_por_auditor_desktop.png'))
             campo(pg, 'Semestre').select_option('2'); pg.wait_for_timeout(1800)
             exigir(campo(pg, 'Trimestre').input_value() == '', 'semestre limpa trimestre')
             campo(pg, 'Trimestre').select_option(''); campo(pg, 'Semestre').select_option(''); pg.wait_for_timeout(1200)

@@ -118,7 +118,7 @@ async function buscarAuditorias() {
   const linhas = [];
   for (let de = 0; de < 10000; de += 200) {
     let q = aplicar(dados.de('auditorias')
-      .campos('id, numero, unidade_id, setor_id, data_auditoria, competencia, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome, classificacao), auditores(nome), respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
+      .campos('id, numero, unidade_id, setor_id, data_auditoria, competencia, tipo_auditoria, responsavel, nota, penalizacao, nota_final, qtd_conforme, qtd_nao_conforme, qtd_na, observacoes, unidades(nome), setores(nome, classificacao), auditores(nome), origem, colaborador_nome, nota_ajustada, nota_registrada, respostas(pergunta_id, resultado, observacao, perguntas(ordem, secao, texto))')
       .nulo('cancelada_em')).ordenar('competencia').ordenar('data_auditoria').ordenar('numero');
     if (el.tipo.value) q = q.igual('tipo_auditoria', el.tipo.value);
     const { data, error } = await q.faixa(de, de + 199);
@@ -145,19 +145,22 @@ async function gerar() {
   try {
     const auds = await buscarAuditorias();
     const ids = auds.map((a) => a.id);
-    const [imagens, penal, ocorr] = await Promise.all([
+    const [imagens, penal, ocorr, cons] = await Promise.all([
       el.fotos.checked ? emLotes(ids, (lote) => dados.de('imagens').campos('auditoria_id, pergunta_id, caminho, legenda, criado_em').em('auditoria_id', lote).ordenar('criado_em')) : Promise.resolve([]),
       emLotes(ids, (lote) => dados.de('vw_penalizacoes').campos('auditoria_id, unidade, competencia, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status').em('auditoria_id', lote)),
       (async () => { const { data, error } = await aplicar(dados.de('vw_penalizacao_ocorrencias').campos('unidade, competencia, setor, nota, nota_minima, areas_penalizadas, competencia_status')); if (error) throw error; return data; })(),
+      (async () => { const p = intervalo(); let q = dados.de('vw_consolidacoes').campos('nome, unidade, unidade_id, competencia, nota, nota_parcial, situacao, setores_total, setores_com_nota, composicao')
+        .maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+        const { data, error } = await q.ordenar('competencia'); return error ? [] : data; })(),
     ]);
     const urls = imagens.length ? await urlsAssinadas(imagens.map((i) => i.caminho), 3600) : {};
-    desenhar(auds, imagens, penal, ocorr, urls);
+    desenhar(auds, imagens, penal, ocorr, urls, cons);
   } catch (e) {
     trocar(el.saida, h('p', { class: 'erro' }, mensagemErro(e)));
   }
 }
 
-function desenhar(auds, imagens, penal, ocorr, urls) {
+function desenhar(auds, imagens, penal, ocorr, urls, cons = []) {
   const p = intervalo();
   const titulo = `Relatório 5S · ${p.titulo}`;
   if (!auds.length) {
@@ -260,6 +263,15 @@ function desenhar(auds, imagens, penal, ocorr, urls) {
         kpi('Fotos', el.fotos.checked ? String(imagens.length) : '—'), kpi('Áreas penalizadas', String(penal.length)))),
     el.periodo.value === 'trimestral' ? resumoUnidades() : null,
     multiMes ? resumoSetores() : null,
+    cons.length ? h('section', { class: 'cartao' }, h('h2', null, 'Resultados consolidados'),
+      h('p', { class: 'sutil' }, 'Departamento Técnico: média das notas finais (Auditoria do Mês) dos setores que o compõem; pendente enquanto algum setor não tiver nota no mês.'),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+        h('thead', null, h('tr', null, ['Consolidação', 'Unidade', 'Mês', 'Setores com nota', 'Situação', 'Nota'].map((t, i) => h('th', { class: i >= 3 && i !== 4 ? 'num' : null }, t)))),
+        h('tbody', null, cons.map((x) => h('tr', null, h('td', { 'data-rotulo': 'Consolidação' }, x.nome), h('td', { 'data-rotulo': 'Unidade' }, x.unidade),
+          h('td', { 'data-rotulo': 'Mês' }, fmtCompetencia(x.competencia)), h('td', { class: 'num', 'data-rotulo': 'Setores com nota' }, `${x.setores_com_nota} de ${x.setores_total}`),
+          h('td', { 'data-rotulo': 'Situação' }, x.situacao),
+          h('td', { class: 'num', 'data-rotulo': 'Nota' }, x.situacao === 'Definitiva' ? h('span', { class: `nota ${classeNota(x.nota)}` }, fmtNota(x.nota))
+            : x.nota_parcial !== null ? `parcial ${fmtNota(x.nota_parcial)}` : '—'))))))) : null,
     blocoPenalizacoes,
     blocos,
     h('p', { class: 'sutil centro' }, `Gerado em ${new Date().toLocaleString('pt-BR')} por ${perfil.nome}.`));
@@ -274,7 +286,7 @@ function blocoAuditoria(a, imgPor, penalizacoes, urls, multiMes) {
     h('div', { class: 'rel-cabecalho' },
       h('div', null,
         h('strong', null, `${multiMes ? fmtCompetencia(a.competencia) + ' · ' : ''}Nº ${a.numero} · ${a.tipo_auditoria}`),
-        h('div', { class: 'sutil' }, `${fmtData(a.data_auditoria)} · Auditor: ${a.auditores?.nome ?? '—'} · Responsável: ${a.responsavel} · ${a.qtd_conforme} C / ${a.qtd_nao_conforme} NC`)),
+        h('div', { class: 'sutil' }, `${fmtData(a.data_auditoria)} · ${a.origem === 'painel_publico' ? `Autoauditoria pelo Painel Público: ${a.colaborador_nome ?? '—'}` : `Auditor: ${a.auditores?.nome ?? '—'}`}${a.nota_ajustada ? ` · Nota ajustada (registrada: ${fmtNota(a.nota_registrada)})` : ''} · Responsável: ${a.responsavel} · ${a.qtd_conforme} C / ${a.qtd_nao_conforme} NC`)),
       h('div', { class: 'rel-notas' },
         Number(a.penalizacao) ? h('span', { class: 'sutil' }, `Original ${fmtNota(a.nota)} − ${fmtPontos(a.penalizacao)}`) : null,
         h('span', { class: `nota ${classeNota(a.nota_final)}` }, fmtNota(a.nota_final)))),

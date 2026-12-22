@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -v ON_ERROR_STOP=1 -q"
-$P -U postgres -c "drop database if exists destino" -c "drop database if exists testes" -c "drop database if exists premiacoes" -c "drop database if exists acessos" -c "drop role if exists dono" \
+$P -U postgres -c "drop database if exists destino" -c "drop database if exists testes" -c "drop database if exists premiacoes" -c "drop database if exists acessos" -c "drop database if exists v15" -c "drop role if exists dono" \
    -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" 2>/dev/null || true
 $P -U postgres -c "create database testes"
 $P -U postgres -d testes -f testes/00_shim_supabase.sql
@@ -33,3 +33,11 @@ for f in supabase/migrations/*.sql supabase/seed.sql; do
   PGOPTIONS="-c role=dono" $P -U postgres -d acessos -f "$f" >/dev/null 2>&1 || { echo "ERRO ao aplicar $f (acessos)"; exit 1; }
 done
 PGOPTIONS="-c role=dono" $P -U postgres -d acessos -f testes/07_testes_permissoes.sql | grep -E '^[0-9]+\.|OK|PASSARAM|FALHA'
+
+# v1.5: autoauditoria publica, consolidacao e ajuste de nota (banco separado e limpo)
+$P -U postgres -c "drop database if exists v15" -c "create database v15"
+psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -q -U postgres -d v15 -f testes/00_shim_supabase.sql >/dev/null 2>&1 || true
+for f in supabase/migrations/*.sql supabase/seed.sql; do
+  PGOPTIONS="-c role=dono" $P -U postgres -d v15 -f "$f" >/dev/null 2>&1 || { echo "ERRO ao aplicar $f (v15)"; exit 1; }
+done
+PGOPTIONS="-c role=dono" $P -U postgres -d v15 -f testes/08_testes_autoauditoria.sql | grep -E '^[0-9]+\.|OK|PASSARAM|FALHA'
