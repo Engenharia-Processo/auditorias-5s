@@ -1,5 +1,18 @@
 # Registro de alterações
 
+## 1.5.0 - Autoauditoria pelo Painel Público, indicadores gerenciais, ajuste de nota e documentação
+
+Publicada junto com a 1.4.0. Telas, cálculos e regras anteriores foram preservados.
+
+- **Realizar autoauditoria:** botão no Painel Público, sem login e sem código. Qualquer colaborador faz a autoauditoria mensal de uma área de suporte com o formulário oficial do setor, sem fotos. Fica como Auto Auditoria, origem Painel Público, com o nome de quem fez (nunca exposto no público). Limites contra abuso: 3 por setor por dia e 30 por unidade por hora.
+- **Prevalência:** a Auditoria oficial do mês prevalece no resultado do setor; a autoauditoria continua guardada. O Painel Público mostra o marcador Autoauditoria ou Auditoria oficial do mês, a nota provisória da autoauditoria e a nova aba Histórico.
+- **Gráficos novos:** Autoauditorias realizadas × Auditorias do mês (Painel Público e Gestão); Itens dos formulários com maior incidência de não conformidades (Gestão > Visão geral, só oficiais).
+- **Gestão > Autoauditorias:** previstas, realizadas, % de cumprimento, áreas que fizeram e que não fizeram, comparação com as oficiais.
+- **Ranking de auditorias realizadas por auditor:** só Auditorias do Mês programadas no cronograma e concluídas; empates na mesma posição.
+- **Departamento Técnico:** média dos 4 setores técnicos da Matriz; pendente até todos terem nota (Gestão, Relatórios e Painel Público).
+- **Fechamento do mês:** lista das auditorias do mês, que abrem em detalhe. **Ajustar nota** com justificativa obrigatória, também em mês fechado (Mestre ou permissão Auditorias: Administrar); a nota registrada fica preservada e cada ajuste entra no histórico e no Registro de ações, com recálculo da penalização.
+- **Documentação:** documentação técnica com regras RN01 a RN15 e manuais do Administrador Mestre, dos Analistas e do Painel Público (docs/DOCUMENTACAO_TECNICA.md e docs/manuais/).
+
 ## 1.4.0 - Administrador Mestre, Analistas, Auditores, Agentes 5S e controle individual de acessos
 
 Telas, cálculos, regras de auditoria, premiações e Painel Público foram preservados.

@@ -1,0 +1,50 @@
+# Manual do Painel Público — Auditorias 5S v1.5
+
+Dec 22, 2026 · @Edison
+
+O Painel Público é aberto a todos os colaboradores, sem login. Nele você acompanha o programa 5S da sua unidade e faz a autoauditoria mensal da sua área de suporte.
+
+## Como acompanhar
+
+Abra o endereço do Painel Público; ele atualiza sozinho a cada 2 minutos. Escolha **Unidade**, **Ano**, **Mês** (ou Trimestre) e **Classificação** nos filtros do topo.
+
+| Aba | O que mostra |
+| --- | --- |
+| Andamento do mês | auditorias previstas e realizadas, setores auditados, gráficos do mês e a tabela de setores com a origem do resultado |
+| Notas setoriais | notas de cada setor no ano, evolução e Departamento Técnico consolidado |
+| Resultados mensais | média geral, comparativo entre unidades e conformidade do mês |
+| Resultados trimestrais | o mesmo por trimestre |
+| Histórico | todas as autoauditorias e auditorias oficiais do período, com data e nota |
+
+A coluna **Origem do resultado** usa um marcador colorido:
+
+- **Auditoria oficial do mês** (azul): o resultado oficial, feito pelo auditor do cronograma. Sempre prevalece.
+- **Autoauditoria** (laranja): feita pelo próprio setor. A nota aparece em itálico, como provisória, até a Auditoria oficial do mês.
+
+As notas oficiais só aparecem depois que a administração libera o resultado do mês; antes disso o painel mostra o andamento e “Aguardando”. O gráfico **Autoauditorias realizadas × Auditorias do mês** compara, por unidade, as autoauditorias feitas com as auditorias oficiais programadas. O painel nunca mostra nomes de pessoas, observações ou fotos.
+
+## Realizar autoauditoria passo a passo
+
+Funciona no computador e no celular, sem login e sem código.
+
+1. No topo do Painel Público, clique em **Realizar autoauditoria** (ao lado de “Painel público”).
+2. Escolha a **Unidade**, o **Setor** (aparecem só as áreas de suporte) e escreva **Seu nome** completo.
+3. Clique em **Abrir o formulário do setor**. É o mesmo formulário da auditoria oficial.
+4. Marque cada item: **Conforme**, **Não conforme** ou **N/A**. O contador no topo mostra quantos faltam.
+5. Em **Não conforme**, descreva o que encontrou na caixa que aparece. Sem descrição, o envio é bloqueado e o item fica destacado.
+6. Se quiser, escreva observações gerais e clique em **Concluir e registrar a autoauditoria**.
+7. A tela mostra a nota, o número da autoauditoria e a contagem de conformes, não conformes e N/A. Clique em **Ver no Painel Público** para conferir o marcador Autoauditoria do seu setor.
+
+A nota segue a mesma regra oficial: conformes ÷ (conformes + não conformes) × 10, sem contar os N/A.
+
+## Regras que o colaborador precisa saber
+
+- A autoauditoria é **mensal e obrigatória** para as áreas de suporte, e pode ser feita em qualquer dia do mês.
+- Ela **não substitui** a Auditoria oficial do mês. Quando a oficial é feita, a nota dela vale no resultado; a autoauditoria continua guardada no Histórico.
+- **Não há envio de fotos** pela autoauditoria pública.
+- Seu nome fica registrado para a administração, mas **não aparece** no Painel Público.
+- Cada setor pode registrar até **3 autoauditorias por dia**; acima disso o sistema recusa para evitar envios repetidos.
+- Depois que o mês é **fechado** pela administração, não entram mais autoauditorias daquele mês.
+- Erros na autoauditoria não são corrigidos depois: se precisar, faça uma nova, que também fica no histórico.
+
+Dúvidas ou problemas: procure o Analista 5S da sua unidade.

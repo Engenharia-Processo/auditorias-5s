@@ -22,6 +22,8 @@ Cada regra aparece com:
 | 12 | Permissões individuais por usuário e unidade (v1.4): Administrador Mestre, Analista, Auditor e Agente 5S; funcionalidade + tipo de acesso + status; público sem login. | RLS + `tem_permissao*`, `pode_*`, `admin_salvar_usuario` | — | testes 1, 2, 10, 18, 19 e 07_testes_permissoes (0 a 14) |
 | 13 | Pergunta já respondida não é editada (cria-se uma nova versão). Registro de ações só para leitura. | `perguntas_protege_historico`, RLS | — | teste 18 |
 
+A partir da v1.5, a tabela completa (RN01 a RN15, com autoauditoria, consolidação, ajuste de nota e ranking) está em `docs/DOCUMENTACAO_TECNICA.md`.
+
 ## Penalização coletiva, passo a passo
 
 Vale para cada unidade, mês e regra vigente. A regra vigente é a classificação que dispara, com a nota mínima e os pontos dela, e a de início mais recente vale.
