@@ -1,5 +1,43 @@
 # Registro de alterações
 
+## 1.3.0 - Premiações, filtro trimestral, acesso individual dos auditores, Painel Público ampliado e Áreas Padrinho
+
+Só acréscimos, mais as restrições de acesso pedidas. Identidade visual, formulários, pontuação, penalização coletiva, cronograma, fotos e relatórios existentes foram preservados.
+
+- **Relatórios:** opção **Trimestral** (1º jan–mar, 2º abr–jun, 3º jul–set, 4º out–dez), com os blocos de resultados por unidade e notas por setor e mês. Fotos, penalizações e impressão em PDF continuam iguais.
+- **Gestão:** filtros **Trimestre** e **Semestre** integrados aos demais (mês, trimestre e semestre se excluem). Novo gráfico vertical **Auditorias realizadas por auditor**: total sobre cada barra e tabela com auditor, quantidade, unidade e período. Conta só auditorias concluídas, sem agendamentos pendentes e sem canceladas.
+- **Premiações** (novo acesso ao lado de Relatórios):
+  - painel com indicadores, filtros, gráficos e tabela de modalidades;
+  - linha do tempo dos 4 trimestres;
+  - Troféu Rotativo: um vencedor por mês e unidade, empate com sorteio eletrônico ou presencial registrado;
+  - histórico com aprovação, pagamento (data), observação, reabertura e exportação para Excel.
+- **Regras de premiação (banco):**
+  - Troféu Rotativo: nota ≥ 8, maior nota vence, empate vai a sorteio;
+  - mensal operacional: R$ 50 para nota 10;
+  - trimestral administrativa: R$ 100 para nota 10 na auditoria oficial do trimestre, sem área comum abaixo de 8 no último mês e com autoauditorias mensais (exigência que pode ser ligada ou desligada);
+  - suporte trimestral: valor e nota parametrizáveis; sem critério definido, fica "Aguardando avaliação";
+  - períodos fechados e premiações validadas nunca são recalculados.
+- **Admin › Premiações:** setores participantes escolhidos livremente por modalidade e unidade (tabela `configuracao_premiacoes`), com vigência e histórico. Nada fica fixo no código.
+- **Acesso individual dos auditores** (perfil Auditor):
+  - vê e realiza só o que está programado para ele, em qualquer unidade (vínculo por ID usuário → auditor);
+  - a Auditoria do Mês exige agendamento dele; a Auto Auditoria continua livre;
+  - auditorias, respostas, fotos e indicadores de outros auditores ficam bloqueados no banco (RLS, funções e gatilhos), não só escondidos;
+  - a tela inicial vira **Minhas auditorias**; sem agendamentos, mostra uma mensagem e o botão do Painel Público.
+- **Painel Público ampliado** (continua sem login e somente leitura):
+  - abas Notas setoriais, Resultados mensais e Resultados trimestrais;
+  - filtros Unidade, Ano, Mês e Trimestre;
+  - notas só dos meses liberados pela administração, como antes.
+- **Áreas Padrinho:** tabela `areas_padrinho` por unidade. Admin › Áreas padrinho permite cadastrar, editar, ativar e desativar, filtrar, pesquisar e ver o histórico. Os auditores consultam as ativas das suas unidades.
+- **Controle de versões:** tabela `versoes_sistema`; Admin › Versões mostra a versão do app, do banco, o ambiente, o código publicado e o histórico.
+- **Mascote Léo 5S:** selo "Programa 5S" tratado (recorte, bordas, resolução), usado nos cabeçalhos das telas.
+- **Banco:** migrations 10 e 11. Tabelas novas: `modalidades_premiacao`, `configuracao_premiacoes`, `historico_premiacoes`, `sorteios_premiacao`, `versoes_sistema`, `areas_padrinho`. Views de gestão recriadas com a restrição do auditor.
+- **Celular e telas médias:** indicadores em R$ não alargam a tela; entre 720 e 1279 px o menu vai para uma segunda linha.
+- **Testes novos:**
+  - `05_testes_premiacoes.sql` (7 grupos);
+  - `06_testes_acesso_auditor.sql` (4 grupos);
+  - homologação de tela da v1.3: 22 casos em desktop e Android, conferidos com o banco;
+  - homologação da v1.2 repetida: 79 aprovados.
+
 ## 1.2.0 - Backup automático mensal e homologação
 
 - **Backup mensal automático** fora do app:

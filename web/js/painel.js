@@ -58,6 +58,8 @@ function montarTela() {
   el.unidade = h('select', null, opt('', 'Todas (consolidado)'), ref.unidades.map((x) => opt(x.id, x.nome)));
   el.ano = h('select', null, Array.from({ length: 6 }, (_, i) => anoAtual - i).map((a) => opt(a, String(a))));
   el.mes = h('select', null, opt('', 'Todos'), MESES_LONGOS.map((m, i) => opt(i + 1, m)));
+  el.tri = h('select', null, opt('', 'Todos'), [1, 2, 3, 4].map((t) => opt(t, `${t}º trimestre (${['jan–mar', 'abr–jun', 'jul–set', 'out–dez'][t - 1]})`)));
+  el.sem = h('select', null, opt('', 'Todos'), opt(1, '1º semestre (jan–jun)'), opt(2, '2º semestre (jul–dez)'));
   el.de = h('input', { type: 'month', 'aria-label': 'Período: de' });
   el.ate = h('input', { type: 'month', 'aria-label': 'Período: até' });
   el.setor = h('select');
@@ -65,11 +67,14 @@ function montarTela() {
   el.auditor = h('select', null, opt('', 'Todos'), ref.auditores.map((x) => opt(x.id, x.ativo ? x.nome : `${x.nome} (inativo)`)));
   el.tipo = h('select', null, opt('', 'Todos'), ref.tipos.map((x) => opt(x, x)));
   el.status = h('select', null, opt('', 'Todos'), ['Realizada', 'Pendente', 'Em andamento', 'Atrasada', 'Cancelada'].map((x) => opt(x, x)));
-  for (const k of ['unidade', 'ano', 'mes', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) if (salvo[k] !== undefined) el[k].value = salvo[k];
+  for (const k of ['unidade', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) if (salvo[k] !== undefined) el[k].value = salvo[k];
   if (!el.ano.value) el.ano.value = String(anoAtual);
   preencherSetores(salvo.setor || '');
 
-  for (const c of [el.ano, el.mes, el.de, el.ate, el.setor, el.auditor, el.tipo, el.status]) c.addEventListener('change', () => atualizar());
+  for (const c of [el.ano, el.de, el.ate, el.setor, el.auditor, el.tipo, el.status]) c.addEventListener('change', () => atualizar());
+  // Mes, trimestre e semestre sao alternativos: escolher um limpa os outros
+  const exclusivo = (atual) => () => { for (const k of ['mes', 'tri', 'sem']) if (el[k] !== atual) el[k].value = ''; atualizar(); };
+  for (const k of ['mes', 'tri', 'sem']) el[k].addEventListener('change', exclusivo(el[k]));
   for (const c of [el.unidade, el.classif]) c.addEventListener('change', () => { preencherSetores(''); atualizar(); });
 
   el.info = h('p', { class: 'sutil' });
@@ -86,7 +91,7 @@ function montarTela() {
     h('details', { class: 'cartao painel-filtros', open: window.matchMedia('(min-width: 720px)').matches },
       h('summary', { class: 'filtros-topo' }, h('h2', null, 'Filtros'), h('span', { class: 'botao botao-leve' }, 'Mostrar / ocultar')),
       h('div', { class: 'filtros' },
-        lbl('Unidade', el.unidade), lbl('Ano', el.ano), lbl('Mês', el.mes), lbl('Período: de', el.de), lbl('até', el.ate),
+        lbl('Unidade', el.unidade), lbl('Ano', el.ano), lbl('Mês', el.mes), lbl('Trimestre', el.tri), lbl('Semestre', el.sem), lbl('Período: de', el.de), lbl('até', el.ate),
         lbl('Setor', el.setor), lbl('Classificação', el.classif), lbl('Auditor', el.auditor), lbl('Tipo', el.tipo), lbl('Status do cronograma', el.status),
         h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: limparFiltros }, 'Limpar filtros')))),
     el.info,
@@ -106,7 +111,7 @@ function preencherSetores(valor) {
 
 function limparFiltros() {
   local.apagar('filtros-gestao');
-  for (const k of ['unidade', 'mes', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) el[k].value = '';
+  for (const k of ['unidade', 'mes', 'tri', 'sem', 'de', 'ate', 'classif', 'auditor', 'tipo', 'status']) el[k].value = '';
   el.ano.value = String(new Date().getFullYear());
   preencherSetores('');
   atualizar();
@@ -119,6 +124,11 @@ function periodo() {
   }
   const a = el.ano.value;
   if (el.mes.value) { const m = String(el.mes.value).padStart(2, '0'); return { de: `${a}-${m}-01`, ate: `${a}-${m}-01`, rotulo: 'mês' }; }
+  if (el.tri.value) {
+    const t = Number(el.tri.value); const p2 = (n) => String(n).padStart(2, '0');
+    return { de: `${a}-${p2((t - 1) * 3 + 1)}-01`, ate: `${a}-${p2((t - 1) * 3 + 3)}-01`, rotulo: 'trimestre' };
+  }
+  if (el.sem.value) return el.sem.value === '1' ? { de: `${a}-01-01`, ate: `${a}-06-01`, rotulo: 'semestre' } : { de: `${a}-07-01`, ate: `${a}-12-01`, rotulo: 'semestre' };
   return { de: `${a}-01-01`, ate: `${a}-12-01`, rotulo: 'ano' };
 }
 
@@ -147,7 +157,7 @@ async function buscarTudo(montar) {
 async function atualizar(silencioso = false) {
   if (carregandoAgora) return;
   carregandoAgora = true;
-  local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
+  local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
     const [aud, perg, crono, pen, oc] = await Promise.all([
@@ -191,13 +201,33 @@ function tabela(cab, linhas, classe = 'responsiva') {
 }
 const td = (r, v, num) => h('td', { 'data-rotulo': r, class: num ? 'num' : null }, v);
 
+// Escreve o valor em cima de cada barra (grafico vertical)
+const rotulosNasBarras = {
+  id: 'rotulosNasBarras',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    ctx.save();
+    ctx.font = `600 12px ${Chart.defaults.font.family}`;
+    ctx.fillStyle = '#0F234E';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    chart.data.datasets.forEach((ds, i) => {
+      chart.getDatasetMeta(i).data.forEach((barra, j) => {
+        const v = ds.data[j];
+        if (v !== null && v !== undefined) ctx.fillText(String(v), barra.x, barra.y - 4);
+      });
+    });
+    ctx.restore();
+  },
+};
+
 function grafico(tipo, dados, opcoes = {}, altura = 280) {
   const canvas = h('canvas', { role: 'img', 'aria-label': opcoes.titulo || 'Gráfico' });
   const caixa = h('div', { class: 'grafico' }, canvas);
   caixa.style.height = `${altura}px`;
   requestAnimationFrame(() => {
     graficos.push(new Chart(canvas, {
-      type: tipo, data: dados,
+      type: tipo, data: dados, plugins: opcoes.rotulos ? [rotulosNasBarras] : [],
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
         plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, ...(opcoes.plugins || {}) },
@@ -382,6 +412,7 @@ function abaAuditores() {
   const top = linhas.slice(0, 8);
   return h('div', null,
     h('p', { class: 'sutil' }, 'Produtividade e cumprimento do cronograma. A nota é do setor auditado, não do auditor, por isso não aparece aqui.'),
+    auditoriasPorAuditor(),
     cartao('Desempenho dos auditores', tabela([['Auditor'], ['Programadas', true], ['Realizadas', true], ['Pendentes', true], ['Atrasadas', true], ['Cumprimento', true],
       ['Total registradas', true], ['Sem agendamento', true], ['Setores', true], ['Unidades', true]],
     linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Programadas', String(x.prog), true), td('Realizadas', String(x.real), true),
@@ -399,6 +430,37 @@ function abaAuditores() {
         datasets: top.map((x, i) => ({ label: x.nome, borderColor: CORES[i % CORES.length], backgroundColor: CORES[i % CORES.length], tension: 0.3,
           data: meses.map((m) => D.aud.filter((a) => a.auditor_id === x.id && a.competencia === m).length) })),
       }, { extra: { scales: { y: { ticks: { precision: 0 }, beginAtZero: true } } } }) : vazio())));
+}
+
+// Auditorias realizadas por auditor: so auditorias concluidas (registradas e nao
+// canceladas), sem agendamentos; cada auditoria conta uma vez, para o auditor que a fez.
+function rotuloPeriodo() {
+  const p = periodo();
+  const f = (c) => fmtCompetencia(c);
+  if (p.rotulo === 'mês') return f(p.de);
+  if (p.rotulo === 'trimestre') return `${el.tri.value}º trimestre/${el.ano.value}`;
+  if (p.rotulo === 'semestre') return `${el.sem.value}º semestre/${el.ano.value}`;
+  if (p.rotulo === 'ano') return `Ano ${el.ano.value}`;
+  return `${el.de.value ? f(p.de) : 'início'} a ${el.ate.value ? f(p.ate) : 'hoje'}`;
+}
+function auditoriasPorAuditor() {
+  const unicos = [...new Map(D.aud.map((a) => [a.id, a])).values()];
+  const linhas = [...agrupar(unicos, 'auditor_id')].map(([id, l]) => ({
+    id, nome: l[0].auditor || '—', total: l.length,
+    unidades: [...new Set(l.map((a) => a.unidade))].sort().join(', '),
+  })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
+  const per = rotuloPeriodo();
+  return h('div', null,
+    cartao('Auditorias realizadas por auditor',
+      h('p', { class: 'sutil' }, `Período: ${per}. Conta só auditorias concluídas; não entram agendamentos pendentes nem auditorias canceladas.`),
+      linhas.length ? grafico('bar', {
+        labels: linhas.map((x) => x.nome),
+        datasets: [{ label: 'Auditorias realizadas', data: linhas.map((x) => x.total), backgroundColor: linhas.map((_, i) => (i % 2 ? '#D98816' : '#0F234E')), borderRadius: 6, maxBarThickness: 56 }],
+      }, { rotulos: true, plugins: { legend: { display: false } },
+        extra: { layout: { padding: { top: 22 } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Auditorias' } }, x: { ticks: { autoSkip: false, maxRotation: 50 } } } } },
+      Math.max(300, 260 + (linhas.length > 8 ? 40 : 0))) : vazio('Nenhuma auditoria concluída no período.'),
+      tabela([['Auditor'], ['Auditorias realizadas', true], ['Unidade'], ['Período analisado']],
+        linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Auditorias realizadas', String(x.total), true), td('Unidade', x.unidades), td('Período analisado', per))))));
 }
 
 // ---------------------------------------------------------------------

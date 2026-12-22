@@ -32,7 +32,7 @@ rm -rf /tmp/homologacao-storage /tmp/homologacao-emails.log
 HOMOLOGACAO_DB="postgresql://postgres@/homolog?host=$H&port=$PH" nohup node testes/homologacao/gateway.mjs > /tmp/homologacao-gateway.log 2>&1 &
 for i in $(seq 1 30); do curl -sf http://127.0.0.1:54321/saude > /dev/null && break; sleep 0.5; done
 ANON=$(node -p "require('./testes/homologacao/.chaves.json').anon")
-BUILD_HOMOLOGACAO_LOCAL=sim DATABASE_URL=http://127.0.0.1:54321 DATABASE_PUBLIC_KEY="$ANON" node scripts/build.mjs
+APP_AMBIENTE=${APP_AMBIENTE:-homologacao} BUILD_HOMOLOGACAO_LOCAL=sim DATABASE_URL=http://127.0.0.1:54321 DATABASE_PUBLIC_KEY="$ANON" node scripts/build.mjs
 nohup node testes/homologacao/servidor_app.mjs dist > /tmp/homologacao-app.log 2>&1 &
 sleep 1
 curl -sf http://127.0.0.1:8080/index.html > /dev/null && echo "Homologacao pronta: app http://127.0.0.1:8080 | replica Supabase http://127.0.0.1:54321"

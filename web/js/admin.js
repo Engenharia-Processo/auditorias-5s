@@ -3,8 +3,9 @@
 import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
   PAPEIS, fmtNota, fmtPontos, fmtData, abrirModal, mostrarDetalheAuditoria,
-  fmtCompetencia, competenciaAtual, classeNota,
+  fmtCompetencia, competenciaAtual, classeNota, fmtMoeda,
 } from './comum.js';
+import { CONFIG } from './config.js';
 
 const raiz = document.getElementById('conteudo');
 let perfil;
@@ -21,12 +22,15 @@ const ABAS = [
   ['auditores', 'Auditores', abaAuditores, false],
   ['setores', 'Setores', abaSetores, false],
   ['areas', 'Áreas comuns', abaAreasComuns, false],
+  ['padrinho', 'Áreas padrinho', abaPadrinho, false],
+  ['premiacoes', 'Premiações', abaPremiacoes, false],
   ['parametros', 'Parâmetros', abaParametros, false],
   ['unidades', 'Unidades', abaUnidades, true],
   ['perguntas', 'Perguntas', abaPerguntas, true],
   ['auditorias', 'Auditorias', abaAuditorias, false],
   ['registro', 'Registro de ações', abaRegistro, false],
   ['backups', 'Backups', abaBackups, true],
+  ['versoes', 'Versões', abaVersoes, false],
 ];
 
 // Unidades que o usuario administra (admin geral: todas; admin local: as suas)
@@ -60,7 +64,10 @@ async function iniciar() {
     trocar(painel, carregando());
     fn().catch((e) => trocar(painel, h('p', { class: 'erro' }, mensagemErro(e))));
   }
-  abrir(ABAS[0][0], ABAS[0][2]);
+  const pelaHash = () => ABAS.find((a) => a[0] === location.hash.slice(1) && (!a[3] || perfil.papel === 'admin'));
+  const inicial = pelaHash() || ABAS[0];
+  abrir(inicial[0], inicial[2]);
+  window.addEventListener('hashchange', () => { const a = pelaHash(); if (a) abrir(a[0], a[2]); });
   if (perfil.papel === 'admin_local') aviso(`Você administra: ${unidadesAdm().map((u) => u.nome).join(', ')}.`, 'info');
 }
 
@@ -830,7 +837,8 @@ async function abaRegistro() {
   if (r.error) throw r.error;
   const nomes = Object.fromEntries((u.data || []).map((x) => [x.id, x.nome]));
   const ROTULOS = { unidades: 'Unidade', setores: 'Setor', areas_comuns: 'Área comum', auditores: 'Auditor', usuarios: 'Usuário',
-    usuarios_unidades: 'Unidades do usuário', perguntas: 'Pergunta', auditorias: 'Auditoria' };
+    usuarios_unidades: 'Unidades do usuário', perguntas: 'Pergunta', auditorias: 'Auditoria', areas_padrinho: 'Área padrinho',
+    configuracao_premiacoes: 'Participação em premiação', historico_premiacoes: 'Premiação', sorteios_premiacao: 'Sorteio do troféu' };
   trocar(painel, h('section', { class: 'cartao' }, h('h2', null, 'Últimas 300 ações'),
     h('p', { class: 'sutil' }, 'Entradas no sistema, auditorias registradas e canceladas, e toda inclusão ou alteração de cadastro. Este registro não pode ser alterado.'),
     tabela(['Data', 'Quem', 'Ação', 'Cadastro', 'Registro'], r.data.map((x) => h('tr', null,
@@ -943,4 +951,222 @@ async function abaBackups() {
     h('section', { class: 'cartao' },
       h('div', { class: 'linha-titulo' }, h('h2', null, 'Histórico de backups'), filtro),
       corpoHist));
+}
+
+// ---------------------------------------------------------------------
+// AREAS PADRINHO (cadastro por unidade; auditores consultam as ativas)
+// ---------------------------------------------------------------------
+async function abaPadrinho(unidadeInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const busca = h('input', { type: 'search', placeholder: 'Pesquisar pelo nome...', 'aria-label': 'Pesquisar área padrinho' });
+  const lista = h('div');
+  let registros = [];
+  let setores = [];
+  async function carregar() {
+    const uid = Number(filtro.value);
+    const [r, s] = await Promise.all([
+      dados.de('vw_areas_padrinho').campos('*').igual('unidade_id', uid).ordenar('nome'),
+      dados.de('setores').campos('id, nome, classificacao, ativo').igual('unidade_id', uid).ordenar('nome'),
+    ]);
+    if (r.error || s.error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(r.error || s.error))); return; }
+    registros = r.data; setores = s.data;
+    desenhar();
+  }
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function desenhar() {
+    const l = registros.filter((x) => norm(x.nome).includes(norm(busca.value)));
+    trocar(lista, tabela(['Área padrinho', 'Setor correspondente', 'Descrição', 'Responsável', 'Situação', 'Cadastro', 'Última atualização', ''], l.map((x) => h('tr', null,
+      td('Área padrinho', h('strong', null, x.nome)), td('Setor correspondente', x.setor || '—'), td('Descrição', x.descricao || '—'), td('Responsável', x.responsavel || '—'),
+      td('Situação', situacao(x.ativo, 'a')), td('Cadastro', fmtData(x.criado_em)), td('Última atualização', fmtData(x.atualizado_em)),
+      td('', h('div', { class: 'acoes-linha' },
+        h('button', { class: 'botao botao-leve', onclick: () => formPadrinho(x, Number(filtro.value), setores, carregar) }, 'Editar'),
+        h('button', { class: 'botao botao-leve', onclick: () => historicoRegistro('areas_padrinho', x.id, x.nome) }, 'Histórico')))))));
+  }
+  filtro.addEventListener('change', carregar);
+  busca.addEventListener('input', desenhar);
+  trocar(painel, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Áreas padrinho'),
+      h('button', { class: 'botao botao-primario', onclick: () => formPadrinho(null, Number(filtro.value), setores, carregar) }, '+ Nova área padrinho')),
+    h('p', { class: 'sutil' }, 'Cadastro independente por unidade. Os auditores consultam as áreas ativas das suas unidades na tela Auditar. Toda alteração fica no Registro de ações.'),
+    h('div', { class: 'linha-form' }, campo('Unidade', filtro), campo('Pesquisar', busca)), lista));
+  carregar();
+}
+
+function formPadrinho(x, uid, setores, depois) {
+  const nome = h('input', { type: 'text', required: true, minlength: '2', maxlength: '120', value: x?.nome || '' });
+  const setor = h('select', null, h('option', { value: '' }, '— Sem setor correspondente —'),
+    setores.filter((s) => s.ativo || s.id === x?.setor_id).map((s) => h('option', { value: s.id, selected: s.id === x?.setor_id }, `${s.nome} · ${s.classificacao}`)));
+  const desc = h('textarea', { rows: '3', maxlength: '1000' }, x?.descricao || '');
+  const resp = h('input', { type: 'text', maxlength: '120', value: x?.responsavel || '' });
+  const ativo = h('input', { type: 'checkbox', checked: x ? x.ativo : true });
+  const fechar = abrirModal(x ? `Editar · ${x.nome}` : `Nova área padrinho · ${nomeUnidade(uid)}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const reg = { nome: nome.value, setor_id: setor.value ? Number(setor.value) : null, descricao: desc.value || null, responsavel: resp.value || null, ativo: ativo.checked };
+      const { error } = x ? await dados.de('areas_padrinho').atualizar(reg).igual('id', x.id) : await dados.de('areas_padrinho').inserir({ ...reg, unidade_id: uid });
+      if (error) { aviso(/duplicate|unique/i.test(error.message || '') ? 'Já existe uma área padrinho com este nome nesta unidade.' : mensagemErro(error), 'erro', 7000); return; }
+      aviso('Área padrinho salva.', 'ok');
+      fechar();
+      depois();
+    },
+  }, campo('Nome da área padrinho', nome), campo('Setor correspondente (opcional)', setor), campo('Descrição', desc), campo('Responsável (opcional)', resp),
+  h('div', { class: 'checks' }, h('label', null, ativo, 'Ativa (aparece para os auditores)')),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// Historico de alteracoes de um cadastro (Registro de acoes)
+async function historicoRegistro(tabelaNome, id, titulo) {
+  const corpo = h('div', null, carregando());
+  abrirModal(`Histórico · ${titulo}`, corpo);
+  const [r, u] = await Promise.all([
+    dados.de('registro_acoes').campos('acao, usuario_id, detalhes, criado_em').igual('tabela', tabelaNome).igual('registro_id', String(id)).ordenar('criado_em', { desc: true }).limite(100),
+    dados.executar('admin_listar_usuarios'),
+  ]);
+  if (r.error) { trocar(corpo, h('p', { class: 'erro' }, mensagemErro(r.error))); return; }
+  const nomes = Object.fromEntries((u.data || []).map((x) => [x.id, x.nome]));
+  const OCULTOS = ['id', 'criado_em', 'atualizado_em', 'criado_por'];
+  trocar(corpo, r.data.length ? h('ul', { class: 'lista-historico' }, r.data.map((x) => h('li', null,
+    h('strong', null, `${fmtData(x.criado_em)} · ${x.acao}`), ` por ${nomes[x.usuario_id] || 'Sistema'}`,
+    x.detalhes ? h('div', { class: 'sutil' }, Object.entries(x.detalhes).filter(([k]) => !OCULTOS.includes(k)).map(([k, v]) => `${k}: ${v === null ? '—' : v}`).join(' · ')) : null)))
+    : h('p', { class: 'vazio' }, 'Nenhuma alteração registrada.'));
+}
+
+// ---------------------------------------------------------------------
+// PREMIACOES: setores participantes de cada modalidade, por unidade
+// ---------------------------------------------------------------------
+async function abaPremiacoes(unidadeInicial) {
+  const filtro = seletorUnidade(unidadeInicial);
+  const lista = h('div');
+  let modalidades = []; let setores = [];
+  async function carregar() {
+    const uid = Number(filtro.value);
+    const [m, s, c] = await Promise.all([
+      dados.de('modalidades_premiacao').campos('*').ordenar('ordem'),
+      dados.de('setores').campos('id, nome, classificacao, checklist, ativo').igual('unidade_id', uid).ordenar('nome'),
+      dados.de('vw_configuracao_premiacoes').campos('*').igual('unidade_id', uid).ordenar('setor'),
+    ]);
+    for (const r of [m, s, c]) if (r.error) { trocar(lista, h('p', { class: 'erro' }, mensagemErro(r.error))); return; }
+    modalidades = m.data; setores = s.data;
+    const vigencia = (x) => `${fmtCompetencia(x.vigencia_inicio)} → ${x.vigencia_fim ? fmtCompetencia(x.vigencia_fim) : 'atual'}`;
+    trocar(lista, modalidades.map((mo) => {
+      const l = c.data.filter((x) => x.modalidade === mo.codigo);
+      return h('section', { class: 'cartao' },
+        h('div', { class: 'filtros-topo' }, h('div', null, h('h3', null, mo.nome),
+          h('p', { class: 'sutil' }, `${mo.periodicidade === 'mensal' ? 'Mensal' : 'Trimestral'} · ${mo.tipo_premio === 'trofeu' ? 'premiação não financeira' : mo.valor_padrao === null ? 'valor parametrizável' : fmtMoeda(mo.valor_padrao)} · ${l.filter((x) => x.vigente).length} participante(s) vigente(s)`)),
+        h('div', { class: 'acoes' },
+          h('button', { class: 'botao', onclick: () => incluirVarios(mo, uid, setores, l, carregar) }, 'Incluir setores'),
+          h('button', { class: 'botao botao-leve', onclick: () => formParticipacao(null, mo, uid, setores, carregar) }, '+ Um setor'))),
+        h('p', { class: 'sutil' }, mo.descricao),
+        tabela(['Setor', 'Classificação', mo.tipo_premio === 'trofeu' ? null : 'Valor', mo.rotulo_nota_minima, mo.rotulo_nota_exigida,
+          mo.codigo === 'administrativa_trimestral' ? 'Autoauditorias mensais' : null, 'Vigência', 'Situação', ''].filter(Boolean),
+        l.map((x) => h('tr', null, td('Setor', h('strong', null, x.setor)), td('Classificação', x.classificacao_atual),
+          mo.tipo_premio === 'trofeu' ? null : td('Valor', x.valor === null ? 'A definir' : fmtMoeda(x.valor)),
+          mo.rotulo_nota_minima ? td(mo.rotulo_nota_minima, fmtNota(x.nota_minima)) : null,
+          mo.rotulo_nota_exigida ? td(mo.rotulo_nota_exigida, x.nota_exigida === null ? 'A definir' : fmtNota(x.nota_exigida)) : null,
+          mo.codigo === 'administrativa_trimestral' ? td('Autoauditorias mensais', x.exige_autoauditorias ? 'Exigidas' : 'Não exigidas') : null,
+          td('Vigência', vigencia(x)), td('Situação', x.ativo ? (x.vigente ? situacao(true, 'a') : h('span', { class: 'etiqueta inativo' }, 'Fora da vigência')) : situacao(false, 'a')),
+          td('', h('div', { class: 'acoes-linha' },
+            h('button', { class: 'botao botao-leve', onclick: () => formParticipacao(x, mo, uid, setores, carregar) }, 'Editar'),
+            h('button', { class: 'botao botao-leve', onclick: () => historicoRegistro('configuracao_premiacoes', x.id, `${x.setor} · ${mo.nome}`) }, 'Histórico')))))));
+    }));
+  }
+  filtro.addEventListener('change', carregar);
+  trocar(painel, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Premiações · setores participantes'), h('a', { class: 'botao botao-leve', href: 'premiacoes.html' }, 'Abrir painel de premiações')),
+    h('p', { class: 'sutil' }, 'Escolha livremente quais setores participam de cada modalidade, por unidade. Mudanças valem para os períodos abertos; meses e trimestres já fechados e premiações validadas não mudam. Para retirar um setor a partir de um mês, preencha "Participa até".'),
+    campo('Unidade', filtro)), lista);
+  carregar();
+}
+
+function incluirVarios(mo, uid, setores, atuais, depois) {
+  const ja = new Set(atuais.filter((x) => x.ativo && !x.vigencia_fim).map((x) => x.setor_id));
+  const classif = h('select', null, h('option', { value: '' }, 'Todas'), [...new Set(setores.map((s) => s.classificacao))].map((c) => h('option', { value: c }, c)));
+  const caixas = h('div', { class: 'checks coluna' });
+  const inicio = h('input', { type: 'month', required: true, value: competenciaAtual().slice(0, 7) });
+  const desenhar = () => trocar(caixas, setores.filter((s) => s.ativo && !ja.has(s.id) && (!classif.value || s.classificacao === classif.value))
+    .map((s) => h('label', null, h('input', { type: 'checkbox', value: s.id }), `${s.nome} · ${s.classificacao}`)));
+  classif.addEventListener('change', desenhar);
+  desenhar();
+  const fechar = abrirModal(`Incluir setores · ${mo.nome}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const ids = [...caixas.querySelectorAll('input:checked')].map((c) => Number(c.value));
+      if (!ids.length) { aviso('Marque ao menos um setor.', 'alerta'); return; }
+      const { error } = await dados.de('configuracao_premiacoes').inserir(ids.map((id) => ({ unidade_id: uid, setor_id: id, modalidade: mo.codigo, vigencia_inicio: `${inicio.value}-01` })));
+      if (error) { aviso(mensagemErro(error), 'erro', 7000); return; }
+      aviso(`${ids.length} setor(es) incluído(s).`, 'ok');
+      fechar(); depois();
+    },
+  }, h('div', { class: 'linha-form' }, campo('Classificação', classif), campo('Participa a partir de', inicio)),
+  h('div', { class: 'acoes' }, h('button', { class: 'botao botao-leve', type: 'button', onclick: () => { for (const c of caixas.querySelectorAll('input')) c.checked = true; } }, 'Marcar todos'),
+    h('button', { class: 'botao botao-leve', type: 'button', onclick: () => { for (const c of caixas.querySelectorAll('input')) c.checked = false; } }, 'Desmarcar')),
+  caixas,
+  h('p', { class: 'sutil' }, mo.periodicidade === 'trimestral' ? 'Modalidade trimestral: a participação começa no primeiro mês do trimestre escolhido.' : 'Valores e notas usam o padrão da modalidade; ajuste depois em Editar, se precisar.'),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Incluir')));
+}
+
+function formParticipacao(x, mo, uid, setores, depois) {
+  const setor = h('select', { required: true, disabled: !!x }, setores.filter((s) => s.ativo || s.id === x?.setor_id).map((s) => h('option', { value: s.id, selected: s.id === x?.setor_id }, `${s.nome} · ${s.classificacao}`)));
+  const valor = h('input', { type: 'number', min: '0', step: '0.01', value: x ? x.valor ?? '' : mo.valor_padrao ?? '', placeholder: 'A definir' });
+  const minima = h('input', { type: 'number', min: '0', max: '10', step: '0.001', value: x ? x.nota_minima ?? '' : mo.nota_minima_padrao ?? '' });
+  const exigida = h('input', { type: 'number', min: '0', max: '10', step: '0.001', value: x ? x.nota_exigida ?? '' : mo.nota_exigida_padrao ?? '', placeholder: 'A definir' });
+  const auto = h('input', { type: 'checkbox', checked: x ? x.exige_autoauditorias : mo.exige_autoauditorias_padrao });
+  const inicio = h('input', { type: 'month', required: true, value: (x?.vigencia_inicio || competenciaAtual()).slice(0, 7) });
+  const fim = h('input', { type: 'month', value: x?.vigencia_fim ? x.vigencia_fim.slice(0, 7) : '' });
+  const ativo = h('input', { type: 'checkbox', checked: x ? x.ativo : true });
+  const mod = h('select', { disabled: !x }, h('option', { value: mo.codigo }, mo.nome));
+  const num = (i) => (i.value === '' ? null : Number(i.value));
+  const fechar = abrirModal(x ? `Editar participação · ${x.setor}` : `Novo participante · ${mo.nome}`, h('form', {
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const reg = { valor: mo.tipo_premio === 'trofeu' ? null : num(valor), nota_minima: mo.rotulo_nota_minima ? num(minima) : null, nota_exigida: mo.rotulo_nota_exigida ? num(exigida) : null,
+        exige_autoauditorias: mo.codigo === 'administrativa_trimestral' ? auto.checked : false, vigencia_inicio: `${inicio.value}-01`, vigencia_fim: fim.value ? `${fim.value}-01` : null, ativo: ativo.checked };
+      const { error } = x ? await dados.de('configuracao_premiacoes').atualizar(reg).igual('id', x.id)
+        : await dados.de('configuracao_premiacoes').inserir({ ...reg, unidade_id: uid, setor_id: Number(setor.value), modalidade: mo.codigo });
+      if (error) { aviso(/duplicate|unique/i.test(error.message || '') ? 'Este setor já participa desta modalidade.' : mensagemErro(error), 'erro', 7000); return; }
+      aviso('Participação salva. Os períodos abertos serão recalculados na próxima apuração.', 'ok');
+      fechar(); depois();
+    },
+  }, campo('Setor', setor), x ? campo('Modalidade', mod) : null,
+  h('div', { class: 'linha-form' },
+    mo.tipo_premio === 'trofeu' ? null : campo('Valor (R$)', valor),
+    mo.rotulo_nota_minima ? campo(mo.rotulo_nota_minima, minima) : null,
+    mo.rotulo_nota_exigida ? campo(mo.rotulo_nota_exigida, exigida) : null,
+    campo('Participa a partir de', inicio), campo('Participa até (opcional)', fim)),
+  h('div', { class: 'checks' },
+    mo.codigo === 'administrativa_trimestral' ? h('label', null, auto, 'Exigir as autoauditorias mensais (Auto Auditoria em cada mês do trimestre)') : null,
+    h('label', null, ativo, 'Participação ativa')),
+  mo.codigo === 'suporte_trimestral' ? h('p', { class: 'sutil' }, 'Regra das áreas de suporte a confirmar: enquanto a nota exigida estiver em branco, a apuração fica "Aguardando avaliação".') : null,
+  h('p', { class: 'sutil' }, 'Para trocar a modalidade de um setor, preencha "Participa até" aqui e inclua o setor na outra modalidade. O histórico é preservado.'),
+  h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Salvar')));
+}
+
+// ---------------------------------------------------------------------
+// VERSOES: versao do app publicado x versao do banco + historico
+// ---------------------------------------------------------------------
+async function abaVersoes() {
+  const [v, b] = await Promise.all([
+    dados.de('versoes_sistema').campos('*').ordenar('lancada_em', { desc: true }).ordenar('versao', { desc: true }),
+    dados.executar('versao_banco'),
+  ]);
+  if (v.error) throw v.error;
+  const banco = b.data;
+  const ok = banco === CONFIG.VERSAO;
+  const ambiente = { producao: 'Produção', homologacao: 'Homologação', local: 'Local (desenvolvimento)' }[CONFIG.AMBIENTE] || CONFIG.AMBIENTE;
+  trocar(painel,
+    h('section', { class: 'cartao' }, h('h2', null, 'Controle de versões'),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Versão do aplicativo'), h('div', { class: 'valor' }, CONFIG.VERSAO)),
+        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Versão do banco de dados'), h('div', { class: 'valor' }, banco || '—')),
+        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Ambiente'), h('div', { class: 'valor' }, ambiente)),
+        h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, 'Código publicado'), h('div', { class: 'valor' }, CONFIG.COMMIT || '—'))),
+      h('p', { class: ok ? 'aviso-backup positivo' : 'aviso-backup negativo' }, ok
+        ? 'Aplicativo e banco de dados estão na mesma versão.'
+        : `Atenção: o aplicativo está na versão ${CONFIG.VERSAO} e o banco na ${banco || 'desconhecida'}. Aplique as migrations pendentes antes de usar as funções novas.`),
+      h('p', { class: 'sutil' }, CONFIG.BUILD ? `Publicado em ${new Date(CONFIG.BUILD).toLocaleString('pt-BR')}.` : 'Rodando sem build (desenvolvimento).',
+        ' O código fica no GitHub (cada versão estável tem uma tag) e o histórico completo das mudanças está no arquivo CHANGELOG.md do projeto.')),
+    h('section', { class: 'cartao' }, h('h2', null, 'Histórico de versões'),
+      tabela(['Versão', 'Data', 'O que mudou', 'Migration do banco', 'Aplicada neste ambiente'], v.data.map((x) => h('tr', { class: x.versao === banco ? 'destaque' : null },
+        td('Versão', h('strong', null, x.versao)), td('Data', fmtData(x.lancada_em)), h('td', { class: 'texto-longo', 'data-rotulo': 'O que mudou' }, x.descricao),
+        td('Migration do banco', x.migration || '—'), td('Aplicada neste ambiente', fmtData(x.registrada_em)))))));
 }

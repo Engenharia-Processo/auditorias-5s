@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -v ON_ERROR_STOP=1 -q"
-$P -U postgres -c "drop database if exists destino" -c "drop database if exists testes" -c "drop role if exists dono" \
+$P -U postgres -c "drop database if exists destino" -c "drop database if exists testes" -c "drop database if exists premiacoes" -c "drop role if exists dono" \
    -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" 2>/dev/null || true
 $P -U postgres -c "create database testes"
 $P -U postgres -d testes -f testes/00_shim_supabase.sql
@@ -16,3 +16,12 @@ PGOPTIONS="-c role=dono" $P -U postgres -d testes -f testes/01_testes_seguranca.
 # Cenarios aleatorios + equivalencia entre o banco e as regras de referencia
 $P -U postgres -d testes -At -f testes/02_cenarios_aleatorios.sql | tail -1
 PGHOST=${PGHOST:-/tmp} PGPORT=${PGPORT:-5433} node testes/regras/equivalencia_banco.mjs
+
+# Premiacoes (banco separado e limpo)
+$P -U postgres -c "drop database if exists premiacoes" -c "create database premiacoes"
+for f in testes/00_shim_supabase.sql; do $P -U postgres -d premiacoes -f "$f" >/dev/null 2>&1 || psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5433} -q -U postgres -d premiacoes -f "$f" >/dev/null 2>&1 || true; done
+for f in supabase/migrations/*.sql supabase/seed.sql; do
+  PGOPTIONS="-c role=dono" $P -U postgres -d premiacoes -f "$f" >/dev/null 2>&1 || { echo "ERRO ao aplicar $f (premiacoes)"; exit 1; }
+done
+PGOPTIONS="-c role=dono" $P -U postgres -d premiacoes -f testes/05_testes_premiacoes.sql | grep -E '^[0-9]\.|OK|PASSARAM|FALHA'
+PGOPTIONS="-c role=dono" $P -U postgres -d premiacoes -f testes/06_testes_acesso_auditor.sql | grep -E '^[0-9]+\.|OK|PASSARAM|FALHA'

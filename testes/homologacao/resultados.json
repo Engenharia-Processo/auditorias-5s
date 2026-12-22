@@ -228,7 +228,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -239,7 +239,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -250,7 +250,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -261,7 +261,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -272,7 +272,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -283,7 +283,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Regras de pontuação",
@@ -294,7 +294,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Integração e consistência",
@@ -305,18 +305,18 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
     "funcionalidade": "Auditor só vê as próprias unidades",
     "ambiente": "API do app (supabase-js) + banco real",
     "esperado": "somente Matriz e Homologação",
-    "obtido": "unidades visíveis: 1, 4",
+    "obtido": "unidades visíveis: 4",
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -327,7 +327,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -338,7 +338,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -349,7 +349,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -360,7 +360,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -371,7 +371,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -382,7 +382,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -393,7 +393,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -404,7 +404,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -415,7 +415,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -426,7 +426,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -437,7 +437,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -448,7 +448,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -459,7 +459,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -470,7 +470,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -481,7 +481,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -492,7 +492,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -503,7 +503,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -514,7 +514,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -525,7 +525,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -536,7 +536,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -547,7 +547,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -558,7 +558,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Segurança",
@@ -569,7 +569,7 @@
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
-    "data": "2026-12-21"
+    "data": "2026-12-22"
   },
   {
     "modulo": "Painel administrativo",
@@ -664,7 +664,7 @@
     "funcionalidade": "Execução agendada, arquivos, validação, armazenamento externo e restauração em servidor separado",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": ".dump, .sql e .zip gerados, conferidos, restaurados com registros e fotos idênticos",
-    "obtido": "agendado (devido=true); concluído; restauração: estrutura e dados restaurados sem erro; 19 tabelas e 1518 registros identicos (checksum); 36 chaves estrangeiras integras; 4 fotografias recuperadas e vinculada",
+    "obtido": "agendado (devido=true); concluído; restauração: estrutura e dados restaurados sem erro; 25 tabelas e 1526 registros identicos (checksum); 53 chaves estrangeiras integras; 4 fotografias recuperadas e vinculada",
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
@@ -697,7 +697,7 @@
     "funcionalidade": "Administrador da unidade: só suas unidades e funções permitidas",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": "sem Unidades/Perguntas/Backups; só a unidade dele",
-    "obtido": "abas: Cronograma, Fechamento do mês, Usuários, Auditores, Setores, Áreas comuns, Parâmetros, Auditorias, Registro de ações; unidades: ['Unidade de Homologação']",
+    "obtido": "abas: Cronograma, Fechamento do mês, Usuários, Auditores, Setores, Áreas comuns, Áreas padrinho, Premiações, Parâmetros, Auditorias, Registro de ações, Versões; unidades: ['Unidade de Homologação']",
     "status": "APROVADO",
     "erros": "",
     "correcoes": "",
@@ -738,7 +738,7 @@
   },
   {
     "modulo": "Compatibilidade",
-    "funcionalidade": "Resolução 1920×1080: 5 telas sem cortes nem rolagem lateral",
+    "funcionalidade": "Resolução 1920×1080: 6 telas sem cortes nem rolagem lateral",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": "sem elementos cortados",
     "obtido": "conforme o esperado",
@@ -749,7 +749,7 @@
   },
   {
     "modulo": "Compatibilidade",
-    "funcionalidade": "Resolução 1280×720: 5 telas sem cortes nem rolagem lateral",
+    "funcionalidade": "Resolução 1280×720: 6 telas sem cortes nem rolagem lateral",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": "sem elementos cortados",
     "obtido": "conforme o esperado",
@@ -760,7 +760,7 @@
   },
   {
     "modulo": "Compatibilidade",
-    "funcionalidade": "Resolução 1024×768: 5 telas sem cortes nem rolagem lateral",
+    "funcionalidade": "Resolução 1024×768: 6 telas sem cortes nem rolagem lateral",
     "ambiente": "Desktop · Chrome 1366×768",
     "esperado": "sem elementos cortados",
     "obtido": "conforme o esperado",

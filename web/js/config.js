@@ -10,7 +10,7 @@
 // banco, nao no segredo dela. Chaves secretas nunca entram aqui: o build
 // recusa a service_role.
 // =====================================================================
-/* global __DATABASE_PROVIDER__, __DATABASE_URL__, __DATABASE_PUBLIC_KEY__, __DATABASE_SCHEMA__, __STORAGE_PROVIDER__, __STORAGE_BUCKET__, __AUTH_PROVIDER__ */
+/* global __APP_VERSAO__, __APP_COMMIT__, __APP_BUILD__, __APP_AMBIENTE__, __DATABASE_PROVIDER__, __DATABASE_URL__, __DATABASE_PUBLIC_KEY__, __DATABASE_SCHEMA__, __STORAGE_PROVIDER__, __STORAGE_BUCKET__, __AUTH_PROVIDER__ */
 const env = (v, padrao) => (v === undefined || v === null || v === '' ? padrao : v);
 
 export const CONFIG = {
@@ -22,6 +22,12 @@ export const CONFIG = {
   STORAGE_PROVIDER: env(typeof __STORAGE_PROVIDER__ !== 'undefined' ? __STORAGE_PROVIDER__ : '', 'supabase'),
   STORAGE_BUCKET: env(typeof __STORAGE_BUCKET__ !== 'undefined' ? __STORAGE_BUCKET__ : '', 'fotos'),
   AUTH_PROVIDER: env(typeof __AUTH_PROVIDER__ !== 'undefined' ? __AUTH_PROVIDER__ : '', 'supabase'),
+
+  // ---- Versao (preenchida pelo build; ver Admin > Versoes)
+  VERSAO: env(typeof __APP_VERSAO__ !== 'undefined' ? __APP_VERSAO__ : '', '1.3.0'),
+  COMMIT: env(typeof __APP_COMMIT__ !== 'undefined' ? __APP_COMMIT__ : '', 'local'),
+  BUILD: env(typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : '', ''),
+  AMBIENTE: env(typeof __APP_AMBIENTE__ !== 'undefined' ? __APP_AMBIENTE__ : '', 'local'),
 
   NOME_APP: 'Auditorias 5S',
   EMPRESA: 'Hennings',
@@ -39,7 +45,7 @@ export const CONFIG = {
   HISTORICO_MESES: 2,
   HISTORICO_LIMITE: 100,
 
-  // Mascote: coloque a imagem oficial do leao em web/img/leao.png
-  MASCOTE: 'img/leao.png',
+  // Mascote Léo 5S (selo "Programa 5S")
+  MASCOTE: 'img/leao.webp',
   LOGO: 'img/logo-h.svg',
 };

@@ -33,10 +33,101 @@ async function iniciar() {
     trocar(raiz, h('section', { class: 'cartao' }, h('p', null, 'Nenhuma unidade liberada para você registrar auditorias.')));
     return;
   }
+  // Auditor: abre direto nas auditorias programadas para ele (todas as unidades)
+  if (perfil.papel === 'auditor') { telaMinhas(); return; }
   const ultima = local.ler('unidade');
   const inicial = unidades.find((x) => x.id === ultima) || (unidades.length === 1 ? unidades[0] : null);
   if (inicial) telaSetores(inicial);
   else telaUnidades();
+}
+
+// ---------------------------------------------------------------------
+// 0. Auditor: minhas auditorias (o banco so devolve as dele) + Areas Padrinho
+// ---------------------------------------------------------------------
+const ABERTAS = ['Pendente', 'Atrasada', 'Em andamento'];
+let timerPadrinho;
+
+async function telaMinhas() {
+  clearInterval(timerPadrinho);
+  trocar(raiz, carregando('Carregando suas auditorias...'));
+  const hoje = new Date();
+  const desde = new Date(hoje.getFullYear(), hoje.getMonth() - 5, 1);
+  const ini = `${desde.getFullYear()}-${String(desde.getMonth() + 1).padStart(2, '0')}-01`;
+  const { data: agenda, error } = await dados.de('vw_cronograma')
+    .campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, tipo_auditoria, status, situacao, data_realizacao, auditoria_id, nota_final')
+    .maiorIgual('competencia', ini).diferente('status', 'cancelada').ordenar('data_programada');
+  if (error) { trocar(raiz, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+  const abertas = agenda.filter((c) => ABERTAS.includes(c.situacao));
+  const feitas = agenda.filter((c) => c.situacao === 'Realizada').reverse();
+  const ids = [...new Set(abertas.map((c) => c.setor_id))];
+  const setores = {};
+  if (ids.length) {
+    const { data } = await dados.de('setores').campos('id, nome, codigo, checklist, responsavel_padrao, classificacao, unidade_id').em('id', ids);
+    for (const x of data || []) setores[x.id] = x;
+  }
+  const iniciar = (c) => {
+    const setor = setores[c.setor_id];
+    const unidade = unidades.find((u) => u.id === c.unidade_id) || { id: c.unidade_id, nome: c.unidade };
+    if (!setor) { aviso('Setor indisponível. Fale com o administrador do 5S.', 'erro'); return; }
+    telaInicioFormulario(unidade, setor, c, telaMinhas);
+  };
+  const item = (c, aberta) => h('button', { class: 'item-agenda', disabled: !aberta, onclick: aberta ? () => iniciar(c) : null },
+    h('span', null, h('strong', null, c.setor),
+      h('span', { class: 'sutil bloco' }, `${c.unidade} · ${c.tipo_auditoria}`),
+      h('span', { class: 'sutil bloco' }, aberta ? `Programada para ${fmtData(c.data_programada)}` : `Realizada em ${fmtData(c.data_realizacao)}`)),
+    aberta ? h('span', { class: `etiqueta situacao-${c.situacao.replace(/\s/g, '')}` }, c.situacao)
+      : h('span', { class: `nota ${classeNota(c.nota_final)}` }, fmtNota(c.nota_final)));
+  const contar = (s) => abertas.filter((c) => c.situacao === s).length;
+
+  const blocoPadrinho = h('div', null, carregando('Carregando áreas padrinho...'));
+  trocar(raiz,
+    h('section', { class: 'boas-vindas' }, mascote('', ''),
+      h('div', null, h('h1', null, `Olá, ${String(perfil.nome || '').split(/[\s@]/)[0]}!`),
+        h('p', null, abertas.length ? 'Estas são as auditorias programadas para você.' : 'Acompanhe suas auditorias e os resultados do programa 5S.'))),
+    abertas.length ? h('div', { class: 'kpis' }, kpiA('Para fazer', String(abertas.length)), kpiA('Pendentes', String(contar('Pendente'))),
+      kpiA('Atrasadas', String(contar('Atrasada'))), kpiA('Em andamento', String(contar('Em andamento'))), kpiA('Concluídas (6 meses)', String(feitas.length))) : null,
+    abertas.length
+      ? h('section', { class: 'cartao agenda' }, h('h2', null, 'Minhas auditorias programadas'), h('div', { class: 'lista-agenda' }, abertas.map((c) => item(c, true))))
+      : h('section', { class: 'cartao centro sem-agenda' }, mascote('', ''),
+        h('h2', null, 'Nenhuma auditoria programada'),
+        h('p', null, 'Você não possui auditorias programadas no momento. Enquanto isso, consulte os resultados e indicadores do programa 5S no Painel Público.'),
+        h('a', { class: 'botao botao-primario', href: 'publico.html' }, 'Abrir o Painel Público')),
+    feitas.length ? h('section', { class: 'cartao agenda' }, h('h2', null, 'Concluídas'), h('div', { class: 'lista-agenda' }, feitas.slice(0, 20).map((c) => item(c, false)))) : null,
+    h('section', { class: 'cartao' }, h('h2', null, 'Auto Auditoria'),
+      h('p', { class: 'sutil' }, 'A Auto Auditoria da área pode ser feita sem agendamento. A Auditoria do Mês só pode ser feita quando estiver programada para você.'),
+      h('button', { class: 'botao', onclick: () => (unidades.length === 1 ? telaSetores(unidades[0]) : telaUnidades()) }, 'Fazer uma Auto Auditoria')),
+    blocoPadrinho);
+  await desenharPadrinho(blocoPadrinho);
+  timerPadrinho = setInterval(() => { if (document.visibilityState === 'visible' && blocoPadrinho.isConnected) desenharPadrinho(blocoPadrinho, true); else if (!blocoPadrinho.isConnected) clearInterval(timerPadrinho); }, 2 * 60 * 1000);
+}
+const kpiA = (r, v) => h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, r), h('div', { class: 'valor' }, v));
+
+// Areas Padrinho (somente consulta; so ativas das unidades do usuario)
+let filtroPadrinho = '';
+async function desenharPadrinho(caixa, silencioso = false) {
+  const { data, error } = await dados.de('vw_areas_padrinho').campos('id, unidade_id, unidade, nome, setor, classificacao, descricao, responsavel, ativo')
+    .igual('ativo', true).ordenar('unidade').ordenar('nome');
+  if (error) { if (!silencioso) trocar(caixa, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+  const unidadesP = [...new Map(data.map((x) => [x.unidade_id, x.unidade])).entries()];
+  const sel = h('select', { 'aria-label': 'Unidade' }, h('option', { value: '' }, 'Todas as minhas unidades'), unidadesP.map(([id, n]) => h('option', { value: id }, n)));
+  sel.value = unidadesP.some(([id]) => String(id) === filtroPadrinho) ? filtroPadrinho : '';
+  const lista = h('div');
+  const desenhar = () => {
+    filtroPadrinho = sel.value;
+    const l = data.filter((x) => !sel.value || String(x.unidade_id) === sel.value);
+    trocar(lista, l.length ? h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+      h('thead', null, h('tr', null, ['Área padrinho', 'Unidade', 'Setor correspondente', 'Descrição', 'Responsável', 'Status'].map((t) => h('th', null, t)))),
+      h('tbody', null, l.map((x) => h('tr', null,
+        h('td', { 'data-rotulo': 'Área padrinho' }, h('strong', null, x.nome)), h('td', { 'data-rotulo': 'Unidade' }, x.unidade),
+        h('td', { 'data-rotulo': 'Setor correspondente' }, x.setor || '—'), h('td', { class: 'texto-longo', 'data-rotulo': 'Descrição' }, x.descricao || '—'),
+        h('td', { 'data-rotulo': 'Responsável' }, x.responsavel || '—'), h('td', { 'data-rotulo': 'Status' }, h('span', { class: 'etiqueta' }, 'Ativa')))))))
+      : h('p', { class: 'vazio' }, 'Ainda não há áreas padrinho cadastradas para as suas unidades.'));
+  };
+  sel.addEventListener('change', desenhar);
+  trocar(caixa, h('section', { class: 'cartao' },
+    h('div', { class: 'filtros-topo' }, h('h2', null, 'Áreas Padrinho'), unidadesP.length > 1 ? h('label', null, 'Unidade', sel) : null),
+    lista));
+  desenhar();
 }
 
 function boasVindas() {
@@ -50,6 +141,7 @@ function boasVindas() {
 // ---------------------------------------------------------------------
 function telaUnidades() {
   trocar(raiz,
+    perfil.papel === 'auditor' ? h('div', { class: 'trilha' }, h('button', { class: 'botao botao-leve', onclick: telaMinhas }, '← Minhas auditorias')) : null,
     boasVindas(),
     h('h1', null, 'Selecione a unidade'),
     h('div', { class: 'grade-botoes' }, unidades.map((u) =>
@@ -107,10 +199,12 @@ async function telaSetores(unidade) {
       },
       h('span', null, h('strong', null, c.setor), h('span', { class: 'sutil bloco' }, `${fmtData(c.data_programada)} · ${c.tipo_auditoria}`)),
       h('span', { class: `etiqueta situacao-${c.situacao.replace(/\s/g, '')}` }, c.situacao));
-    })) : h('p', { class: 'sutil' }, 'Nenhuma auditoria programada para você neste mês. Você também pode auditar qualquer setor abaixo.'));
+    })) : h('p', { class: 'sutil' }, perfil.papel === 'auditor' ? 'Nenhuma auditoria programada para você nesta unidade neste mês. Escolha abaixo o setor da Auto Auditoria.'
+      : 'Nenhuma auditoria programada para você neste mês. Você também pode auditar qualquer setor abaixo.'));
 
   trocar(raiz,
     h('div', { class: 'trilha' },
+      perfil.papel === 'auditor' ? h('button', { class: 'botao botao-leve', onclick: telaMinhas }, '← Minhas auditorias') : null,
       unidades.length > 1 ? h('button', { class: 'botao botao-leve', onclick: telaUnidades }, '← Unidades') : null,
       h('strong', null, unidade.nome)),
     blocoAgenda,
@@ -184,7 +278,9 @@ const chaveRascunho = (setor) => `u${perfil.id}:s${setor.id}`;
 // ---------------------------------------------------------------------
 // 4. Formulario
 // ---------------------------------------------------------------------
-async function telaInicioFormulario(unidade, setor, agendamento = null) {
+let voltarPara = null;
+async function telaInicioFormulario(unidade, setor, agendamento = null, voltar = null) {
+  voltarPara = voltar;
   if (!perfil.auditorId) {
     trocar(raiz, h('section', { class: 'cartao centro' }, mascote(),
       h('h2', null, 'Usuário sem cadastro de auditor'),
@@ -211,8 +307,11 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
   let enviando = false;
   let timerSalvar;
 
+  // Auditor sem agendamento: so Auto Auditoria (a Auditoria do Mes precisa estar programada para ele)
+  const tiposLiberados = perfil.papel === 'auditor' && !agendamento ? tipos.filter((t) => t === 'Auto Auditoria') : tipos;
   const selTipo = h('select', { required: true, 'aria-label': 'Tipo de auditoria' },
-    h('option', { value: '' }, 'Selecione...'), tipos.map((t) => h('option', { value: t }, t)));
+    h('option', { value: '' }, 'Selecione...'), tiposLiberados.map((t) => h('option', { value: t }, t)));
+  if (tiposLiberados.length === 1) selTipo.value = tiposLiberados[0];
   const inResp = h('input', { type: 'text', maxlength: '120', required: true, value: setor.responsavel_padrao || '' });
   const inObs = h('textarea', { maxlength: '2000', rows: '3' });
   const progresso = h('div', { class: 'progresso' });
@@ -435,7 +534,7 @@ function telaFormulario(unidade, setor, perguntas, salvo, agendamento) {
 
   trocar(raiz,
     h('div', { class: 'trilha' },
-      h('button', { class: 'botao botao-leve', onclick: () => telaSetor(unidade, setor, cacheChecklist?.[setor.checklist]) }, '← Voltar'),
+      h('button', { class: 'botao botao-leve', onclick: () => (voltarPara ? voltarPara() : telaSetor(unidade, setor, cacheChecklist?.[setor.checklist])) }, '← Voltar'),
       h('strong', null, `${unidade.nome} / ${setor.nome}`)),
     h('h1', null, 'Auditoria'),
     agendamento ? h('p', { class: 'aviso-agenda' }, `Agendamento de ${fmtData(agendamento.data_programada)} · ${agendamento.tipo_auditoria}`) : null,
@@ -482,8 +581,9 @@ async function telaResultado(unidade, setor, r) {
       r.tipo_auditoria === 'Auditoria do Mês' && aberto ? h('p', { class: 'sutil' },
         'O mês desta unidade ainda está aberto: se uma área comum ficar abaixo da nota mínima até o fechamento, a penalização é aplicada automaticamente.') : null,
       h('div', { class: 'acoes' },
+        perfil.papel === 'auditor' ? h('button', { class: 'botao botao-primario', onclick: telaMinhas }, 'Minhas auditorias') : null,
         h('button', { class: 'botao', onclick: () => telaSetor(unidade, setor, cacheChecklist?.[setor.checklist]) }, 'Voltar ao setor'),
-        h('button', { class: 'botao botao-primario', onclick: () => telaSetores(unidade) }, 'Outro setor'))));
+        h('button', { class: `botao ${perfil.papel === 'auditor' ? '' : 'botao-primario'}`.trim(), onclick: () => telaSetores(unidade) }, 'Outro setor'))));
 }
 
 // ---------------------------------------------------------------------

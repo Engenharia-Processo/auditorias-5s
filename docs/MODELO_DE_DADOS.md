@@ -2,7 +2,7 @@
 
 > Gerado automaticamente do banco por `scripts/gerar_modelo_dados.py`. Nao edite a mao: rode o script de novo apos mudar a estrutura.
 
-19 tabelas, 36 chaves estrangeiras, 10 visoes.
+25 tabelas, 53 chaves estrangeiras, 14 visoes.
 
 ## Padroes adotados
 
@@ -19,6 +19,8 @@
 erDiagram
     setores ||--o{ areas_comuns : "setor_id"
     unidades ||--o{ areas_comuns : "unidade_id"
+    setores ||--o{ areas_padrinho : "setor_id, unidade_id"
+    unidades ||--o{ areas_padrinho : "unidade_id"
     usuarios ||--o{ auditores : "usuario_id"
     auditores ||--o{ auditores_unidades : "auditor_id"
     unidades ||--o{ auditores_unidades : "unidade_id"
@@ -31,10 +33,21 @@ erDiagram
     unidades ||--o{ competencias : "unidade_id"
     usuarios ||--o{ configuracao_backup : "atualizado_por"
     usuarios ||--o{ configuracao_backup : "solicitado_por"
+    usuarios ||--o{ configuracao_premiacoes : "criado_por"
+    modalidades_premiacao ||--o{ configuracao_premiacoes : "modalidade"
+    setores ||--o{ configuracao_premiacoes : "setor_id, unidade_id"
+    unidades ||--o{ configuracao_premiacoes : "unidade_id"
     auditores ||--o{ cronograma : "auditor_id"
     auditorias ||--o{ cronograma : "auditoria_id"
     setores ||--o{ cronograma : "setor_id, unidade_id"
     unidades ||--o{ cronograma : "unidade_id"
+    auditorias ||--o{ historico_premiacoes : "auditoria_id"
+    configuracao_premiacoes ||--o{ historico_premiacoes : "configuracao_id"
+    modalidades_premiacao ||--o{ historico_premiacoes : "modalidade"
+    usuarios ||--o{ historico_premiacoes : "pagamento_registrado_por"
+    setores ||--o{ historico_premiacoes : "setor_id"
+    unidades ||--o{ historico_premiacoes : "unidade_id"
+    usuarios ||--o{ historico_premiacoes : "validado_por"
     respostas ||--o{ imagens : "auditoria_id, pergunta_id"
     auditorias ||--o{ imagens : "auditoria_id, setor_id"
     usuarios ||--o{ imagens : "usuario_id"
@@ -50,6 +63,10 @@ erDiagram
     auditorias ||--o{ respostas : "auditoria_id"
     perguntas ||--o{ respostas : "pergunta_id"
     unidades ||--o{ setores : "unidade_id"
+    modalidades_premiacao ||--o{ sorteios_premiacao : "modalidade"
+    usuarios ||--o{ sorteios_premiacao : "realizado_por"
+    unidades ||--o{ sorteios_premiacao : "unidade_id"
+    setores ||--o{ sorteios_premiacao : "vencedor_setor_id"
     unidades ||--o{ usuarios_unidades : "unidade_id"
     usuarios ||--o{ usuarios_unidades : "usuario_id"
 ```
@@ -72,6 +89,25 @@ Chave primaria: `id`
 | `ativo` | boolean | sim | true |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
 | `unidade_id` | smallint | sim |  | unidades.id |
+| `desativado_em` | timestamp with time zone | nao |  |  |
+
+### `areas_padrinho`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | integer | sim | gerado pelo banco (identidade) |  |
+| `unidade_id` | smallint | sim |  | setores.unidade_id, unidades.id |
+| `nome` | text | sim |  |  |
+| `setor_id` | integer | nao |  | setores.id |
+| `descricao` | text | nao |  |  |
+| `responsavel` | text | nao |  |  |
+| `ativo` | boolean | sim | true |  |
+| `criado_em` | timestamp with time zone | sim | now() |  |
+| `atualizado_em` | timestamp with time zone | sim | now() |  |
 | `desativado_em` | timestamp with time zone | nao |  |  |
 
 ### `auditores`
@@ -171,6 +207,32 @@ Chave primaria: `id`
 | `atualizado_em` | timestamp with time zone | sim | now() |  |
 | `atualizado_por` | uuid | nao |  | usuarios.id |
 
+### `configuracao_premiacoes`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | integer | sim | gerado pelo banco (identidade) |  |
+| `unidade_id` | smallint | sim |  | setores.unidade_id, unidades.id |
+| `setor_id` | integer | sim |  | setores.id |
+| `classificacao` | text | sim |  |  |
+| `modalidade` | text | sim |  | modalidades_premiacao.codigo |
+| `periodicidade` | text | sim |  |  |
+| `valor` | numeric | nao |  |  |
+| `nota_minima` | numeric | nao |  |  |
+| `nota_exigida` | numeric | nao |  |  |
+| `exige_autoauditorias` | boolean | sim |  |  |
+| `ativo` | boolean | sim | true |  |
+| `vigencia_inicio` | date | sim |  |  |
+| `vigencia_fim` | date | nao |  |  |
+| `observacoes` | text | nao |  |  |
+| `criado_em` | timestamp with time zone | sim | now() |  |
+| `criado_por` | uuid | nao |  | usuarios.id |
+| `atualizado_em` | timestamp with time zone | sim | now() |  |
+
 ### `cronograma`
 
 Auditoria programada: setor, mes, data, auditor, tipo, status. Um cronograma por mes.
@@ -224,6 +286,36 @@ Chave primaria: `id`
 | `mensagem_erro` | text | nao |  |  |
 | `tentativa` | smallint | sim | 1 |  |
 
+### `historico_premiacoes`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | bigint | sim | gerado pelo banco (identidade) |  |
+| `unidade_id` | smallint | sim |  | unidades.id |
+| `setor_id` | integer | sim |  | setores.id |
+| `configuracao_id` | integer | nao |  | configuracao_premiacoes.id |
+| `modalidade` | text | sim |  | modalidades_premiacao.codigo |
+| `periodicidade` | text | sim |  |  |
+| `competencia` | date | sim |  |  |
+| `periodo_fim` | date | sim |  |  |
+| `auditoria_id` | uuid | nao |  | auditorias.id |
+| `nota` | numeric | nao |  |  |
+| `criterios_atendidos` | ARRAY | sim | '{}'::text[] |  |
+| `criterios_nao_atendidos` | ARRAY | sim | '{}'::text[] |  |
+| `criterios_pendentes` | ARRAY | sim | '{}'::text[] |  |
+| `valor` | numeric | nao |  |  |
+| `status` | text | sim | 'aguardando_avaliacao'::text |  |
+| `apurado_em` | timestamp with time zone | sim | now() |  |
+| `validado_por` | uuid | nao |  | usuarios.id |
+| `validado_em` | timestamp with time zone | nao |  |  |
+| `pago_em` | date | nao |  |  |
+| `pagamento_registrado_por` | uuid | nao |  | usuarios.id |
+| `observacoes` | text | nao |  |  |
+
 ### `imagens`
 
 Foto de evidencia: endereco no armazenamento, auditoria, pergunta, tamanho e legenda.
@@ -242,6 +334,27 @@ Chave primaria: `id`
 | `tamanho_bytes` | integer | nao |  |  |
 | `legenda` | text | nao |  |  |
 | `criado_em` | timestamp with time zone | sim | now() |  |
+
+### `modalidades_premiacao`
+
+
+
+Chave primaria: `codigo`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `codigo` | text | sim |  |  |
+| `nome` | text | sim |  |  |
+| `periodicidade` | text | sim |  |  |
+| `tipo_premio` | text | sim |  |  |
+| `valor_padrao` | numeric | nao |  |  |
+| `nota_minima_padrao` | numeric | nao |  |  |
+| `nota_exigida_padrao` | numeric | nao |  |  |
+| `exige_autoauditorias_padrao` | boolean | sim | false |  |
+| `descricao` | text | sim |  |  |
+| `rotulo_nota_minima` | text | nao |  |  |
+| `rotulo_nota_exigida` | text | nao |  |  |
+| `ordem` | smallint | sim |  |  |
 
 ### `parametros_penalizacao`
 
@@ -362,6 +475,26 @@ Chave primaria: `id`
 | `participa_penalizacao` | boolean | sim | true |  |
 | `classificacao` | text | sim | 'Áreas Operacionais'::text |  |
 
+### `sorteios_premiacao`
+
+
+
+Chave primaria: `id`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `id` | integer | sim | gerado pelo banco (identidade) |  |
+| `unidade_id` | smallint | sim |  | unidades.id |
+| `competencia` | date | sim |  |  |
+| `modalidade` | text | sim | 'trofeu_rotativo'::text | modalidades_premiacao.codigo |
+| `participantes` | ARRAY | sim |  |  |
+| `nota_empate` | numeric | sim |  |  |
+| `vencedor_setor_id` | integer | sim |  | setores.id |
+| `metodo` | text | sim |  |  |
+| `realizado_em` | timestamp with time zone | sim | now() |  |
+| `realizado_por` | uuid | nao |  | usuarios.id |
+| `observacoes` | text | nao |  |  |
+
 ### `unidades`
 
 Unidade da empresa (Matriz, Fabril, CMS...). Tudo no sistema e separado por unidade.
@@ -405,17 +538,35 @@ Chave primaria: `usuario_id, unidade_id`
 | `usuario_id` | uuid | sim |  | usuarios.id |
 | `unidade_id` | smallint | sim |  | unidades.id |
 
+### `versoes_sistema`
+
+
+
+Chave primaria: `versao`
+
+| Campo | Tipo | Obrigatorio | Padrao / origem | Referencia |
+| --- | --- | --- | --- | --- |
+| `versao` | text | sim |  |  |
+| `lancada_em` | date | sim |  |  |
+| `descricao` | text | sim |  |  |
+| `migration` | text | nao |  |  |
+| `registrada_em` | timestamp with time zone | sim | now() |  |
+
 ## Visoes (consultas prontas)
 
 Usadas pelo painel, relatorios e painel publico. Sao SQL padrao (joins e agregacoes); recriar no novo banco com as mesmas colunas.
 
+- `vw_areas_padrinho`
 - `vw_auditorias`
 - `vw_backup_execucoes`
 - `vw_backup_situacao`
+- `vw_configuracao_premiacoes`
 - `vw_conformidade_perguntas`
 - `vw_cronograma`
 - `vw_dependencias_provedor`
 - `vw_penalizacao_ocorrencias`
 - `vw_penalizacoes`
+- `vw_premiacoes`
 - `vw_publico_setores`
 - `vw_publico_unidades`
+- `vw_sorteios_premiacao`

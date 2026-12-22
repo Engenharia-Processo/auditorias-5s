@@ -19,3 +19,8 @@ penalizacoes|id
 registro_acoes|id
 configuracao_backup|id|semeada
 historico_backups|id
+modalidades_premiacao|codigo|semeada
+configuracao_premiacoes|id
+sorteios_premiacao|id
+historico_premiacoes|id
+versoes_sistema|versao|semeada

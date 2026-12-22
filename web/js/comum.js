@@ -112,6 +112,8 @@ export const fmtPontos = (n) => {
   const v = Number(n || 0);
   return `${fmtNum0a3.format(v)} ${v === 1 ? 'ponto' : 'pontos'}`;
 };
+const fmtBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+export const fmtMoeda = (n) => (n === null || n === undefined || n === '' ? '—' : fmtBRL.format(Number(n)));
 export const fmtPct = (n) => (n === null || n === undefined || !isFinite(n) ? '—' : fmtNum1.format(n * 100) + '%');
 export function fmtData(d) {
   if (!d) return '';
@@ -330,8 +332,12 @@ export function montarCabecalho(perfil, atual) {
   if (['admin', 'admin_local', 'gestor', 'auditor'].includes(perfil.papel)) links.push(['index.html', 'Auditar']);
   links.push(['painel.html', 'Gestão']);
   if (perfil.papel !== 'consulta') links.push(['relatorio.html', 'Relatórios']);
+  if (['admin', 'admin_local', 'gestor', 'leitor'].includes(perfil.papel)) links.push(['premiacoes.html', 'Premiações']);
   if (['admin', 'admin_local'].includes(perfil.papel)) links.push(['admin.html', 'Admin']);
   links.push(['publico.html', 'Público']);
+  if (CONFIG.AMBIENTE === 'homologacao' && !document.querySelector('.faixa-homologacao')) {
+    cab.before(h('div', { class: 'faixa-homologacao', role: 'note' }, `Ambiente de homologação · versão ${CONFIG.VERSAO} · dados de teste`));
+  }
   trocar(cab,
     h('div', { class: 'marca' }, h('img', { src: CONFIG.LOGO, alt: '' }),
       h('div', null, CONFIG.EMPRESA, h('small', null, CONFIG.NOME_APP))),

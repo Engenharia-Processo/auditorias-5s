@@ -1,4 +1,4 @@
-// Relatorios mensal, semestral e anual com evidencias fotograficas.
+// Relatorios mensal, trimestral, semestral e anual com evidencias fotograficas.
 // Organizado por unidade > setor > auditoria > pergunta. As fotos ficam sempre
 // com a sua auditoria e pergunta (nunca misturadas). Imprime ou salva em PDF.
 import {
@@ -32,9 +32,10 @@ async function iniciar() {
   const hoje = new Date();
   const opt = (v, txt) => h('option', { value: v }, txt);
 
-  el.periodo = h('select', null, opt('mensal', 'Mensal'), opt('semestral', 'Semestral'), opt('anual', 'Anual'));
+  el.periodo = h('select', null, opt('mensal', 'Mensal'), opt('trimestral', 'Trimestral'), opt('semestral', 'Semestral'), opt('anual', 'Anual'));
   el.ano = h('select', null, Array.from({ length: 6 }, (_, i) => hoje.getFullYear() - i).map((a) => opt(a, String(a))));
   el.mes = h('select', null, MESES_LONGOS.map((m, i) => opt(i + 1, m)));
+  el.trimestre = h('select', null, opt(1, '1º trimestre (jan–mar)'), opt(2, '2º trimestre (abr–jun)'), opt(3, '3º trimestre (jul–set)'), opt(4, '4º trimestre (out–dez)'));
   el.semestre = h('select', null, opt(1, '1º semestre (jan–jun)'), opt(2, '2º semestre (jul–dez)'));
   el.unidade = h('select', null, opt('', 'Todas'), unidades.map((x) => opt(x.id, x.nome)));
   el.setor = h('select');
@@ -46,14 +47,17 @@ async function iniciar() {
   el.ano.value = String(salvo.ano || hoje.getFullYear());
   el.mes.value = String(salvo.mes || hoje.getMonth() + 1);
   el.semestre.value = String(salvo.semestre || (hoje.getMonth() < 6 ? 1 : 2));
+  el.trimestre.value = String(salvo.trimestre || Math.floor(hoje.getMonth() / 3) + 1);
   el.unidade.value = salvo.unidade || '';
   el.tipo.value = salvo.tipo || '';
   const caixaMes = lbl('Mês', el.mes);
   const caixaSem = lbl('Semestre', el.semestre);
+  const caixaTri = lbl('Trimestre', el.trimestre);
   const ajustar = () => {
     caixaMes.hidden = el.periodo.value !== 'mensal';
     caixaSem.hidden = el.periodo.value !== 'semestral';
-    if (el.fotos.dataset.tocado !== '1') el.fotos.checked = el.periodo.value === 'mensal';
+    caixaTri.hidden = el.periodo.value !== 'trimestral';
+    if (el.fotos.dataset.tocado !== '1') el.fotos.checked = ['mensal', 'trimestral'].includes(el.periodo.value);
   };
   el.fotos.addEventListener('change', () => { el.fotos.dataset.tocado = '1'; });
   el.periodo.addEventListener('change', ajustar);
@@ -70,9 +74,9 @@ async function iniciar() {
 
   trocar(raiz,
     h('section', { class: 'boas-vindas nao-imprimir' }, mascote('', ''),
-      h('div', null, h('h1', null, 'Relatórios'), h('p', null, 'Mensal, semestral ou anual: notas, penalizações, não conformidades e evidências fotográficas.'))),
+      h('div', null, h('h1', null, 'Relatórios'), h('p', null, 'Mensal, trimestral, semestral ou anual: notas, penalizações, não conformidades e evidências fotográficas.'))),
     h('form', { class: 'cartao nao-imprimir', onsubmit: (ev) => { ev.preventDefault(); gerar(); } },
-      h('div', { class: 'filtros' }, lbl('Relatório', el.periodo), lbl('Ano', el.ano), caixaMes, caixaSem,
+      h('div', { class: 'filtros' }, lbl('Relatório', el.periodo), lbl('Ano', el.ano), caixaMes, caixaTri, caixaSem,
         lbl('Unidade', el.unidade), lbl('Classificação', el.classif), lbl('Setor', el.setor), lbl('Tipo', el.tipo)),
       h('div', { class: 'checks' },
         h('label', null, el.fotos, 'Incluir fotos'),
@@ -89,6 +93,10 @@ const lbl = (t, c) => h('label', null, t, c);
 function intervalo() {
   const a = Number(el.ano.value);
   if (el.periodo.value === 'mensal') { const m = String(el.mes.value).padStart(2, '0'); return { de: `${a}-${m}-01`, ate: `${a}-${m}-01`, titulo: `${MESES_LONGOS[Number(m) - 1]} de ${a}` }; }
+  if (el.periodo.value === 'trimestral') {
+    const t = Number(el.trimestre.value); const m1 = String((t - 1) * 3 + 1).padStart(2, '0'); const m3 = String((t - 1) * 3 + 3).padStart(2, '0');
+    return { de: `${a}-${m1}-01`, ate: `${a}-${m3}-01`, titulo: `${t}º trimestre de ${a}` };
+  }
   if (el.periodo.value === 'semestral') {
     return el.semestre.value === '1' ? { de: `${a}-01-01`, ate: `${a}-06-01`, titulo: `1º semestre de ${a}` } : { de: `${a}-07-01`, ate: `${a}-12-01`, titulo: `2º semestre de ${a}` };
   }
@@ -129,7 +137,7 @@ async function emLotes(ids, montar) {
 }
 
 async function gerar() {
-  local.gravar('filtros-relatorio', { periodo: el.periodo.value, ano: el.ano.value, mes: el.mes.value, semestre: el.semestre.value, unidade: el.unidade.value, tipo: el.tipo.value });
+  local.gravar('filtros-relatorio', { periodo: el.periodo.value, ano: el.ano.value, mes: el.mes.value, semestre: el.semestre.value, trimestre: el.trimestre.value, unidade: el.unidade.value, tipo: el.tipo.value });
   trocar(el.saida, carregando('Montando o relatório...'));
   try {
     const auds = await buscarAuditorias();
@@ -182,6 +190,28 @@ function desenhar(auds, imagens, penal, ocorr, urls) {
           h('td', { class: 'num' }, h('strong', null, fmtNota(media(l))))))))));
   };
 
+  // Resultados por unidade (trimestral)
+  const resumoUnidades = () => {
+    const media = (l, k) => { const v = l.map((x) => x[k]).filter((x) => x !== null).map(Number); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const grupos = new Map();
+    for (const a of auds) { const k = a.unidades?.nome ?? '—'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(a); }
+    const penPorUn = new Map();
+    for (const x of penal) penPorUn.set(x.unidade, (penPorUn.get(x.unidade) || 0) + 1);
+    const cab = ['Unidade', 'Auditorias', 'Nota original média', 'Nota final média', 'Conformidades', 'Não conformidades', 'Áreas penalizadas'];
+    return h('section', { class: 'cartao' }, h('h2', null, 'Resultados por unidade'),
+      h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+        h('thead', null, h('tr', null, cab.map((x, i) => h('th', { class: i ? 'num' : null }, x)))),
+        h('tbody', null, [...grupos].sort((x, y) => x[0].localeCompare(y[0])).map(([un, l]) => {
+          const nf = media(l, 'nota_final');
+          return h('tr', null, h('td', { 'data-rotulo': cab[0] }, un), h('td', { class: 'num', 'data-rotulo': cab[1] }, String(l.length)),
+            h('td', { class: 'num', 'data-rotulo': cab[2] }, fmtNota(media(l, 'nota'))),
+            h('td', { class: 'num', 'data-rotulo': cab[3] }, h('span', { class: `nota ${classeNota(nf)}` }, fmtNota(nf))),
+            h('td', { class: 'num', 'data-rotulo': cab[4] }, String(l.reduce((s, a) => s + a.qtd_conforme, 0))),
+            h('td', { class: 'num', 'data-rotulo': cab[5] }, String(l.reduce((s, a) => s + a.qtd_nao_conforme, 0))),
+            h('td', { class: 'num', 'data-rotulo': cab[6] }, String(penPorUn.get(un) || 0)));
+        })))));
+  };
+
   // Penalizacoes do periodo
   const blocoPenalizacoes = (ocorr.length || penal.length) ? h('section', { class: 'cartao' },
     h('h2', null, 'Penalização coletiva'),
@@ -225,6 +255,7 @@ function desenhar(auds, imagens, penal, ocorr, urls) {
         kpi('Auditorias', String(auds.length)), kpi('Nota final média', fmtNota(notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null)),
         kpi('Conformidades', String(c)), kpi('Não conformidades', String(nc)),
         kpi('Fotos', el.fotos.checked ? String(imagens.length) : '—'), kpi('Áreas penalizadas', String(penal.length)))),
+    el.periodo.value === 'trimestral' ? resumoUnidades() : null,
     multiMes ? resumoSetores() : null,
     blocoPenalizacoes,
     blocos,

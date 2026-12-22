@@ -1,6 +1,7 @@
-// Painel publico: acompanhamento do programa de auditorias, sem login.
+// Painel publico: acompanhamento e resultados do programa de auditorias, sem login.
 // Le somente as views publicas (andamento, setores, datas e - quando liberadas
 // pela administracao - as notas). Nada de nomes de pessoas, observacoes ou fotos.
+// Somente leitura. Abas: andamento do mes, notas setoriais, resultados mensais e trimestrais.
 import { CONFIG } from './config.js';
 import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
 
@@ -10,7 +11,11 @@ const STATUS = ['Concluído', 'Em andamento', 'Agendado', 'Não auditado'];
 let unidades = [];
 let linhas = [];
 let graficos = [];
+let aba = 'andamento';
 const el = {};
+const ABAS = [['andamento', 'Andamento do mês'], ['setoriais', 'Notas setoriais'], ['mensal', 'Resultados mensais'], ['trimestral', 'Resultados trimestrais']];
+const TRI = ['1º trimestre (jan–mar)', '2º trimestre (abr–jun)', '3º trimestre (jul–set)', '4º trimestre (out–dez)'];
+const triDe = (c) => Math.floor((Number(c.slice(5, 7)) - 1) / 3) + 1;
 
 iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))));
 
@@ -39,41 +44,52 @@ function montarCabecalho() {
 function montarTela() {
   const salvo = local.ler('filtros-publico', {});
   el.unidade = h('select', null, h('option', { value: '' }, 'Todas as unidades'), unidades.map((u) => h('option', { value: u.id }, u.nome)));
+  const anoHoje = new Date().getFullYear();
+  el.ano = h('select', null, Array.from({ length: 5 }, (_, i) => anoHoje - i).map((a) => h('option', { value: a }, String(a))));
+  el.ano.value = String(salvo.ano || anoHoje);
   el.mes = h('select');
+  el.tri = h('select', null, TRI.map((t, i) => h('option', { value: i + 1 }, t)));
+  el.tri.value = String(salvo.tri || Math.floor(new Date().getMonth() / 3) + 1);
   el.classif = h('select', null, h('option', { value: '' }, 'Todas'), ['Áreas de Suporte', 'Áreas Comuns', 'Áreas Operacionais'].map((c) => h('option', { value: c }, c)));
   el.status = h('select', null, h('option', { value: '' }, 'Todos'), STATUS.map((s) => h('option', { value: s }, s)));
   el.unidade.value = salvo.unidade || '';
   el.classif.value = salvo.classif || '';
   el.mesSalvo = salvo.mes;
-  for (const c of [el.unidade, el.mes, el.classif, el.status]) c.addEventListener('change', () => { salvar(); desenhar(); });
+  for (const c of [el.unidade, el.mes, el.tri, el.classif, el.status]) c.addEventListener('change', () => { salvar(); desenhar(); });
+  el.ano.addEventListener('change', () => { salvar(); el.mesSalvo = null; trocar(el.mes); carregar(); });
   el.info = h('p', { class: 'sutil' });
   el.saida = h('div');
+  el.cxMes = lbl('Mês', el.mes); el.cxTri = lbl('Trimestre', el.tri); el.cxStatus = lbl('Status', el.status);
+  const botoes = ABAS.map(([id, nome]) => h('button', { class: 'botao', role: 'tab', 'aria-selected': String(id === aba), dataset: { aba: id },
+    onclick: () => { aba = id; for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id)); desenhar(); } }, nome));
+  el.abas = h('div', { class: 'abas', role: 'tablist' }, botoes);
   trocar(raiz,
     h('section', { class: 'boas-vindas' }, mascote('', ''),
       h('div', null, h('h1', null, 'Acompanhe o programa 5S'),
-        h('p', null, 'Andamento das auditorias do mês, setores auditados e desempenho das unidades. Atualiza sozinho.'))),
+        h('p', null, 'Andamento das auditorias, notas setoriais e resultados mensais e trimestrais das unidades. Somente consulta; atualiza sozinho.'))),
     h('section', { class: 'cartao' }, h('div', { class: 'filtros' },
-      lbl('Unidade', el.unidade), lbl('Mês', el.mes), lbl('Classificação', el.classif), lbl('Status', el.status))),
-    el.info, el.saida);
+      lbl('Unidade', el.unidade), lbl('Ano', el.ano), el.cxMes, el.cxTri, lbl('Classificação', el.classif), el.cxStatus)),
+    el.abas, el.info, el.saida);
 }
 
 const lbl = (t, c) => h('label', null, t, c);
-const salvar = () => local.gravar('filtros-publico', { unidade: el.unidade.value, mes: el.mes.value, classif: el.classif.value });
+const salvar = () => local.gravar('filtros-publico', { unidade: el.unidade.value, ano: el.ano.value, mes: el.mes.value, tri: el.tri.value, classif: el.classif.value });
 
 async function carregar(silencioso = false) {
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
-    const desde = new Date(); desde.setMonth(desde.getMonth() - 12, 1);
-    const ini = `${desde.getFullYear()}-${String(desde.getMonth() + 1).padStart(2, '0')}-01`;
+    // ano escolhido + ano anterior (comparativos com meses e trimestres anteriores)
+    const ano = Number(el.ano.value);
+    const ini = `${ano - 1}-01-01`; const fim = `${ano}-12-01`;
     const todos = [];
     for (let de = 0; de < 50000; de += 1000) {
-      const { data, error } = await dados.de('vw_publico_setores').campos('*').maiorIgual('competencia', ini).ordenar('competencia').ordenar('setor').faixa(de, de + 999);
+      const { data, error } = await dados.de('vw_publico_setores').campos('*').maiorIgual('competencia', ini).menorIgual('competencia', fim).ordenar('competencia').ordenar('setor').faixa(de, de + 999);
       if (error) throw error;
       todos.push(...data);
       if (data.length < 1000) break;
     }
     linhas = todos;
-    const meses = [...new Set(linhas.map((l) => l.competencia))].sort().reverse();
+    const meses = [...new Set(linhas.map((l) => l.competencia))].filter((m) => m.startsWith(el.ano.value)).sort().reverse();
     const atual = el.mes.value || el.mesSalvo || (meses.includes(competenciaAtual()) ? competenciaAtual() : meses[0]);
     trocar(el.mes, meses.map((m) => h('option', { value: m }, fmtCompetencia(m))));
     if (meses.includes(atual)) el.mes.value = atual;
@@ -113,6 +129,12 @@ function resumo(l) {
 function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
+  el.cxMes.hidden = !['andamento', 'mensal'].includes(aba);
+  el.cxTri.hidden = aba !== 'trimestral';
+  el.cxStatus.hidden = aba !== 'andamento';
+  if (aba === 'setoriais') return abaSetoriais();
+  if (aba === 'mensal') return abaMensal();
+  if (aba === 'trimestral') return abaTrimestral();
   const mes = el.mes.value;
   const base = linhas.filter((x) => (!el.unidade.value || String(x.unidade_id) === el.unidade.value) && (!el.classif.value || x.classificacao === el.classif.value));
   const doMes = base.filter((x) => x.competencia === mes);
@@ -188,4 +210,167 @@ function desenhar() {
 
   // largura das barras de progresso (via CSSOM, permitido pela CSP)
   for (const b of el.saida.querySelectorAll('.barra-preenchida')) b.style.width = `${b.dataset.pct}%`;
+}
+
+// =====================================================================
+// RESULTADOS (somente meses com notas liberadas; Auditoria do Mes concluida)
+// =====================================================================
+const fUn = (x) => (!el.unidade.value || String(x.unidade_id) === el.unidade.value) && (!el.classif.value || x.classificacao === el.classif.value);
+const publicados = () => linhas.filter((x) => fUn(x) && x.status === 'Concluído' && x.resultados_publicados && x.nota_final !== null);
+const doAno = (l, ano = el.ano.value) => l.filter((x) => x.competencia.startsWith(String(ano)));
+const notaSp = (n) => (n === null || n === undefined ? '—' : h('span', { class: `nota ${classeNota(n)}` }, fmtNota(n)));
+const desempenho = (n) => (n === null ? '—' : n >= 9 ? 'Excelente' : n >= 8 ? 'Bom' : n >= 7 ? 'Regular' : 'Precisa melhorar');
+const rotSetor = (x) => (el.unidade.value ? x.setor : `${x.setor} · ${x.unidade}`);
+const td = (r, v, num) => h('td', { 'data-rotulo': r, class: num ? 'num' : null }, v);
+function tabela(cab, linhasT) {
+  if (!linhasT.length) return vazio('Nenhum resultado liberado para este filtro.');
+  return h('div', { class: 'tabela-rolagem' }, h('table', { class: 'responsiva' },
+    h('thead', null, h('tr', null, cab.map(([t, n]) => h('th', { class: n ? 'num' : null }, t)))), h('tbody', null, linhasT)));
+}
+
+// Indicadores de um conjunto de resultados
+function indicadores(l) {
+  const c = l.reduce((s, x) => s + Number(x.qtd_conforme || 0), 0);
+  const nc = l.reduce((s, x) => s + Number(x.qtd_nao_conforme || 0), 0);
+  const porSetor = [...agrupar(l, 'setor_id').values()].map((g) => media(g.map((x) => x.nota_final)));
+  return { geral: media(l.map((x) => x.nota_final)), setorial: media(porSetor), setores: porSetor.length, auditorias: l.length, c, nc, conf: c + nc ? c / (c + nc) : null };
+}
+function agrupar(lista, chave) {
+  const m = new Map();
+  for (const x of lista) { const k = typeof chave === 'function' ? chave(x) : x[chave]; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return m;
+}
+const kpisResultado = (r) => h('div', { class: 'kpis' },
+  kpi('Nota geral média', fmtNota(r.geral), 'Média das notas finais de todas as auditorias do período'),
+  kpi('Média das notas setoriais', fmtNota(r.setorial), 'Média das médias de cada setor'),
+  kpi('Setores avaliados', String(r.setores)), kpi('Auditorias realizadas', String(r.auditorias)),
+  kpi('Conformidades', String(r.c)), kpi('Não conformidades', String(r.nc)), kpi('% conformidade', fmtPct(r.conf)));
+const avisoLiberacao = () => h('p', { class: 'sutil' }, 'Considera a Auditoria do Mês concluída e somente os meses com resultado liberado pela administração.');
+
+function porSetorTabela(l, colunas) {
+  const linhasS = [...agrupar(l, 'setor_id').values()].map((g) => ({ x: g[0], orig: media(g.map((y) => y.nota)), fin: media(g.map((y) => y.nota_final)), n: g.length, g }))
+    .sort((a, b) => b.fin - a.fin);
+  return tabela([['Setor'], ['Unidade'], ['Classificação'], ['Nota original', true], ['Nota final', true], ['Desempenho'], ...(colunas || []).map((c) => [c.rotulo, true])],
+    linhasS.map((s) => h('tr', null, td('Setor', s.x.setor), td('Unidade', s.x.unidade), td('Classificação', s.x.classificacao),
+      td('Nota original', fmtNota(s.orig), true), td('Nota final', notaSp(s.fin), true), td('Desempenho', desempenho(s.fin)),
+      ...(colunas || []).map((c) => td(c.rotulo, c.valor(s.g), true)))));
+}
+function porUnidadeTabela(l) {
+  return tabela([['Unidade'], ['Nota geral média', true], ['Média setorial', true], ['Setores', true], ['Auditorias', true], ['% conformidade', true]],
+    [...agrupar(l, 'unidade')].sort((a, b) => a[0].localeCompare(b[0])).map(([u, g]) => { const r = indicadores(g); return h('tr', null,
+      td('Unidade', u), td('Nota geral média', notaSp(r.geral), true), td('Média setorial', fmtNota(r.setorial), true), td('Setores', String(r.setores), true),
+      td('Auditorias', String(r.auditorias), true), td('% conformidade', fmtPct(r.conf), true)); }));
+}
+function graficoConformidade(r) {
+  return (r.c + r.nc) ? grafico('doughnut', { labels: ['Conformidades', 'Não conformidades'], datasets: [{ data: [r.c, r.nc], backgroundColor: ['#1E8A5A', '#C2362F'] }] }) : vazio('Sem resultados liberados.');
+}
+function graficoSetores(l) {
+  const ss = [...agrupar(l, 'setor_id').values()].map((g) => ({ nome: rotSetor(g[0]), n: media(g.map((x) => x.nota_final)) })).sort((a, b) => b.n - a.n).slice(0, 25);
+  return ss.length ? grafico('bar', { labels: ss.map((x) => x.nome.slice(0, 34)), datasets: [{ label: 'Nota final', data: ss.map((x) => x.n), borderRadius: 5,
+    backgroundColor: ss.map((x) => (x.n >= 9 ? '#1E8A5A' : x.n >= 7 ? '#D98816' : '#C2362F')) }] },
+  { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 10 }, y: { ticks: { autoSkip: false, font: { size: 11 } } } } }, Math.max(240, ss.length * 26 + 60)) : vazio('Sem resultados liberados.');
+}
+function graficoUnidades(l) {
+  const us = [...agrupar(l, 'unidade')].sort((a, b) => a[0].localeCompare(b[0]));
+  return us.length ? grafico('bar', { labels: us.map(([u]) => u), datasets: [
+    { label: 'Nota original média', data: us.map(([, g]) => media(g.map((x) => x.nota))), backgroundColor: '#8A95AE', borderRadius: 6 },
+    { label: 'Nota final média', data: us.map(([, g]) => media(g.map((x) => x.nota_final))), backgroundColor: '#0F234E', borderRadius: 6 }] },
+  { scales: { y: { min: 0, max: 10 } } }) : vazio('Sem resultados liberados.');
+}
+const mesesDoAno = (ano) => Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}-01`);
+
+// ---------------------------------------------------------------- notas setoriais
+function abaSetoriais() {
+  const P = doAno(publicados());
+  if (!P.length) { trocar(el.saida, cartao(null, mascote(), vazio('Ainda não há notas liberadas para este filtro e ano.'))); return; }
+  const meses = mesesDoAno(el.ano.value).filter((m) => P.some((x) => x.competencia === m));
+  const r = indicadores(P);
+  const evolucao = (g) => {
+    const ord = [...g].sort((a, b) => a.competencia.localeCompare(b.competencia));
+    if (ord.length < 2) return '—';
+    const v = Number(ord.at(-1).nota_final) - Number(ord.at(-2).nota_final);
+    return h('span', { class: v >= 0 ? 'positivo' : 'negativo' }, `${v >= 0 ? '+' : ''}${fmtNota(v)}`);
+  };
+  trocar(el.saida,
+    avisoLiberacao(), kpisResultado(r),
+    h('div', { class: 'graficos' },
+      cartao(el.unidade.value ? 'Comparação entre os setores da unidade' : 'Comparação entre setores (25 maiores médias)', graficoSetores(P)),
+      cartao('Evolução da nota média por classificação', grafico('line', { labels: meses.map(fmtCompetencia),
+        datasets: ['Áreas de Suporte', 'Áreas Comuns', 'Áreas Operacionais'].map((c, i) => ({ label: c, borderColor: CORES[i], backgroundColor: CORES[i], tension: 0.3, spanGaps: true,
+          data: meses.map((m) => media(P.filter((x) => x.classificacao === c && x.competencia === m).map((x) => x.nota_final))) })) },
+      { scales: { y: { suggestedMin: 5, max: 10 } } }))),
+    cartao(`Notas setoriais · ${el.ano.value}`,
+      h('p', { class: 'sutil' }, 'Nota original e nota final após penalizações; média de desempenho do ano, histórico mês a mês e evolução em relação à auditoria anterior.'),
+      porSetorTabela(P, [
+        ...meses.map((m) => ({ rotulo: fmtCompetencia(m), valor: (g) => { const x = g.find((y) => y.competencia === m); return x ? notaSp(x.nota_final) : '—'; } })),
+        { rotulo: 'Evolução', valor: evolucao },
+      ])));
+}
+
+// ---------------------------------------------------------------- mensal
+function abaMensal() {
+  const mes = el.mes.value;
+  if (!mes) { trocar(el.saida, cartao(null, mascote(), vazio('Ainda não há meses com informações neste ano.'))); return; }
+  const P = publicados();
+  const doMes = P.filter((x) => x.competencia === mes);
+  const meses = mesesDoAno(el.ano.value);
+  const r = indicadores(doMes);
+  const anterior = (() => { const d = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })();
+  const rAnt = indicadores(P.filter((x) => x.competencia === anterior));
+  const unidadesL = [...new Set(P.map((x) => x.unidade))].sort();
+  trocar(el.saida,
+    avisoLiberacao(),
+    h('h2', null, `Resultados de ${mes ? fmtCompetencia(mes) : '—'}`),
+    doMes.length ? kpisResultado(r) : h('p', { class: 'aviso-agenda' }, 'As notas deste mês ainda não foram liberadas.'),
+    doMes.length && rAnt.geral !== null ? h('p', { class: 'sutil' }, `Mês anterior (${fmtCompetencia(anterior)}): nota geral ${fmtNota(rAnt.geral)} · variação `,
+      h('strong', { class: r.geral - rAnt.geral >= 0 ? 'positivo' : 'negativo' }, `${r.geral - rAnt.geral >= 0 ? '+' : ''}${fmtNota(r.geral - rAnt.geral)}`)) : null,
+    h('div', { class: 'graficos' },
+      cartao('Média geral mensal', grafico('bar', { labels: meses.map(fmtCompetencia), datasets: [
+        { label: 'Nota geral média', data: meses.map((m) => indicadores(P.filter((x) => x.competencia === m)).geral), backgroundColor: meses.map((m) => (m === mes ? '#D98816' : '#0F234E')), borderRadius: 5 }] },
+      { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 10 } } })),
+      cartao('Evolução mensal das notas por unidade', grafico('line', { labels: meses.map(fmtCompetencia),
+        datasets: unidadesL.map((u, i) => ({ label: u, borderColor: CORES[i % CORES.length], backgroundColor: CORES[i % CORES.length], tension: 0.3, spanGaps: true,
+          data: meses.map((m) => media(P.filter((x) => x.unidade === u && x.competencia === m).map((x) => x.nota_final))) })) },
+      { scales: { y: { suggestedMin: 5, max: 10 } } })),
+      cartao('Comparação entre unidades', graficoUnidades(doMes)),
+      cartao('Conformidade do mês', graficoConformidade(r))),
+    cartao('Resultado por unidade', porUnidadeTabela(doMes)),
+    cartao('Resultado individual de cada setor', porSetorTabela(doMes)),
+    cartao('Comparativo com os meses anteriores', tabela([['Mês'], ['Nota geral média', true], ['Média setorial', true], ['Setores', true], ['Auditorias', true], ['% conformidade', true]],
+      meses.filter((m) => m <= mes).reverse().map((m) => { const rm = indicadores(P.filter((x) => x.competencia === m)); return h('tr', { class: m === mes ? 'destaque' : null },
+        td('Mês', fmtCompetencia(m)), td('Nota geral média', rm.auditorias ? notaSp(rm.geral) : 'a liberar', true), td('Média setorial', rm.auditorias ? fmtNota(rm.setorial) : '—', true),
+        td('Setores', String(rm.setores), true), td('Auditorias', String(rm.auditorias), true), td('% conformidade', fmtPct(rm.conf), true)); }))));
+}
+
+// ---------------------------------------------------------------- trimestral
+function abaTrimestral() {
+  const ano = el.ano.value; const t = Number(el.tri.value);
+  const P = publicados();
+  const doTri = doAno(P).filter((x) => triDe(x.competencia) === t);
+  const r = indicadores(doTri);
+  const tris = [1, 2, 3, 4];
+  const unidadesL = [...new Set(P.map((x) => x.unidade))].sort();
+  const deTri = (l, a, q) => l.filter((x) => x.competencia.startsWith(String(a)) && triDe(x.competencia) === q);
+  const mesesTri = [0, 1, 2].map((i) => `${ano}-${String((t - 1) * 3 + 1 + i).padStart(2, '0')}-01`);
+  trocar(el.saida,
+    avisoLiberacao(),
+    h('h2', null, `${TRI[t - 1]} de ${ano}`),
+    doTri.length ? kpisResultado(r) : h('p', { class: 'aviso-agenda' }, 'Ainda não há notas liberadas neste trimestre.'),
+    h('div', { class: 'graficos' },
+      cartao('Média geral trimestral', grafico('bar', { labels: tris.map((q) => `${q}º tri`), datasets: [
+        { label: `${ano - 1}`, data: tris.map((q) => indicadores(deTri(P, ano - 1, q)).geral), backgroundColor: '#C9D2E6', borderRadius: 5 },
+        { label: `${ano}`, data: tris.map((q) => indicadores(deTri(P, ano, q)).geral), backgroundColor: tris.map((q) => (q === t ? '#D98816' : '#0F234E')), borderRadius: 5 }] },
+      { scales: { y: { min: 0, max: 10 } } })),
+      cartao('Comparação entre os trimestres por unidade', grafico('bar', { labels: tris.map((q) => `${q}º tri/${ano}`),
+        datasets: unidadesL.map((u, i) => ({ label: u, backgroundColor: CORES[i % CORES.length], borderRadius: 5,
+          data: tris.map((q) => indicadores(deTri(P, ano, q).filter((x) => x.unidade === u)).geral) })) },
+      { scales: { y: { min: 0, max: 10 } } })),
+      cartao('Evolução do desempenho no trimestre', grafico('line', { labels: mesesTri.map(fmtCompetencia),
+        datasets: [{ label: 'Nota geral média', data: mesesTri.map((m) => indicadores(P.filter((x) => x.competencia === m)).geral), borderColor: '#D98816', backgroundColor: '#D98816', tension: 0.3, spanGaps: true, borderWidth: 3 },
+          { label: 'Média setorial', data: mesesTri.map((m) => indicadores(P.filter((x) => x.competencia === m)).setorial), borderColor: '#0F234E', backgroundColor: '#0F234E', tension: 0.3, spanGaps: true }] },
+      { scales: { y: { suggestedMin: 5, max: 10 } } })),
+      cartao('Conformidade do trimestre', graficoConformidade(r))),
+    cartao('Resultado por unidade', porUnidadeTabela(doTri)),
+    cartao('Resultado individual de cada setor (média do trimestre)', porSetorTabela(doTri,
+      mesesTri.map((m) => ({ rotulo: fmtCompetencia(m), valor: (g) => { const x = g.find((y) => y.competencia === m); return x ? notaSp(x.nota_final) : '—'; } })))));
 }

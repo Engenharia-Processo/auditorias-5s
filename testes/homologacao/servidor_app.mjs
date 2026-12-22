@@ -5,7 +5,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 const PASTA = resolve(process.argv[2] || 'dist');
 const PORTA = Number(process.env.PORTA_APP || 8080);
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const cab = Object.fromEntries((vercel.headers?.[0]?.headers || []).filter((x) => x.key !== 'Content-Security-Policy').map((x) => [x.key, x.value]));
 http.createServer((req, res) => {

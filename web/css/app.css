@@ -3,6 +3,7 @@
    Cores extraidas do logotipo: azul-marinho #0F234E e laranja #D98816.
    Mobile first: estilos base para celular; telas maiores em @media.
    ===================================================================== */
+[hidden] { display: none !important; }
 :root {
   --marinho: #0F234E;
   --marinho-2: #1B3470;
@@ -427,4 +428,61 @@ table.matriz td:first-child { white-space: normal; min-width: 160px; }
 }
 @media (min-width: 720px) {
   .abas { flex-wrap: wrap; overflow-x: visible; }
+}
+
+/* ---------------------------------------------------------------------
+   v1.3.0: homologacao, premiacoes, linha do tempo, areas padrinho
+   --------------------------------------------------------------------- */
+.faixa-homologacao { background: repeating-linear-gradient(45deg, #B7791F, #B7791F 12px, #C9871F 12px, #C9871F 24px); color: #fff;
+  text-align: center; font-weight: 700; font-size: 0.85rem; padding: 0.35rem 0.75rem; letter-spacing: 0.02em; }
+.boas-vindas .mascote { background: none; padding: 0; border-radius: 50%; }
+tr.destaque td { background: var(--laranja-claro); }
+.acoes-linha { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.acoes-linha .botao { min-height: 38px; padding: 0.3rem 0.7rem; font-size: 0.9rem; }
+.checks.coluna { display: grid; gap: 0.35rem; max-height: 46vh; overflow: auto; padding: 0.25rem 0; }
+.lista-historico { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.lista-historico li { border-left: 3px solid var(--borda); padding-left: 0.6rem; }
+.sem-agenda .botao { margin-top: 0.5rem; }
+.sem-agenda h2 { margin-top: 0.4rem; }
+
+.etiqueta.premio-aguardando_avaliacao { background: var(--marinho-claro); color: var(--sutil); }
+.etiqueta.premio-elegivel { background: #E4ECFA; color: #2F57A3; }
+.etiqueta.premio-nao_elegivel { background: var(--erro-claro); color: var(--erro); }
+.etiqueta.premio-aprovada { background: var(--marinho); color: #fff; }
+.etiqueta.premio-pagamento_pendente { background: var(--laranja-claro); color: var(--laranja-escuro); }
+.etiqueta.premio-pago { background: var(--ok-claro); color: var(--ok); }
+.criterios { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; display: grid; gap: 0.15rem; }
+.criterios .ok { color: var(--ok); }
+.criterios .falhou { color: var(--erro); }
+.criterios .pendente { color: var(--sutil); }
+
+.linha-tempo { position: relative; display: grid; gap: 1rem; padding-left: 0.25rem; }
+.linha-tempo-item { display: grid; grid-template-columns: 64px 1fr; gap: 0.75rem; position: relative; }
+.linha-tempo-item::before { content: ''; position: absolute; left: 31px; top: 56px; bottom: -1rem; width: 3px; background: var(--borda); }
+.linha-tempo-item:last-child::before { display: none; }
+.linha-tempo-marco { width: 64px; height: 56px; border-radius: 16px; background: var(--marinho); color: #fff; display: grid; place-items: center; font-size: 0.9rem; z-index: 1; }
+.linha-tempo-item.futuro .linha-tempo-marco { background: var(--marinho-claro); color: var(--sutil); }
+.linha-tempo-item .cartao { margin: 0; }
+.linha-tempo-item h3 { margin: 0; }
+.linha-tempo-grupos { margin: 0.5rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.kpis.compactos { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.kpis.compactos .kpi .valor { font-size: 1.15rem; }
+@media (max-width: 719px) {
+  .linha-tempo-item { grid-template-columns: 1fr; }
+  .linha-tempo-item::before { display: none; }
+  .linha-tempo-marco { width: auto; height: 36px; justify-self: start; padding: 0 0.9rem; }
+}
+/* KPIs nunca alargam a tela no celular (valores em R$ e rotulos longos) */
+.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kpi { min-width: 0; }
+.kpi .rotulo { overflow-wrap: anywhere; }
+.kpi .valor { overflow-wrap: anywhere; font-size: clamp(1.15rem, 5.2vw, 1.7rem); }
+@media (min-width: 720px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kpi .valor { font-size: clamp(1.1rem, 1.6vw, 1.5rem); } }
+.kpis.compactos { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+/* Telas medias (720-1279 px): com o item Premiacoes, o menu vai para uma segunda linha
+   inteira em vez de ficar escondido na rolagem lateral */
+@media (min-width: 720px) and (max-width: 1279px) {
+  .cabecalho { flex-wrap: wrap; row-gap: 0.45rem; }
+  .cabecalho nav { order: 3; width: 100%; flex-wrap: wrap; overflow-x: visible; }
 }

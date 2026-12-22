@@ -1,0 +1,183 @@
+{
+ "resultados": [
+  {
+   "grupo": "Navegação",
+   "caso": "Acesso Premiações ao lado de Relatórios",
+   "ambiente": "desk",
+   "esperado": "item Premiações logo depois de Relatórios",
+   "status": "APROVADO",
+   "obs": "Auditar · Gestão · Relatórios · Premiações · Admin · Público"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Painel: indicadores conferem com o banco",
+   "ambiente": "desk",
+   "esperado": "previsto, conquistado e quantidades iguais ao SQL",
+   "status": "APROVADO",
+   "obs": "previsto R$ 7.800,00, conquistado R$ 3.000,00, 51 premiações mensais (iguais ao banco)"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Filtros por unidade e trimestre",
+   "ambiente": "desk",
+   "esperado": "indicadores recalculados para o filtro",
+   "status": "APROVADO",
+   "obs": "Matriz 3º trimestre: R$ 350,00"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Linha do tempo com períodos e valores",
+   "ambiente": "desk",
+   "esperado": "4 trimestres, modalidades, previsto/conquistado/pago",
+   "status": "APROVADO",
+   "obs": "4 trimestres com mensais operacionais, administrativas e suporte"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Troféu: maior nota e empates",
+   "ambiente": "desk",
+   "esperado": "um vencedor por mês e unidade; empates sinalizados",
+   "status": "APROVADO",
+   "obs": "9 meses com vencedor, 27 empate(s) aguardando sorteio"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Registro do sorteio de empate",
+   "ambiente": "desk",
+   "esperado": "data, participantes, resultado e responsável gravados",
+   "status": "APROVADO",
+   "obs": "sorteio eletrônico gravado com participantes e responsável (eletronico|3|true)"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Validação e pagamento (R$ 50 operacional)",
+   "ambiente": "desk",
+   "esperado": "aprovar e registrar pagamento com data",
+   "status": "APROVADO",
+   "obs": "Central de Resíduos: elegível → aprovada → paga (R$ 50,00, carga Alelo)"
+  },
+  {
+   "grupo": "Premiações",
+   "caso": "Trimestral administrativa R$ 100 e condições",
+   "ambiente": "desk",
+   "esperado": "critérios atendidos/não atendidos visíveis",
+   "status": "APROVADO",
+   "obs": "9 elegível(is) e 11 não elegível(is) com motivo (nota 10, áreas comuns, autoauditorias)"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Setores participantes por modalidade e unidade",
+   "ambiente": "desk",
+   "esperado": "incluir/editar participações pelo Admin",
+   "status": "APROVADO",
+   "obs": "participante incluído sem código (36 → 37)"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Áreas Padrinho: cadastro, edição, pesquisa e histórico",
+   "ambiente": "desk",
+   "esperado": "CRUD sem código e histórico",
+   "status": "APROVADO",
+   "obs": "cadastrar, pesquisar, editar e histórico (2 alterações)"
+  },
+  {
+   "grupo": "Admin",
+   "caso": "Controle de versões",
+   "ambiente": "desk",
+   "esperado": "versão do app, do banco, ambiente e histórico",
+   "status": "APROVADO",
+   "obs": "app 1.3.0 = banco 1.3.0; histórico 1.0.0 a 1.3.0"
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Filtro trimestral integrado",
+   "ambiente": "desk",
+   "esperado": "indicadores do trimestre",
+   "status": "APROVADO",
+   "obs": "2º trimestre/2026: 96 auditorias (igual ao banco)"
+  },
+  {
+   "grupo": "Gestão",
+   "caso": "Gráfico vertical de auditorias por auditor",
+   "ambiente": "desk",
+   "esperado": "barras com o total por auditor + tabela; só concluídas",
+   "status": "APROVADO",
+   "obs": "contagem por auditor igual ao banco: {'Edison (Administrador)': '32', 'Ana Auditora': '23', 'Bruno Auditor': '22', 'Carla Auditora': '19'}"
+  },
+  {
+   "grupo": "Relatórios",
+   "caso": "Relatório trimestral (e os demais)",
+   "ambiente": "desk",
+   "esperado": "opção Trimestral; consolida jan–mar",
+   "status": "APROVADO",
+   "obs": "1º trimestre/2026: 99 auditorias; mensal, semestral e anual continuam gerando"
+  },
+  {
+   "grupo": "Painel Público",
+   "caso": "Notas setoriais, resultados mensais e trimestrais",
+   "ambiente": "desk",
+   "esperado": "médias calculadas = banco; filtros unidade/ano/mês/trimestre",
+   "status": "APROVADO",
+   "obs": "junho/2026 nota geral 9.704; 2º tri 9.576 (iguais ao banco)"
+  },
+  {
+   "grupo": "Acesso dos auditores",
+   "caso": "Auditor vê só as próprias auditorias (2 unidades)",
+   "ambiente": "android",
+   "esperado": "somente agendamentos dele",
+   "status": "APROVADO",
+   "obs": "4 auditorias programadas em 1 unidades, só as dela"
+  },
+  {
+   "grupo": "Áreas Padrinho",
+   "caso": "Consulta do auditor (somente ativas, suas unidades)",
+   "ambiente": "android",
+   "esperado": "lista somente leitura",
+   "status": "APROVADO",
+   "obs": "6 áreas padrinho ativas das unidades dela (inativas ocultas)"
+  },
+  {
+   "grupo": "Acesso dos auditores",
+   "caso": "Iniciar a auditoria programada",
+   "ambiente": "android",
+   "esperado": "status muda para Em andamento",
+   "status": "APROVADO",
+   "obs": "abriu o formulário pela agenda; agendamento passou a Em andamento"
+  },
+  {
+   "grupo": "Acesso dos auditores",
+   "caso": "Sem agendamento: só Auto Auditoria",
+   "ambiente": "android",
+   "esperado": "Auditoria do Mês só pela agenda",
+   "status": "APROVADO",
+   "obs": "sem agendamento, só a Auto Auditoria aparece"
+  },
+  {
+   "grupo": "Acesso dos auditores",
+   "caso": "Bloqueio no servidor (alterando a consulta)",
+   "ambiente": "android",
+   "esperado": "RLS e funções recusam dados de outro auditor",
+   "status": "APROVADO",
+   "obs": "API direta: 0 agendamentos do Bruno, só auditorias dela, iniciar recusado (HTTP 403)"
+  },
+  {
+   "grupo": "Acesso dos auditores",
+   "caso": "Auditor sem agenda vai ao Painel Público",
+   "ambiente": "android",
+   "esperado": "mensagem + acesso direto ao painel",
+   "status": "APROVADO",
+   "obs": "mensagem informativa + Painel Público aberto, sem acesso administrativo"
+  },
+  {
+   "grupo": "Responsividade",
+   "caso": "Telas novas no celular",
+   "ambiente": "android",
+   "esperado": "menu com Premiações visível; sem rolagem lateral",
+   "status": "APROVADO",
+   "obs": "sem rolagem lateral (412px), menu inteiro visível com o novo item"
+  }
+ ],
+ "erros_js": [
+  "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ]
+}

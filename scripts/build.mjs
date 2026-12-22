@@ -8,6 +8,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { verificarCamadas } from './verificar_camadas.mjs';
 
 const env = process.env;
@@ -20,6 +21,16 @@ const cfg = {
   STORAGE_PROVIDER: env.STORAGE_PROVIDER || env.DATABASE_PROVIDER || 'supabase',
   STORAGE_BUCKET: env.STORAGE_BUCKET || 'fotos',
   AUTH_PROVIDER: env.AUTH_PROVIDER || env.DATABASE_PROVIDER || 'supabase',
+};
+// Identificacao da versao (Admin > Versoes)
+const pacote = JSON.parse(readFileSync('package.json', 'utf8'));
+let commit = (env.GITHUB_SHA || '').slice(0, 7);
+if (!commit) { try { commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { commit = ''; } }
+const app = {
+  APP_VERSAO: pacote.version,
+  APP_COMMIT: commit,
+  APP_BUILD: new Date().toISOString(),
+  APP_AMBIENTE: env.APP_AMBIENTE || 'producao',
 };
 const url = cfg.DATABASE_URL;
 const chave = cfg.DATABASE_PUBLIC_KEY;
@@ -59,7 +70,7 @@ rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/js', { recursive: true });
 
 // JavaScript: um arquivo por pagina, minificado
-const entradas = ['auditar', 'painel', 'admin', 'relatorio', 'publico'];
+const entradas = ['auditar', 'painel', 'admin', 'relatorio', 'publico', 'premiacoes'];
 const js = await build({
   entryPoints: entradas.map((e) => `web/js/${e}.js`),
   bundle: true,
@@ -74,7 +85,7 @@ const js = await build({
   target: ['es2020', 'safari15', 'chrome90', 'firefox90'],
   sourcemap: false,
   metafile: true,
-  define: Object.fromEntries(Object.entries(cfg).map(([k, v]) => [`__${k}__`, JSON.stringify(v)])),
+  define: Object.fromEntries(Object.entries({ ...cfg, ...app }).map(([k, v]) => [`__${k}__`, JSON.stringify(v)])),
 });
 
 // CSS minificado
@@ -93,7 +104,7 @@ const saidaJs = Object.entries(js.metafile.outputs)
   .map(([arq, o]) => [o.entryPoint.split('/').pop(), arq.replace(/^dist\//, '')]);
 const saidaCss = Object.keys(css.metafile.outputs).find((f) => f.endsWith('.css')).replace(/^dist\//, '');
 
-for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html']) {
+for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html', 'premiacoes.html']) {
   let html = readFileSync(`web/${pagina}`, 'utf8');
   for (const [orig, novo] of saidaJs) html = html.replace(`js/${orig}`, novo);
   html = html.replace('css/app.css', saidaCss);
@@ -106,4 +117,4 @@ for (const pagina of ['index.html', 'painel.html', 'admin.html', 'relatorio.html
 // Impressao digital do build (sem dados internos)
 const hash = createHash('sha256').update(JSON.stringify(saidaJs)).digest('hex').slice(0, 10);
 console.log(`Build pronto em dist/ (versao ${hash}).`);
-if (!existsSync('web/img/leao.png')) console.log('Aviso: web/img/leao.png nao encontrado; o app usa o logo no lugar do mascote.');
+if (!existsSync('web/img/leao.webp')) console.log('Aviso: web/img/leao.webp nao encontrado; o app usa o logo no lugar do mascote.');

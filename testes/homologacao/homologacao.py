@@ -317,7 +317,7 @@ def main():
             shot(an, '01b-primeiro-acesso-troca-senha', 'desktop')
             an.get_by_label('Nova senha', exact=True).fill('AnaHml2026x'); an.get_by_label('Repita a nova senha').fill('AnaHml2026x')
             an.get_by_role('button', name='Salvar senha e entrar').click()
-            an.wait_for_selector('text=Selecione a unidade')
+            an.wait_for_selector('text=Minhas auditorias programadas')   # v1.3: auditor abre nas auditorias dele
             cred['ana_senha'] = 'AnaHml2026x'
             return sql("select trocar_senha from usuarios where login = 'ana1234'") == 'f' or False
         caso('Autenticação', 'Primeiro acesso com troca obrigatória da senha temporária', 'desk', 'nova senha gravada (hash) e acesso liberado', primeiro_acesso)
@@ -327,7 +327,6 @@ def main():
         caso('Segurança', 'Senha não é armazenada em texto aberto', 'desk', 'apenas hash bcrypt no provedor de login', senha_hash)
 
         def agenda():
-            an.get_by_role('button', name='Unidade de Homologação').click()
             an.wait_for_selector('.item-agenda')
             shot(an, '02b-agenda-do-auditor', 'desktop')
             return f"{an.locator('.item-agenda').count()} itens na agenda" if an.locator('.item-agenda').count() >= 4 else False
@@ -342,10 +341,8 @@ def main():
             shot(an, '11-registro-fotografico', 'desktop')
             assert an.locator('select[aria-label="Tipo de auditoria"]').is_disabled() or an.locator('select[aria-label="Tipo de auditoria"]').input_value() == 'Auditoria do Mês'
             # recarregar a pagina no meio da auditoria: nada se perde
-            an.reload(); an.wait_for_selector('.item-setor, .botao-grande')
-            if an.locator('.botao-grande', has_text='Unidade de Homologação').count(): an.locator('.botao-grande', has_text='Unidade de Homologação').click()
-            an.locator('.item-setor', has_text='Banheiro HML 1').click()
-            an.get_by_role('button', name='Continuar auditoria em andamento').click()
+            an.reload(); an.wait_for_selector('.item-agenda')
+            an.locator('.item-agenda', has_text='Banheiro HML 1').click()
             an.locator('.foto-miniatura').nth(3).wait_for(timeout=15000)
             nota = finalizar(an)
             shot(an, '12-finalizacao-com-nota', 'desktop', full=True)
@@ -358,7 +355,7 @@ def main():
              'nota calculada pelo banco, igual à exibida; fotos gravadas e vinculadas', auditoria_b1)
 
         def auditoria_prod():
-            an.get_by_role('button', name=re.compile('Voltar ao setor|Outro setor')).last.click()
+            an.get_by_role('button', name='Minhas auditorias').click()
             an.wait_for_selector('.item-agenda')
             an.locator('.item-agenda', has_text='Produção HML').click()
             responder_auditoria(an)
@@ -369,7 +366,7 @@ def main():
         caso('Regras de pontuação', 'Penalização coletiva aplicada a outra área da mesma unidade (via tela)', 'desk', 'nota final 9,000 com penalização de 1 ponto', auditoria_prod)
 
         def offline():
-            an.get_by_role('button', name=re.compile('Outro setor')).click()
+            an.get_by_role('button', name='Minhas auditorias').click()
             an.wait_for_selector('.item-agenda')
             an.locator('.item-agenda', has_text='Banheiro HML 2').click()
             responder_auditoria(an)
@@ -384,7 +381,7 @@ def main():
         caso('Banco de dados e integrações', 'Falha de conexão no envio e nova tentativa', 'desk', 'aviso claro, respostas preservadas, envio depois', offline)
 
         def escritorio():
-            an.get_by_role('button', name=re.compile('Outro setor')).click()
+            an.get_by_role('button', name='Minhas auditorias').click()
             an.wait_for_selector('.item-agenda')
             an.locator('.item-agenda', has_text='Escritório HML').click()
             an.wait_for_selector('.pergunta')
@@ -582,12 +579,12 @@ def main():
             def resolucao(w=w, h_=h_):
                 pg.set_viewport_size({'width': w, 'height': h_})
                 problemas = []
-                for pag in ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html']:
+                for pag in ['index.html', 'painel.html', 'admin.html', 'relatorio.html', 'publico.html', 'premiacoes.html']:
                     pg.goto(f'{APP}/{pag}'); pg.wait_for_timeout(1300)
                     r = sem_estouro(pg)
                     if r is not True: problemas.append(f'{pag}: {r}')
                 return True if not problemas else falha('; '.join(problemas))
-            caso('Compatibilidade', f'Resolução {w}×{h_}: 5 telas sem cortes nem rolagem lateral', 'desk', 'sem elementos cortados', resolucao)
+            caso('Compatibilidade', f'Resolução {w}×{h_}: 6 telas sem cortes nem rolagem lateral', 'desk', 'sem elementos cortados', resolucao)
         pg.set_viewport_size({'width': 1366, 'height': 768})
 
         # =============================================================
@@ -599,11 +596,13 @@ def main():
                 m.goto(f'{APP}/index.html'); m.wait_for_selector('.tela-login')
                 shot(m, '01-login', pasta)
                 entrar(m, cred['ana_login'], cred['ana_senha'])
-                m.wait_for_selector('text=Selecione a unidade'); shot(m, '02-pagina-inicial', pasta)
+                m.wait_for_selector('.boas-vindas'); shot(m, '02-pagina-inicial', pasta)
                 return sem_estouro(m)
             caso('Compatibilidade', 'Login e página inicial por toque', chave, 'sem cortes; botões acessíveis', login_mobile)
 
             def auditoria_mobile():
+                m.get_by_role('button', name='Fazer uma Auto Auditoria').tap()
+                m.wait_for_selector('text=Selecione a unidade')
                 m.get_by_role('button', name='Matriz').tap()
                 m.wait_for_selector('.item-setor')
                 m.get_by_label('Buscar setor').fill('Copa 1' if chave == 'android' else 'Copa 2')
