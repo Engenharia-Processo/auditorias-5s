@@ -636,7 +636,7 @@ grant execute on function public.resolver_regularizacao_premiacao(bigint, text, 
 -- ---------------------------------------------------------------------
 -- Dependencias do provedor: qtd_arquivos entra no modulo de compatibilidade
 -- ---------------------------------------------------------------------
-create or replace view public.vw_dependencias_provedor as
+create or replace view public.vw_dependencias_provedor with (security_invoker = true) as
  select 'funcao'::text as tipo, p.proname::text as nome,
         p.proname = any (array['usuario_atual', 'email_atual', 'bucket_fotos', 'arquivo_existe', 'tamanho_arquivo', 'ultimo_acesso_usuario',
                                'definir_login_liberado', 'marca_senha_atual', 'qtd_arquivos']::name[]) as modulo_compatibilidade
@@ -647,6 +647,7 @@ create or replace view public.vw_dependencias_provedor as
    from pg_policies
   where pg_policies.schemaname = 'public'
     and (coalesce(pg_policies.qual, '') ~ '\mauth\.' or coalesce(pg_policies.with_check, '') ~ '\mauth\.' or coalesce(pg_policies.qual, '') ~ '\mstorage\.');
+revoke all on public.vw_dependencias_provedor from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- Versao

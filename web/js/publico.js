@@ -150,8 +150,11 @@ async function carregar(silencioso = false) {
     linhas = todos;
     const meses = [...new Set(linhas.map((l) => l.competencia))].filter((m) => m.startsWith(el.ano.value)).sort().reverse();
     const atual = el.mes.value || el.mesSalvo || (meses.includes(competenciaAtual()) ? competenciaAtual() : meses[0]);
-    trocar(el.mes, meses.map((m) => h('option', { value: m }, fmtCompetencia(m))));
-    if (meses.includes(atual)) el.mes.value = atual;
+    // "Todos os meses" so vale na aba Historico (as outras abas mostram um mes)
+    el.opTodosMeses = h('option', { value: '' }, 'Todos os meses');
+    trocar(el.mes, el.opTodosMeses, meses.map((m) => h('option', { value: m }, fmtCompetencia(m))));
+    el.mesPadrao = meses.includes(atual) ? atual : (meses[0] || '');
+    el.mes.value = el.mes.value === '' && aba === 'historico' ? '' : el.mesPadrao;
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {
@@ -191,6 +194,10 @@ function desenhar() {
   el.cxMes.hidden = !['andamento', 'mensal', 'historico'].includes(aba);
   el.cxTri.hidden = aba !== 'trimestral';
   el.cxStatus.hidden = aba !== 'andamento';
+  if (el.opTodosMeses) {
+    el.opTodosMeses.hidden = aba !== 'historico'; el.opTodosMeses.disabled = aba !== 'historico';
+    if (aba !== 'historico' && !el.mes.value && el.mesPadrao) el.mes.value = el.mesPadrao;
+  }
   if (aba === 'setoriais') return abaSetoriais();
   if (aba === 'mensal') return abaMensal();
   if (aba === 'trimestral') return abaTrimestral();
