@@ -1,0 +1,229 @@
+{
+ "casos": [
+  {
+   "grupo": "11.1-1/2/3",
+   "caso": "Formulários oficial x autoauditoria iguais",
+   "ambiente": "desk",
+   "esperado": "mesmas perguntas, alternativas, instruções e observação",
+   "status": "APROVADO",
+   "obs": "34 perguntas iguais (texto, ordem, 3 alternativas, instrução) e campo de observação em todas, nos dois formulários"
+  },
+  {
+   "grupo": "11.1-4/5",
+   "caso": "Observação em cada pergunta e gravação",
+   "ambiente": "desk",
+   "esperado": "gravada vinculada à pergunta",
+   "status": "APROVADO",
+   "obs": "NC só com foto aceito (como na oficial), NC sem nada recusado; observação do item Conforme gravada na pergunta 1"
+  },
+  {
+   "grupo": "11.1-6",
+   "caso": "Consulta posterior das informações",
+   "ambiente": "desk",
+   "esperado": "observação e foto no detalhe",
+   "status": "APROVADO",
+   "obs": "auditoria nº 374: observação e foto consultadas no detalhe"
+  },
+  {
+   "grupo": "11.1-1/2/3",
+   "caso": "Formulários oficial x autoauditoria iguais",
+   "ambiente": "android",
+   "esperado": "mesmas perguntas, alternativas, instruções e observação",
+   "status": "APROVADO",
+   "obs": "34 perguntas iguais (texto, ordem, 3 alternativas, instrução) e campo de observação em todas, nos dois formulários"
+  },
+  {
+   "grupo": "11.1-4/5",
+   "caso": "Observação em cada pergunta e gravação",
+   "ambiente": "android",
+   "esperado": "gravada vinculada à pergunta",
+   "status": "APROVADO",
+   "obs": "NC só com foto aceito (como na oficial), NC sem nada recusado; observação do item Conforme gravada na pergunta 1"
+  },
+  {
+   "grupo": "11.1-6",
+   "caso": "Consulta posterior das informações",
+   "ambiente": "android",
+   "esperado": "observação e foto no detalhe",
+   "status": "APROVADO",
+   "obs": "auditoria nº 375: observação e foto consultadas no detalhe"
+  },
+  {
+   "grupo": "11.2-7",
+   "caso": "Ajuste manual da nota (removido por decisão do Mestre)",
+   "ambiente": "desk",
+   "esperado": "indisponível na tela e no servidor",
+   "status": "APROVADO",
+   "obs": "botão removido; chamada direta ao ajuste manual recusada pelo servidor (403); nota inalterada"
+  },
+  {
+   "grupo": "11.2-11",
+   "caso": "Justificativa obrigatória",
+   "ambiente": "desk",
+   "esperado": "não salva sem motivo",
+   "status": "APROVADO",
+   "obs": "tela e servidor recusam sem justificativa: \"O motivo da alteração é obrigatório\"; nada gravado"
+  },
+  {
+   "grupo": "11.2-8/12",
+   "caso": "Não Conforme → Conforme e recálculo da nota",
+   "ambiente": "desk",
+   "esperado": "nota recalculada = fórmula",
+   "status": "APROVADO",
+   "obs": "NC→C: nota 7.692 → 8.077 (= fórmula C ÷ (C+NC) × 10)"
+  },
+  {
+   "grupo": "11.2-13/14",
+   "caso": "Recálculo da penalização de 1 ponto (área comum)",
+   "ambiente": "desk",
+   "esperado": "desconto deixa de valer",
+   "status": "APROVADO",
+   "obs": "Banheiro Feminino 1º Andar ≥ 8,000 → −1 ponto retirado de Expedição e Cadastro/Comex (nota final = nota); setores afetados no histórico"
+  },
+  {
+   "grupo": "11.2-15",
+   "caso": "Sem penalizações duplicadas",
+   "ambiente": "desk",
+   "esperado": "uma por área",
+   "status": "APROVADO",
+   "obs": "C→NC volta o −1 uma vez em cada área (2 penalizações em 2 auditorias, sem duplicar); NC→C retira de novo"
+  },
+  {
+   "grupo": "11.2-9",
+   "caso": "Não Conforme → N/A",
+   "ambiente": "desk",
+   "esperado": "nota recalculada sem o item",
+   "status": "APROVADO",
+   "obs": "NC→N/A: N/A sai da conta (regra original); nota 9.661 → 9.828"
+  },
+  {
+   "grupo": "11.2-10",
+   "caso": "Conforme → Não Conforme",
+   "ambiente": "desk",
+   "esperado": "nova não conformidade considerada",
+   "status": "APROVADO",
+   "obs": "C→NC com observação do item: nota 9.412 → 9.118"
+  },
+  {
+   "grupo": "11.2-16",
+   "caso": "Indicadores, painéis e relatórios atualizados",
+   "ambiente": "desk",
+   "esperado": "tela = banco",
+   "status": "APROVADO",
+   "obs": "Painel Público e Relatório mostram as notas finais recalculadas (= banco); o relatório indica \"Nota corrigida (original no envio …)\""
+  },
+  {
+   "grupo": "11.2-17/18",
+   "caso": "Histórico e nota original rastreável",
+   "ambiente": "desk",
+   "esperado": "tudo registrado",
+   "status": "APROVADO",
+   "obs": "3 correções em ordem cronológica, cada uma com alternativa, nota, penalização e nota final antes/depois, justificativa, responsável e data; nota original 7,692 preservada"
+  },
+  {
+   "grupo": "11.2-mês fechado",
+   "caso": "Correção em mês fechado",
+   "ambiente": "desk",
+   "esperado": "recalcula e registra",
+   "status": "APROVADO",
+   "obs": "Novembro (fechado): nota 9.492 → 9.661, registrado como mês fechado"
+  },
+  {
+   "grupo": "11.3",
+   "caso": "Liberação individual pelo Administrador Mestre",
+   "ambiente": "desk",
+   "esperado": "permissões no banco = tela",
+   "status": "APROVADO",
+   "obs": "Mestre liberou pelas caixas de seleção: fabio.semconsulta: gestao:visualizar; helena.consulta: auditorias:consultar,gestao:visualizar; igor.respostas: auditorias:consultar,gestao:visualizar,respostas:editar; joana.historico: gestao:visualizar,historico_alteracoes:visualizar; kleber.combinado: auditorias:consultar,gestao:visualizar,historico_alteracoes:visualizar,respostas:editar"
+  },
+  {
+   "grupo": "11.3-19",
+   "caso": "Analista sem permissão de consulta",
+   "ambiente": "desk",
+   "esperado": "tudo bloqueado",
+   "status": "APROVADO",
+   "obs": "não abre auditoria, não lê respostas, não corrige (403), não vê histórico"
+  },
+  {
+   "grupo": "11.3-20",
+   "caso": "Analista somente com consulta",
+   "ambiente": "desk",
+   "esperado": "consulta sem alterar",
+   "status": "APROVADO",
+   "obs": "abre o formulário e as respostas; sem botão de correção, sem histórico; servidor recusa a correção (403)"
+  },
+  {
+   "grupo": "11.3-21",
+   "caso": "Analista com permissão para alterar respostas",
+   "ambiente": "desk",
+   "esperado": "altera; histórico independente",
+   "status": "APROVADO",
+   "obs": "corrige a alternativa (gravado com o Igor como responsável); não vê o histórico (permissão separada)"
+  },
+  {
+   "grupo": "11.3-22",
+   "caso": "Ajuste manual de notas",
+   "ambiente": "desk",
+   "esperado": "indisponível para todos",
+   "status": "APROVADO",
+   "obs": "ajuste manual removido na v1.7 (decisão do Mestre): recusado também para quem altera respostas (403)"
+  },
+  {
+   "grupo": "11.3-23",
+   "caso": "Analista com permissão para consultar histórico",
+   "ambiente": "desk",
+   "esperado": "vê histórico sem alterar",
+   "status": "APROVADO",
+   "obs": "aba Correções com 7 correções (= banco), justificativas e responsáveis; não abre auditorias e não corrige"
+  },
+  {
+   "grupo": "11.3-24",
+   "caso": "Permissões combinadas",
+   "ambiente": "desk",
+   "esperado": "tudo liberado",
+   "status": "APROVADO",
+   "obs": "combinadas: consulta, corrige e vê o histórico no detalhe e na aba Correções"
+  },
+  {
+   "grupo": "11.3-25/26",
+   "caso": "Revogação e bloqueio de operação não autorizada",
+   "ambiente": "desk",
+   "esperado": "bloqueado",
+   "status": "APROVADO",
+   "obs": "revogado pelo Mestre: botão some e o servidor recusa (403)"
+  },
+  {
+   "grupo": "11.3-27",
+   "caso": "Acesso integral do Administrador Mestre",
+   "ambiente": "desk",
+   "esperado": "tudo liberado",
+   "status": "APROVADO",
+   "obs": "Mestre: corrige, vê histórico e concede/revoga (sem precisar de permissão)"
+  },
+  {
+   "grupo": "12",
+   "caso": "Agente 5S e auditor não alteram resultados",
+   "ambiente": "desk",
+   "esperado": "bloqueado",
+   "status": "APROVADO",
+   "obs": "Agente 5S consulta, mas não corrige (403)"
+  },
+  {
+   "grupo": "12",
+   "caso": "Usuários do painel público não alteram resultados",
+   "ambiente": "desk",
+   "esperado": "bloqueado",
+   "status": "APROVADO",
+   "obs": "Painel Público (sem login): correção recusada (403)"
+  },
+  {
+   "grupo": "11.4-35",
+   "caso": "Botão Limpar filtros",
+   "ambiente": "desk",
+   "esperado": "estado inicial",
+   "status": "APROVADO",
+   "obs": "todos os campos voltam ao estado inicial em Relatórios, Premiações, Painel Público, Gestão"
+  }
+ ],
+ "erros_js": []
+}

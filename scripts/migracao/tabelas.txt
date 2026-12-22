@@ -32,6 +32,7 @@ sorteios_premiacao|id
 historico_premiacoes|id
 premiacoes_regularizacoes|id
 historico_recalculos_premiacoes|id
+historico_respostas|id
 consolidacoes|id|semeada
 consolidacoes_setores|consolidacao_id, setor_id|semeada
 versoes_sistema|versao|semeada

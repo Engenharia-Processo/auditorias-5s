@@ -1,5 +1,17 @@
 # Registro de alterações
 
+## 1.7.0 - Correção de respostas, permissões de conferência, autoauditoria igual à oficial e Limpar filtros
+
+Só os ajustes pedidos; fórmulas, pesos, critérios de N/A e de penalização foram preservados.
+
+- **Autoauditoria igual à Auditoria oficial:** mesmas perguntas, alternativas e critérios. Agora também mostra a instrução das perguntas que têm uma, o campo de observação aparece em todas as perguntas e o Não conforme exige observação **ou** foto, como na auditoria oficial.
+- **Fim do ajuste manual da nota** (decisão do Administrador Mestre): a nota vem sempre das respostas. Os ajustes já feitos continuam no histórico.
+- **Corrigir respostas** (detalhe da auditoria, na Gestão e no Fechamento do mês): troca a alternativa de uma pergunta (Conforme, Não conforme ou N/A), com justificativa obrigatória. O servidor recalcula a nota com a mesma fórmula, a penalização coletiva da unidade (sem duplicar e sem manter desconto antigo) e as premiações. Vale em mês aberto ou fechado e em auditorias oficiais e autoauditorias.
+- **Histórico de correções:** pergunta, alternativa, nota, penalização e nota final antes e depois, outros setores cuja penalização mudou, justificativa, responsável, data e se o mês estava fechado. Nada é apagado. A nota original do envio continua guardada.
+- **Permissões novas, concedidas só pelo Administrador Mestre:** Alterar alternativas das respostas e Consultar histórico de alterações (independentes). "Visualizar auditorias para conferência" é a Auditorias: Consultar que já existia. Nenhuma vem automaticamente para Analistas.
+- **Gestão > Correções:** aba com o histórico de correções, só para quem tem Consultar histórico de alterações.
+- **Limpar filtros** também em Relatórios, Premiações e Painel Público.
+
 ## 1.6.0 - Fotos na autoauditoria e recálculo automático das premiações
 
 Publicada junto com a 1.4.0 e a 1.5.0. Só as duas correções pedidas; telas, regras e cálculos aprovados foram preservados.

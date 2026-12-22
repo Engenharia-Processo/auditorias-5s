@@ -118,6 +118,7 @@ function montarTela() {
       h('div', { class: 'filtros' }, lbl('Unidade', el.unidade), lbl('Ano', el.ano), lbl('Mês', el.mes), lbl('Trimestre', el.tri),
         lbl('Classificação', el.classif), lbl('Setor', el.setor), lbl('Modalidade', el.modalidade), lbl('Status', el.status)),
       h('div', { class: 'acoes' },
+        h('button', { class: 'botao', onclick: limparFiltros }, 'Limpar filtros'),
         admin ? h('button', { class: 'botao', onclick: () => atualizar(true) }, 'Atualizar apuração') : null,
         admin ? h('a', { class: 'botao botao-leve', href: 'admin.html#premiacoes' }, 'Setores participantes') : null)),
     el.info,
@@ -130,6 +131,15 @@ function preencherSetores(valor) {
   const lista = ref.setores.filter((s) => ref.unidades.some((x) => x.id === s.unidade_id) && (!u || String(s.unidade_id) === u) && (!c || s.classificacao === c));
   trocar(el.setor, opt('', 'Todos'), lista.map((s) => opt(s.id, u ? s.nome : `${s.nome} (${nomeUn(s.unidade_id)})`)));
   el.setor.value = lista.some((s) => String(s.id) === String(valor)) ? String(valor) : '';
+}
+// Limpar filtros: todas as unidades (ou a unica), ano atual e o resto em "Todos"
+function limparFiltros() {
+  local.apagar('filtros-premiacoes');
+  el.unidade.value = el.unidade.options[0]?.value ?? '';
+  el.ano.value = String(new Date().getFullYear());
+  for (const k of ['mes', 'tri', 'classif', 'modalidade', 'status']) el[k].value = '';
+  preencherSetores('');
+  atualizar();
 }
 const gravar = () => local.gravar('filtros-premiacoes', Object.fromEntries(['unidade', 'ano', 'mes', 'tri', 'classif', 'setor', 'modalidade', 'status'].map((k) => [k, el[k].value])));
 
@@ -447,7 +457,7 @@ function abaRecalculos(P) {
             h('button', { class: 'botao botao-leve', onclick: () => formRegularizar(g, 'dispensar') }, 'Dispensar')) : null))))
         : vazio('Nenhuma regularização no filtro.')),
     cartao('Histórico de recálculos',
-      h('p', { class: 'sutil' }, 'Toda vez que uma nota é ajustada, uma auditoria é cancelada, a penalização muda ou uma nova auditoria entra, o sistema refaz as premiações já apuradas da unidade e do período e registra aqui o que mudou.'),
+      h('p', { class: 'sutil' }, 'Toda vez que uma resposta é corrigida (ou, antes da v1.7, uma nota foi ajustada), uma auditoria é cancelada, a penalização muda ou uma nova auditoria entra, o sistema refaz as premiações já apuradas da unidade e do período e registra aqui o que mudou.'),
       rec.length ? tabela(CAB_RECALC, rec.slice(0, 300).map(linhaRecalculo)) : vazio('Nenhum recálculo no filtro.')));
 }
 function formRegularizar(g, acaoReg) {

@@ -11,7 +11,20 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 RAIZ, APP = b.RAIZ, b.APP
 b.PRINTS = os.path.join(RAIZ, 'PRINTS_HOMOLOGACAO_v15')
 os.makedirs(b.PRINTS, exist_ok=True)
-sql, exigir, caso, print_, entrar, campo, kpi, fnota, contexto, aba = b.sql, b.exigir, b.caso, b.print_, b.entrar, b.campo, b.kpi, b.fnota, b.contexto, b.aba
+sql, exigir, caso_original, print_, entrar, campo, kpi, fnota, contexto, aba = b.sql, b.exigir, b.caso, b.print_, b.entrar, b.campo, b.kpi, b.fnota, b.contexto, b.aba
+# v1.7: o ajuste manual da nota foi retirado por decisao do Administrador Mestre (agora a nota
+# muda corrigindo respostas). Os casos da v1.5 sobre o ajuste manual sao registrados como
+# SUBSTITUIDOS; o comportamento equivalente e testado em homologacao_v17.py.
+SUBSTITUIDOS = ('24.', '25-26.', '27.', '28.', '29.', '30.', '31.')
+
+
+def caso(grupo, nome, amb, esperado, fn):
+    if grupo.startswith(SUBSTITUIDOS):
+        b.resultados.append({'grupo': grupo, 'caso': nome, 'ambiente': amb, 'esperado': esperado, 'status': 'SUBSTITUÍDO',
+                             'obs': 'Ajuste manual de nota retirado na v1.7; equivalente testado em homologacao_v17.py (correção de respostas)'})
+        print('SUBSTITUIDO', grupo, '·', nome)
+        return
+    caso_original(grupo, nome, amb, esperado, fn)
 MES = "date_trunc('month', now() at time zone 'America/Sao_Paulo')::date"
 NOME = 'Marina Colaboradora'
 st = {}
@@ -273,9 +286,9 @@ def main():
             print_(pg, '14_fechamento_lista_auditorias', inteira=True)
             linha = pg.locator('tr.clicavel', has=pg.locator('td[data-rotulo=Setor]', has_text=re.compile('^TI$'))).filter(has_text='Auditoria oficial').first
             linha.click(); pg.wait_for_selector('.modal'); pg.wait_for_timeout(1500)
-            exigir('Detalhe da auditoria' in pg.inner_text('.modal') and pg.get_by_role('button', name='Ajustar nota').count() == 1, 'detalhe/botão')
+            exigir('Detalhe da auditoria' in pg.inner_text('.modal') and pg.get_by_role('button', name='Corrigir respostas').count() == 1, 'detalhe/botão')
             print_(pg, '15_fechamento_detalhe')
-            return f'{n} auditorias do mês = banco; clique abre o detalhe com "Ajustar nota"'
+            return f'{n} auditorias do mês = banco; clique abre o detalhe com "Corrigir respostas" (v1.7)'
         caso('23. Fechamento', 'Auditoria do Fechamento abre em detalhe', 'desk', 'lista = banco; detalhe abre', t23)
 
         def t24():
@@ -394,8 +407,8 @@ def main():
         ctx.close(); pub_ctx.close(); nav.close()
 
     json.dump({'casos': b.resultados, 'erros_js': b.erros_js}, open(os.path.join(RAIZ, 'testes/homologacao/resultados_v15.json'), 'w'), ensure_ascii=False, indent=1)
-    ap = sum(1 for r in b.resultados if r['status'] == 'APROVADO')
-    print(f'\n{ap}/{len(b.resultados)} APROVADOS · erros de JavaScript: {len(b.erros_js)}')
+    ap = sum(1 for r in b.resultados if r['status'] == 'APROVADO'); sub = sum(1 for r in b.resultados if r['status'] == 'SUBSTITUÍDO')
+    print(f'\n{ap}/{len(b.resultados) - sub} APROVADOS ({sub} substituídos pela v1.7) · erros de JavaScript: {len(b.erros_js)}')
     for e in b.erros_js[:10]:
         print('  JS:', e)
 

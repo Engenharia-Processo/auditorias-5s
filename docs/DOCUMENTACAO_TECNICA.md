@@ -1,8 +1,8 @@
-# Auditorias 5S Hennings — Documentação técnica v1.6
+# Auditorias 5S Hennings — Documentação técnica v1.7
 
 Dec 22, 2026 · @Edison
 
-O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.6.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
+O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.7.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
 
 ## Arquitetura
 
@@ -47,7 +47,7 @@ Arquivos de apoio:
 - `web/js/regras/index.js`: regras em JavaScript puro, comparadas com o servidor nos testes.
 - `supabase/migrations/`: 13 migrations, nunca editadas depois de aplicadas; `supabase/functions/gerenciar-usuario/`: Edge Function de cadastro e senha.
 - `scripts/`: build, backup, restauração, exportação/importação (`scripts/migracao/tabelas.txt` lista a ordem das tabelas).
-- `testes/`: testes do banco (01 a 09), regras, camadas, migração, backup e homologação no navegador (`testes/homologacao/`).
+- `testes/`: testes do banco (01 a 10), regras, camadas, migração, backup e homologação no navegador (`testes/homologacao/`).
 
 ## Banco de dados
 
@@ -57,7 +57,7 @@ São 36 tabelas e 20 views no esquema `public`, todas com RLS. A referência cam
 | --- | --- | --- |
 | Estrutura | `unidades`, `setores`, `areas_comuns`, `areas_padrinho`, `perguntas` | setor pertence a uma unidade e usa um checklist (`perguntas.checklist`) |
 | Pessoas e acesso | `usuarios`, `usuarios_unidades`, `usuarios_permissoes`, `permissoes`, `niveis_acesso`, `trocas_senha_pendentes`, `auditores`, `auditores_unidades` | `usuarios.id` = `auth.users.id`; permissão = funcionalidade + nível + ativa/suspensa |
-| Auditorias | `auditorias`, `respostas`, `imagens`, `historico_notas`, autoauditorias\_publicas\_envios | resposta e imagem pertencem à auditoria; `historico_notas` guarda cada ajuste de nota |
+| Auditorias | `auditorias`, `respostas`, `imagens`, `historico_notas`, autoauditorias\_publicas\_envios | resposta e imagem pertencem à auditoria; `historico_notas` guarda os ajustes manuais de nota feitos até a v1.6; historico\_respostas guarda cada correção de resposta (v1.7) |
 | Planejamento e mês | `cronograma`, `competencias`, `parametros_penalizacao`, `penalizacoes`, `penalizacao_ocorrencias` | agendamento liga setor, mês e auditor; `auditorias.cronograma_id` liga a auditoria ao agendamento |
 | Consolidação | `consolidacoes`, `consolidacoes_setores` | Departamento Técnico = 4 setores da Matriz |
 | Premiações | `modalidades_premiacao`, `configuracao_premiacoes`, `sorteios_premiacao`, `historico_premiacoes`, historico\_recalculos\_premiacoes, premiacoes\_regularizacoes, premiacoes\_fila | por unidade e período |
@@ -128,21 +128,25 @@ Cada regra é garantida no servidor; a tela só mostra o resultado. Os testes ci
 | RN01 | Nota da auditoria | Nota = C ÷ (C + NC) × 10, 3 casas; N/A fica fora; tudo N/A = sem nota | `registrar_auditoria`, `registrar_autoauditoria_publica` | Auditar, Autoauditoria, todas as notas | regras.test, 01 (9), 08 (2) |
 | RN02 | Nota final | Nota final = nota − penalização, nunca abaixo de 0; a nota original fica guardada | `recalcular_penalizacao_unidade` | Gestão, Público, Relatórios | 01 (4 a 8) |
 | RN03 | Penalização coletiva | Se uma área da classificação que dispara fica abaixo da nota mínima, as outras Auditorias do Mês da unidade perdem os pontos da regra, uma vez; Auto Auditorias ficam de fora | `recalcular_penalizacao_unidade`, `parametros_penalizacao` | Fechamento, Penalizações | 01 (4 a 8, 11) |
-| RN04 | Mês fechado | Nada entra, sai ou muda no mês fechado; só o ajuste de nota recalcula a penalização (RN10); reabrir exige motivo | `fechar_competencia`, `reabrir_competencia` | Fechamento do mês | 01 (13, 15), 08 (7) |
+| RN04 | Mês fechado | Nada entra, sai ou muda no mês fechado; só a correção de respostas recalcula a nota e a penalização (RN19); reabrir exige motivo | `fechar_competencia`, `reabrir_competencia` | Fechamento do mês | 01 (13, 15), 08 (7) |
 | RN05 | Resultado público | Notas só aparecem no Painel Público quando o mês é liberado; nunca nomes, observações ou fotos | views `vw_publico_*` | Painel Público | 01 (14), 08 (3, 8) |
 | RN06 | Autoauditoria pública | Qualquer colaborador faz a autoauditoria mensal de uma área de suporte, sem login, com o formulário oficial do setor e fotos (RN16); fica como Auto Auditoria, origem Painel Público | `registrar_autoauditoria_publica`, `publico_formulario_autoauditoria` | Realizar autoauditoria | 08 (1, 2) |
 | RN07 | Proteção contra abuso | Até 3 autoauditorias públicas por setor por dia e 30 por unidade por hora | `registrar_autoauditoria_publica` | Realizar autoauditoria | 08 (2), homologação 34 |
 | RN08 | Prevalência da oficial | No mês, o resultado do setor é o da Auditoria do Mês; sem ela, o Painel Público mostra a autoauditoria como provisória; a autoauditoria nunca é apagada e continua no histórico | `vw_publico_setores` (`origem_resultado`), `vw_publico_historico` | Painel Público | 08 (4) |
 | RN09 | Consolidação do Departamento Técnico | Nota = média aritmética das notas finais (Auditoria do Mês) de CQ Depto. Técnico, Depto. Técnico Interno, Depto. Técnico Externo e Retrabalho Depto. Técnico; definitiva só com os 4; senão pendente, com a parcial | `vw_consolidacoes`, `vw_publico_consolidacoes` | Gestão, Público, Relatórios | 08 (5) |
-| RN10 | Ajuste de nota | Só Mestre ou quem tem Auditorias: Administrar na unidade; justificativa obrigatória (10+ letras); nota registrada preservada; cada ajuste no histórico com antes, depois, responsável, data e motivo; recalcula a penalização, também em mês fechado | `ajustar_nota_auditoria`, `historico_notas` | Fechamento, detalhe da auditoria | 08 (6, 7) |
+| RN10 | Ajuste de nota | Desativado na v1.7.0 por decisão do Administrador Mestre: a nota vem sempre das respostas (RN19). Os ajustes feitos até a v1.6 continuam no histórico, para consulta | `ajustar_nota_auditoria`, `historico_notas` | Fechamento, detalhe da auditoria | 08 (6, 7) |
 | RN11 | Ranking de auditores | Conta só Auditorias do Mês programadas no cronograma e concluídas; fora autoauditorias, pendentes e canceladas; quantidades iguais ocupam a mesma posição | `vw_auditorias` (`cronograma_id`) | Gestão > Auditores | homologação 17, 18 |
 | RN12 | NC por item | Gráfico com os 15 itens com mais não conformidades, só de Auditorias do Mês, nos filtros escolhidos | `vw_conformidade_perguntas` | Gestão > Visão geral | homologação 19 |
 | RN13 | Auditoria oficial só pela agenda | O auditor só faz a Auditoria do Mês quando ela está programada para ele | `tg_auditorias_regra_auditor` | Auditar | 06 |
 | RN14 | Permissões individuais | Funcionalidade + tipo + status, por unidade; Mestre único; administrativas só pelo Mestre | RLS, `tem_permissao*`, `admin_salvar_usuario` | todas | 07 (0 a 14) |
 | RN15 | Pergunta respondida não muda | Mudança vira nova versão; o registro de ações é só leitura | `perguntas_protege_historico`, RLS | Perguntas, Registro | 01 (18) |
 | RN16 | Fotos na autoauditoria pública | Até 20 fotos por pergunta, pela câmera ou galeria, no mesmo banco de imagens; sem login, só na pasta de uma autoauditoria aberta pelo servidor (2 horas, uso único, área de suporte); ninguém de fora lê ou apaga fotos | iniciar\_autoauditoria\_publica, pode\_enviar\_foto\_publica, política fotos\_enviar\_autoauditoria\_publica, registrar\_autoauditoria\_publica | Realizar autoauditoria, detalhe, Relatórios | 09 (1, 2), homologação v1.6 5.1 |
-| RN17 | Recálculo automático das premiações | Ajuste de nota, cancelamento, penalização recalculada ou nova auditoria refazem, no fim da operação, as premiações já apuradas da unidade no mês e no trimestre da auditoria, inclusive em período fechado; validada e não paga perde a validação se o resultado mudar; resultado igual não grava nada | gatilho auditorias\_fila\_premiacoes, processar\_fila\_premiacoes, gravar\_premiacao | Premiações | 09 (3 a 6, 8, 9), homologação v1.6 5.2 |
+| RN17 | Recálculo automático das premiações | Correção de resposta, cancelamento, penalização recalculada ou nova auditoria refazem, no fim da operação, as premiações já apuradas da unidade no mês e no trimestre da auditoria, inclusive em período fechado; validada e não paga perde a validação se o resultado mudar; resultado igual não grava nada | gatilho auditorias\_fila\_premiacoes, processar\_fila\_premiacoes, gravar\_premiacao | Premiações | 09 (3 a 6, 8, 9), homologação v1.6 5.2 |
 | RN18 | Premiação paga recalculada | O pagamento original não muda; o resultado recalculado fica ao lado; se o valor devido mudar, abre uma regularização (diferença a pagar ou devolver), resolvida com descrição por quem administra as premiações; cada mudança vai para o histórico de recálculos | gravar\_premiacao, premiacoes\_regularizacoes, resolver\_regularizacao\_premiacao, historico\_recalculos\_premiacoes | Premiações > Recálculos e regularizações | 09 (7), homologação v1.6 5.2-7 |
+| RN19 | Correção de resposta | Só Mestre ou quem tem Alterar alternativas das respostas na unidade; só Conforme, Não conforme ou N/A; justificativa obrigatória (10+ letras); Não conforme exige observação ou foto; recalcula a nota (mesma fórmula), a penalização coletiva da unidade (sem duplicar nem manter desconto antigo) e as premiações, também em mês fechado; nota original do envio preservada | corrigir\_resposta\_auditoria, historico\_respostas | Detalhe da auditoria (Gestão e Fechamento) | 10 (4 a 7, 10), homologação v1.7 11.2 |
+| RN20 | Histórico de correções | Cada correção grava pergunta, alternativa, nota, penalização e nota final antes e depois, outros setores afetados, justificativa, responsável, data e se o mês estava fechado; nunca é alterado nem apagado; leitura só com Consultar histórico de alterações | historico\_respostas, vw\_historico\_respostas | Detalhe da auditoria, Gestão > Correções | 10 (8), homologação v1.7 11.2-17 e 11.3-23 |
+| RN21 | Permissões de conferência | Alterar alternativas das respostas e Consultar histórico de alterações são independentes e só o Mestre concede; nenhuma vem do tipo Analista; a conferência usa Auditorias: Consultar; o ajuste manual da nota foi desativado | permissoes, admin\_salvar\_usuario | Admin > Analistas | 10 (3, 9), homologação v1.7 11.3 |
+| RN22 | Autoauditoria igual à oficial | Mesmas perguntas, alternativas, instruções e fórmula do checklist do setor; campo de observação em todas as perguntas; Não conforme exige observação ou foto | publico\_formulario\_autoauditoria, registrar\_autoauditoria\_publica | Realizar autoauditoria | 10 (1, 2), homologação v1.7 11.1 |
 
 A fórmula da nota:
 
@@ -185,11 +189,13 @@ A proteção vem da arquitetura, não de bloquear teclas: o F12 mostra só códi
 - **Painel Público**: o papel `anon` só lê `vw_publico_*` e chama as três funções da autoauditoria; o teste 08 (8) confere que nada novo ficou exposto.
 - **Backups**: mensais (`.dump`, `.sql` e `.zip` das fotos), validados e testados com restauração num servidor separado, nunca no banco de produção; o destino é externo e nunca o GitHub (`docs/BACKUP.md`).
 
-| Bateria | Comando | Resultado na v1.6 |
+| Bateria | Comando | Resultado na v1.7 |
 | --- | --- | --- |
-| Banco (01 a 09), regras, camadas, migração, backup | `npm run testes` | todos passaram |
-| Homologação v1.6 (fotos 5.1 e premiações 5.2) | homologacao\_v16.py | 20 de 20 casos aprovados, 0 erro de JavaScript |
-| Homologação v1.5 (testes 1 a 34) | `testes/homologacao/homologacao_v15.py` | 27 de 27 casos aprovados, 0 erro de JavaScript |
+| Banco (01 a 10), regras, camadas, migração, backup | `npm run testes` | todos passaram |
+| Homologação v1.7 (itens 1 a 43) | homologacao\_v17.py | 28 de 28 casos aprovados, 0 erro de JavaScript |
+| Filtros de todas as telas | homologacao\_filtros.py | 32 de 32 grupos, 957 conferências tela × banco; com uma unidade escolhida, nenhum dado de outra unidade |
+| Homologação v1.6 (fotos 5.1 e premiações 5.2) | homologacao\_v16.py | 20 de 20 casos aprovados, 0 erro de JavaScript (a nota muda por correção de respostas) |
+| Homologação v1.5 (testes 1 a 34) | `testes/homologacao/homologacao_v15.py` | 20 de 20 aprovados; 7 casos do ajuste manual substituídos pela v1.7 |
 | Regressão v1.4 | `homologacao_v14.py` | 23 de 23 |
 | Regressão v1.3 | `homologacao_v13.py` | 22 de 22 |
 | Regressão v1.2 | `homologacao.py` | 79 aprovados, 0 reprovados, 6 não testados (exigem aparelho real) |
@@ -208,6 +214,7 @@ A documentação e os três manuais (Administrador Mestre, Analistas e Painel P�
 
 | Data | Versão | O que mudou |
 | --- | --- | --- |
+| 22/12/2026 | 1.7.0 | Correção de respostas com recálculo (RN19), histórico de correções (RN20), permissões de conferência (RN21), autoauditoria igual à oficial (RN22), fim do ajuste manual da nota e Limpar filtros em Relatórios, Premiações e Painel Público; manuais atualizados |
 | 22/12/2026 | 1.6.0 | Fotos na autoauditoria do Painel Público (RN16), recálculo automático das premiações (RN17) e regularização de premiação paga (RN18); novas tabelas, fluxos, segurança das fotos sem login e testes; manuais do Mestre, dos Analistas e do Painel Público atualizados |
 | 22/12/2026 | 1.5.0 | Primeira edição completa: arquitetura, módulos, banco, fluxos, regras RN01 a RN15, indicadores, segurança e testes; inclui autoauditoria pelo Painel Público, consolidação do Departamento Técnico, ranking de auditores, NC por item e ajuste de nota |
 | 22/12/2026 | 1.4.0 | Administrador Mestre, Analistas, Auditores, Agentes 5S, permissões com tipo e status (descritas em `docs/PERMISSOES.md`) |

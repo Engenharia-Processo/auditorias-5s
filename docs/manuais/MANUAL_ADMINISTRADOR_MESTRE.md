@@ -1,8 +1,8 @@
-# Manual do Administrador Mestre — Auditorias 5S v1.6
+# Manual do Administrador Mestre — Auditorias 5S v1.7
 
 Dec 22, 2026 · @Edison
 
-O Administrador Mestre é um único usuário (edison.ferreira@hennings.com.br) com acesso a tudo: cadastra pessoas, libera permissões, fecha meses, ajusta notas e cuida da segurança. Este manual mostra cada tarefa passo a passo.
+O Administrador Mestre é um único usuário (edison.ferreira@hennings.com.br) com acesso a tudo: cadastra pessoas, libera permissões, fecha meses, corrige respostas e cuida da segurança. Este manual mostra cada tarefa passo a passo.
 
 ## Primeiro acesso e o que só o Mestre faz
 
@@ -37,32 +37,37 @@ Para cadastrar:
 
 Os tipos de acesso somam: Visualizar < Consultar < Cadastrar < Editar < Excluir < Administrar. Exemplo: Auditorias: Excluir também consulta e cadastra.
 
-Para permitir que um Analista ajuste notas, libere **Auditorias** com o tipo **Administrar**. Para bloquear alguém sem apagar, use **Editar > Situação: Bloqueado**; para tirar uma permissão por um tempo, mude o status para **Suspensa**. Tudo fica no Registro de ações, com antes e depois.
+Duas permissões de conferência só você concede, cada uma separada: **Alterar alternativas das respostas** (corrigir respostas, que recalcula a nota) e **Consultar histórico de alterações** (ver as correções feitas). Para abrir as auditorias e conferir as respostas, a pessoa precisa também de **Auditorias: Consultar**. Nenhuma delas vem automaticamente para um Analista, e nenhum Analista consegue concedê-las. Para bloquear alguém sem apagar, use **Editar > Situação: Bloqueado**; para tirar uma permissão por um tempo, mude o status para **Suspensa**. Tudo fica no Registro de ações, com antes e depois.
 
-## Cronograma, fechamento do mês e ajuste de nota
+## Cronograma, fechamento do mês e correção de respostas
 
 **Cronograma.** Em Admin > Cronograma, programe a Auditoria do Mês de cada setor com data e auditor. O auditor só consegue fazer a Auditoria do Mês que estiver programada para ele, e só essas entram no ranking de auditores.
 
 **Fechamento do mês.** Em Admin > Fechamento do mês, escolha a unidade. Cada linha mostra o mês, as auditorias feitas, programadas × realizadas, áreas abaixo da nota mínima e a situação.
 
 1. Clique no número de **Auditorias do Mês** (botão “ver”) para abrir a lista das auditorias daquele mês.
-2. Clique numa auditoria para ver o detalhe: notas, penalização, itens não conformes, fotos e histórico de ajustes.
+2. Clique numa auditoria para ver o detalhe: notas, penalização, itens não conformes, fotos e histórico de correções.
 3. **Liberar notas** mostra as notas no Painel Público; **Fechar mês** congela notas e penalizações; **Reabrir** exige motivo.
 
-**Ajustar nota.** Use quando a nota registrada estiver errada (por exemplo, item avaliado errado).
+**Corrigir respostas.** Use quando uma pergunta foi respondida errado (por exemplo, marcada Não conforme quando estava conforme). A nota não é mais digitada à mão: ela é sempre calculada pelas respostas, com a mesma fórmula da auditoria.
 
-1. No detalhe de uma Auditoria do Mês, clique em **Ajustar nota**.
-2. Informe a nova nota (0 a 10) e a justificativa, com no mínimo 10 caracteres. Sem justificativa, o sistema não salva.
-3. Clique em **Salvar ajuste**.
+1. Abra o detalhe da auditoria (Fechamento do mês ou Gestão > Histórico) e clique em **Corrigir respostas**.
+2. Escolha a **Pergunta**. A tela mostra a resposta atual, a observação e se o item tem foto.
+3. Escolha a nova alternativa: **Conforme**, **Não conforme** ou **N/A**. Para Não conforme sem observação nem foto, descreva o problema na observação do item.
+4. Escreva o **Motivo da alteração**, com no mínimo 10 caracteres. Sem motivo, o sistema não salva.
+5. Clique em **Salvar correção**. Para corrigir outra pergunta, repita.
 
 O que acontece depois:
 
-- a nota registrada pelo auditor continua guardada e aparece no detalhe;
-- a penalização coletiva da unidade é recalculada, **também em mês fechado**;
-- o ajuste entra no **Histórico de ajustes da nota** (nota anterior, nova, responsável, data, justificativa) e no Registro de ações;
-- Gestão, Relatórios e Painel Público passam a usar a nota ajustada.
+- a nota é recalculada (conformes ÷ (conformes + não conformes) × 10; N/A fica fora da conta);
+- a penalização coletiva da unidade é recalculada, **também em mês fechado**: se a área comum que causou o −1 passar de 8,000, o desconto sai de todos os setores; se cair abaixo, volta uma vez só em cada setor;
+- a nota original do envio continua guardada e aparece no detalhe como Nota original;
+- a correção entra no **Histórico de correções** (pergunta, alternativa, nota, penalização e nota final antes e depois, outros setores afetados, motivo, responsável e data), na aba **Gestão > Correções** e no Registro de ações;
+- Gestão, Relatórios, Fechamento, Painel Público e Premiações passam a usar a nota corrigida.
 
-**Premiações depois de um ajuste.** As premiações já apuradas da unidade, no mês e no trimestre da auditoria, são recalculadas na hora, mesmo com o período fechado. O mesmo vale para cancelamento, penalização recalculada ou nova auditoria.
+Vale para Auditorias do Mês e autoauditorias. Os ajustes manuais de nota feitos antes da v1.7 continuam no histórico, para consulta.
+
+**Premiações depois de uma correção.** As premiações já apuradas da unidade, no mês e no trimestre da auditoria, são recalculadas na hora, mesmo com o período fechado. O mesmo vale para cancelamento, penalização recalculada ou nova auditoria.
 
 | Situação da premiação | O que acontece |
 | --- | --- |
@@ -71,8 +76,6 @@ O que acontece depois:
 | Paga | o pagamento original não muda; se o valor devido mudar, abre uma regularização com a diferença |
 
 Em **Premiações > Recálculos e regularizações** ficam o histórico de cada mudança (antes e depois, motivo e responsável) e as regularizações pendentes. Para cada uma, clique em **Registrar ajuste** (por exemplo, desconto ou pagamento complementar na próxima carga) ou **Dispensar**, sempre descrevendo o que foi feito.
-
-A autoauditoria não tem botão de ajuste: ela não entra no resultado oficial.
 
 ## Autoauditorias, consolidação e indicadores da Gestão
 

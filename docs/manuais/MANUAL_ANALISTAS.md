@@ -1,4 +1,4 @@
-# Manual dos Analistas — Auditorias 5S v1.6
+# Manual dos Analistas — Auditorias 5S v1.7
 
 Dec 22, 2026 · @Edison
 
@@ -16,8 +16,9 @@ O Analista acompanha o programa 5S e faz as tarefas que o Administrador Mestre l
 | Relatórios: Visualizar | Relatórios |
 | Premiações: Visualizar | Premiações |
 | Cronograma, Setores, Padrinho, Auditores, Checklists, Unidades, Competências, Usuários ou Segurança | Admin, só com as abas correspondentes |
-| Auditorias: Consultar | detalhe das auditorias, com fotos |
-| Auditorias: Administrar | botão Ajustar nota |
+| Auditorias: Consultar | detalhe das auditorias para conferência: respostas, observações e fotos |
+| Alterar alternativas das respostas (só o Mestre libera; junto com Auditorias: Consultar) | botão Corrigir respostas no detalhe da auditoria |
+| Consultar histórico de alterações (só o Mestre libera) | aba Correções na Gestão e o Histórico de correções no detalhe |
 
 Você só vê dados das unidades autorizadas. Se faltar algo, peça ao Administrador Mestre; uma permissão pode estar **Suspensa** por um tempo.
 
@@ -36,6 +37,7 @@ Comece pelos **Filtros** (unidade, ano, mês, trimestre, semestre, período De/A
 | Recorrência | itens que voltam a dar NC no mesmo setor |
 | Penalizações | áreas que causaram e que sofreram penalização |
 | Histórico | todas as auditorias do filtro |
+| Correções | cada resposta corrigida: antes e depois da alternativa, da nota, da penalização e da nota final, outros setores afetados, motivo, responsável e data (só com Consultar histórico de alterações) |
 
 Como ler os números:
 
@@ -44,19 +46,20 @@ Como ler os números:
 - **Ranking de auditores** conta só Auditorias do Mês programadas no cronograma e concluídas; quantidades iguais ficam na mesma posição.
 - **Departamento Técnico** fica pendente até os 4 setores técnicos terem a Auditoria do Mês.
 
-## Relatórios, detalhe da auditoria e ajuste de nota
+## Relatórios, detalhe da auditoria e correção de respostas
 
-**Relatórios.** Escolha o tipo (Mensal, Trimestral, Semestral ou Anual), o período e os filtros e clique em **Gerar relatório**. O relatório traz indicadores, resultados por unidade, notas por setor e mês, Resultados consolidados e cada auditoria com os itens não conformes. As fotos só aparecem se você tiver Auditorias: Consultar. Autoauditorias do Painel Público aparecem identificadas com o nome de quem fez e com as fotos anexadas; notas ajustadas mostram também a nota registrada. Use o botão de imprimir do navegador para salvar em PDF.
+**Relatórios.** Escolha o tipo (Mensal, Trimestral, Semestral ou Anual), o período e os filtros e clique em **Gerar relatório**. O relatório traz indicadores, resultados por unidade, notas por setor e mês, Resultados consolidados e cada auditoria com os itens não conformes. As fotos só aparecem se você tiver Auditorias: Consultar. Autoauditorias do Painel Público aparecem identificadas com o nome de quem fez e com as fotos anexadas; notas corrigidas mostram também a nota original do envio. O botão Limpar filtros volta tudo ao mês atual, sem unidade escolhida. Use o botão de imprimir do navegador para salvar em PDF.
 
-**Detalhe da auditoria.** Abre ao clicar numa auditoria (Fechamento do mês, ocorrências de NC na Gestão, Admin > Auditorias). Mostra unidade, setor, tipo, auditor ou colaborador, notas, penalização, itens com NC, fotos e o **Histórico de ajustes da nota**.
+**Detalhe da auditoria.** Abre ao clicar numa auditoria (Fechamento do mês, ocorrências de NC na Gestão, Admin > Auditorias). Mostra unidade, setor, tipo, auditor ou colaborador, notas, penalização, itens com NC, fotos e o **Histórico de correções (para quem tem Consultar histórico de alterações)**.
 
-**Ajuste de nota** (só se o Mestre liberou Auditorias: Administrar):
+**Corrigir respostas** (só se o Mestre liberou Alterar alternativas das respostas). A nota não é digitada: ela é sempre calculada pelas respostas.
 
-1. No detalhe de uma Auditoria do Mês, clique em **Ajustar nota**.
-2. Digite a nova nota (0 a 10) e a justificativa, com pelo menos 10 caracteres.
-3. Clique em **Salvar ajuste**. O ajuste fica no histórico com seu nome, a data e o motivo, e a penalização da unidade é recalculada, inclusive em mês fechado.
+1. No detalhe da auditoria, clique em **Corrigir respostas**.
+2. Escolha a **Pergunta** e a nova alternativa: Conforme, Não conforme ou N/A.
+3. Para Não conforme sem observação nem foto, descreva o problema na observação do item.
+4. Escreva o **Motivo da alteração** (mínimo 10 caracteres) e clique em **Salvar correção**.
 
-Sem a permissão, o botão não aparece e o servidor recusa qualquer tentativa.
+O sistema recalcula a nota, a penalização coletiva da unidade (inclusive em mês fechado) e as premiações. A correção fica no histórico com seu nome, a data e o motivo. Sem a permissão, o botão não aparece e o servidor recusa qualquer tentativa.
 
 ## Tarefas administrativas que podem ser delegadas
 
@@ -68,7 +71,8 @@ Com a permissão certa, a aba correspondente aparece no Admin. Cada ação fica 
 | Fechar o mês e liberar notas no Painel Público | Competências: Editar | Admin > Fechamento do mês |
 | Reabrir um mês fechado | Competências: Administrar | Admin > Fechamento do mês |
 | Cancelar uma auditoria (com motivo) | Auditorias: Excluir | Admin > Auditorias |
-| Ajustar nota (com justificativa) | Auditorias: Administrar | detalhe da auditoria |
+| Corrigir respostas (com justificativa) | Alterar alternativas das respostas (liberada só pelo Mestre) | detalhe da auditoria |
+| Consultar as correções feitas | Consultar histórico de alterações (liberada só pelo Mestre) | Gestão > Correções e detalhe da auditoria |
 | Cadastrar setores, áreas padrinho, auditores, perguntas ou unidades | a funcionalidade com Cadastrar (Editar para alterar) | aba de mesmo nome |
 | Cadastrar pessoas | Usuários: Cadastrar, Editar ou Administrar (liberada só pelo Mestre) | Admin > Analistas, Auditores, Agentes 5S |
 | Premiações e sorteios | Premiações: Administrar | Premiações |
