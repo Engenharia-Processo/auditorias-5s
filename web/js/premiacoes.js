@@ -6,6 +6,9 @@ import {
   fmtNota, fmtData, fmtCompetencia, fmtMoeda, classeNota, carregando, mascote, MESES_LONGOS, competenciaAtual,
   TELAS,
 } from './comum.js';
+import { registrarValoresNosGraficos } from './graficos.js';
+
+registrarValoresNosGraficos();
 
 const raiz = document.getElementById('conteudo');
 const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE'];
@@ -98,7 +101,7 @@ function montarTela() {
   const abas = [['geral', 'Painel'], ['linha', 'Linha do tempo'], ['trofeu', 'Troféu Rotativo'], ['historico', 'Histórico e pagamentos']];
   const botoes = abas.map(([id, nome]) => h('button', { class: 'botao', role: 'tab', 'aria-selected': String(id === aba), dataset: { aba: id },
     onclick: () => { aba = id; for (const b of botoes) b.setAttribute('aria-selected', String(b.dataset.aba === id)); desenhar(); } }, nome));
-  const admin = perfil.pode('premiacoes.gerenciar');
+  const admin = perfil.pode('premiacoes.administrar');
   trocar(raiz,
     h('section', { class: 'boas-vindas' }, mascote('', ''),
       h('div', null, h('h1', null, 'Premiações do Programa 5S'),
@@ -126,13 +129,15 @@ const gravar = () => local.gravar('filtros-premiacoes', Object.fromEntries(['uni
 // ---------------------------------------------------------------------
 // Carga: apura (administrador) e le o resultado
 // ---------------------------------------------------------------------
+let carga = 0;
 async function atualizar(apurar = false) {
+  const minha = ++carga;   // so a carga mais recente desenha (troca rapida de filtros)
   gravar();
-  trocar(el.info, apurar && perfil.pode('premiacoes.gerenciar') ? 'Apurando as premiações...' : 'Carregando...');
+  trocar(el.info, apurar && perfil.pode('premiacoes.administrar') ? 'Apurando as premiações...' : 'Carregando...');
   try {
     const ano = Number(el.ano.value);
     if (apurar) {
-      for (const u of ref.unidades.filter((x) => perfil.administra(x.id, 'premiacoes.gerenciar'))) {
+      for (const u of ref.unidades.filter((x) => perfil.administra(x.id, 'premiacoes.administrar'))) {
         const { error } = await dados.executar('apurar_premiacoes', { p_unidade: u.id, p_ano: ano });
         if (error) throw error;
       }
@@ -145,6 +150,7 @@ async function atualizar(apurar = false) {
       dados.de('vw_configuracao_premiacoes').campos('id, unidade_id, setor_id, modalidade, ativo, vigencia_inicio, vigencia_fim, valor'),
     ]);
     for (const r of [p, so, co, cf]) if (r.error) throw r.error;
+    if (minha !== carga) return;
     D = { prem: p.data, sorteios: so.data, comps: co.data, config: cf.data };
     desenhar();
     trocar(el.info, `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${D.prem.length} apuração(ões) em ${ano}.`);
@@ -286,7 +292,7 @@ function abaTrofeu(P) {
             td('Concorrentes (≥ 8)', String(concorrentes), true),
             td('Situação', venc ? h('span', null, etiqueta(venc.status), sorteio ? h('span', { class: 'sutil bloco' }, `Sorteio ${sorteio.metodo === 'eletronico' ? 'eletrônico' : 'presencial'} em ${fmtData(sorteio.realizado_em)} por ${sorteio.realizado_por || '—'}`) : null)
               : empate.length ? etiqueta('aguardando_avaliacao') : '—'),
-            td('', empate.length && perfil.administra(uid, 'premiacoes.gerenciar') ? h('button', { class: 'botao botao-primario', onclick: () => formSorteio(uid, m, empate) }, 'Registrar sorteio') : null));
+            td('', empate.length && perfil.administra(uid, 'premiacoes.administrar') ? h('button', { class: 'botao botao-primario', onclick: () => formSorteio(uid, m, empate) }, 'Registrar sorteio') : null));
         })));
     }),
     D.sorteios.length ? cartao('Sorteios registrados', tabela([['Mês'], ['Unidade'], ['Participantes'], ['Nota empatada', true], ['Resultado'], ['Método'], ['Data'], ['Responsável'], ['Observações']],
@@ -337,7 +343,7 @@ function abaHistorico(P) {
         td('Valor', x.tipo_premio === 'trofeu' ? 'Troféu' : x.valor === null ? 'A definir' : fmtMoeda(x.valor), true),
         td('Status', h('span', null, etiqueta(x.status), x.periodo_fechado ? null : h('span', { class: 'sutil bloco' }, 'período aberto'))),
         td('Validação / pagamento', [x.validado_em ? `Validado em ${fmtData(x.validado_em)} por ${x.validado_por || '—'}` : null, x.pago_em ? `Pago em ${fmtData(x.pago_em)}` : null, x.observacoes].filter(Boolean).join(' · ') || '—'),
-        td('', perfil.administra(x.unidade_id, 'premiacoes.gerenciar') ? acoes(x) : null)))),
+        td('', perfil.administra(x.unidade_id, 'premiacoes.administrar') ? acoes(x) : null)))),
     lista.length > limite ? h('div', { class: 'acoes' }, h('button', { class: 'botao', onclick: () => { limite += 60; desenhar(); } }, `Mostrar mais (${limite} de ${lista.length})`)) : null);
 }
 
@@ -354,7 +360,7 @@ function acoes(x) {
   if (x.status === 'elegivel') b.push(h('button', { class: 'botao botao-primario', disabled: !x.periodo_fechado, title: x.periodo_fechado ? null : 'Feche o mês no Fechamento do mês para aprovar', onclick: () => acao(x, 'aprovar') }, 'Aprovar'));
   if (x.status === 'pagamento_pendente') b.push(h('button', { class: 'botao botao-primario', onclick: () => formPagamento(x) }, 'Registrar pagamento'));
   b.push(h('button', { class: 'botao botao-leve', onclick: () => formObservacao(x) }, 'Observação'));
-  if (perfil.principal && ['aprovada', 'pagamento_pendente', 'pago', 'elegivel', 'nao_elegivel'].includes(x.status) && x.periodo_fechado) {
+  if (perfil.mestre && ['aprovada', 'pagamento_pendente', 'pago', 'elegivel', 'nao_elegivel'].includes(x.status) && x.periodo_fechado) {
     b.push(h('button', { class: 'botao botao-leve', onclick: () => formReabrir(x) }, 'Reabrir'));
   }
   return h('div', { class: 'acoes-linha' }, b);

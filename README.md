@@ -44,7 +44,7 @@ A página `index.html` é onde o auditor faz a auditoria, com a agenda dele do m
 | `parametros_penalizacao` | A regra de penalização de uma unidade: classificação que gatilha, nota mínima, pontos, vigência e status |
 | `auditores` | Um auditor (ativo/inativo), ligado ao login dele |
 | `auditores_unidades` | Uma unidade em que o auditor pode auditar |
-| `usuarios` | Um usuário: nome, login ou e-mail, tipo, situação, administrador principal |
+| `usuarios` | Um usuário: nome, login ou e-mail, tipo, situação, Administrador Mestre, setor e unidade de trabalho, data de inclusão |
 | `usuarios_permissoes` | Permissões individuais de cada usuário (catálogo em `permissoes`) |
 | `usuarios_unidades` | Uma unidade liberada para um usuário |
 | `perguntas` | Uma pergunta de checklist (seção, número, versão) |
@@ -136,11 +136,11 @@ Em **Authentication > Sign In / Providers**:
 2. No SQL Editor:
 
 ```sql
--- o administrador principal e unico e protegido: so pode ser criado nesta manutencao direta
-set app.transferir_principal = 'sim';
-insert into public.usuarios (id, nome, login, perfil, administrador_principal)
+-- o Administrador Mestre e unico e protegido: so pode ser criado nesta manutencao direta
+set app.transferir_mestre = 'sim';
+insert into public.usuarios (id, nome, login, perfil, administrador_mestre)
 select id, 'Seu Nome Completo', 'seulogin', 'admin', true from auth.users where email = 'seulogin@login.hennings.com.br';
-reset app.transferir_principal;
+reset app.transferir_mestre;
 
 insert into public.auditores (nome, usuario_id)
 select nome, id from public.usuarios where login = 'seulogin';
@@ -160,7 +160,7 @@ supabase functions deploy gerenciar-usuario
 supabase secrets set SITE_URL=https://SEU-APP.vercel.app LOGIN_DOMINIO=login.hennings.com.br
 ```
 
-Na tela **Admin > Usuários**, o administrador principal informa nome, usuário, senha inicial (ou deixa o app gerar), tipo (Analista ou Auditor), unidades, auditor e as permissões individuais. O app mostra a senha inicial uma única vez, e a pessoa cria a própria senha no primeiro acesso. **Redefinir senha** gera uma nova senha temporária. Veja `docs/PERMISSOES.md`.
+Nas abas **Admin › Analistas, Auditores e Agentes 5S**, o Administrador Mestre informa o nome completo, o login, a senha inicial (ou deixa o app gerar), a unidade e o setor de trabalho (Auditor e Agente 5S), as unidades autorizadas e as permissões, com o tipo de acesso e o status de cada uma. O app mostra a senha inicial uma única vez, e a pessoa cria a própria senha no primeiro acesso. **Redefinir senha** gera uma nova senha temporária. Veja `docs/PERMISSOES.md`.
 
 ### 5. Publicar na Vercel
 

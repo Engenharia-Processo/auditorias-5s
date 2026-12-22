@@ -6,6 +6,9 @@ import {
   fmtNota, fmtPct, fmtData, fmtPontos, fmtCompetencia, classeNota, mostrarDetalheAuditoria, carregando, mascote, MESES_LONGOS,
   TELAS,
 } from './comum.js';
+import { registrarValoresNosGraficos } from './graficos.js';
+
+registrarValoresNosGraficos();
 
 const raiz = document.getElementById('conteudo');
 const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE', '#B36D0C', '#1B3470'];
@@ -88,7 +91,7 @@ function montarTela() {
   trocar(raiz,
     h('section', { class: 'boas-vindas' }, mascote('', ''),
       h('div', null, h('h1', null, 'Gestão das auditorias 5S'),
-        h('p', null, perfil.principal ? 'Consolidado de todas as unidades ou de uma unidade.' : 'Indicadores das suas unidades.'))),
+        h('p', null, perfil.mestre ? 'Consolidado de todas as unidades ou de uma unidade.' : 'Indicadores das suas unidades.'))),
     h('details', { class: 'cartao painel-filtros', open: window.matchMedia('(min-width: 720px)').matches },
       h('summary', { class: 'filtros-topo' }, h('h2', null, 'Filtros'), h('span', { class: 'botao botao-leve' }, 'Mostrar / ocultar')),
       h('div', { class: 'filtros' },
@@ -155,9 +158,12 @@ async function buscarTudo(montar) {
   return linhas;
 }
 
+let atualizarDeNovo = false;
 async function atualizar(silencioso = false) {
-  if (carregandoAgora) return;
+  // Filtro trocado enquanto carregava: refaz a busca no fim (antes a troca era descartada)
+  if (carregandoAgora) { atualizarDeNovo = true; return; }
   carregandoAgora = true;
+  atualizarDeNovo = false;
   local.gravar('filtros-gestao', Object.fromEntries(['unidade', 'ano', 'mes', 'tri', 'sem', 'de', 'ate', 'setor', 'classif', 'auditor', 'tipo', 'status'].map((k) => [k, el[k].value])));
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
@@ -178,6 +184,7 @@ async function atualizar(silencioso = false) {
     aviso('Não foi possível carregar: ' + mensagemErro(e), 'erro', 8000);
   } finally {
     carregandoAgora = false;
+    if (atualizarDeNovo) atualizar(true);
   }
 }
 
@@ -203,24 +210,6 @@ function tabela(cab, linhas, classe = 'responsiva') {
 const td = (r, v, num) => h('td', { 'data-rotulo': r, class: num ? 'num' : null }, v);
 
 // Escreve o valor em cima de cada barra (grafico vertical)
-const rotulosNasBarras = {
-  id: 'rotulosNasBarras',
-  afterDatasetsDraw(chart) {
-    const { ctx } = chart;
-    ctx.save();
-    ctx.font = `600 12px ${Chart.defaults.font.family}`;
-    ctx.fillStyle = '#0F234E';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    chart.data.datasets.forEach((ds, i) => {
-      chart.getDatasetMeta(i).data.forEach((barra, j) => {
-        const v = ds.data[j];
-        if (v !== null && v !== undefined) ctx.fillText(String(v), barra.x, barra.y - 4);
-      });
-    });
-    ctx.restore();
-  },
-};
 
 function grafico(tipo, dados, opcoes = {}, altura = 280) {
   const canvas = h('canvas', { role: 'img', 'aria-label': opcoes.titulo || 'Gráfico' });
@@ -228,7 +217,7 @@ function grafico(tipo, dados, opcoes = {}, altura = 280) {
   caixa.style.height = `${altura}px`;
   requestAnimationFrame(() => {
     graficos.push(new Chart(canvas, {
-      type: tipo, data: dados, plugins: opcoes.rotulos ? [rotulosNasBarras] : [],
+      type: tipo, data: dados, plugins: [],
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
         plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, ...(opcoes.plugins || {}) },

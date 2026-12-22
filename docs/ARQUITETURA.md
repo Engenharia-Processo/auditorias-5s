@@ -158,14 +158,14 @@ Ver CONFIGURACAO.md.
 | `registrar_acesso` | — | Grava o acesso no registro de ações |
 | `confirmar_troca_senha` | — | Encerra a obrigação de trocar a senha temporária |
 | `admin_listar_usuarios` | — | Usuários que quem chamou pode gerenciar (exige permissão de usuários) |
-| `admin_salvar_usuario` | `p_id`, `p_nome`, `p_perfil`, `p_ativo`, `p_bloqueado`, `p_unidades`, `p_auditor_id`, `p_permissoes` | Altera tipo, situação, unidades, permissões e auditor; cada parte exige a sua permissão administrativa |
+| `admin_salvar_usuario` | `p_id`, `p_nome`, `p_perfil`, `p_ativo`, `p_bloqueado`, `p_unidades`, `p_auditor_id`, `p_unidade_trabalho`, `p_setor_trabalho`, `p_permissoes` (json: funcionalidade, tipo, status) | Altera tipo, situação, trabalho, unidades, permissões e auditor; cada parte exige o seu tipo de acesso em Usuários e acessos |
 | `pode_gerenciar_usuario` | `p_acao`, `p_alvo`, `p_unidades` | Usada pela função `gerenciar-usuario` com o token de quem chamou |
 | `tipos_auditoria`, `classificacoes_area` | — | Listas fixas do sistema |
 
 **Serviço de servidor `gerenciar-usuario`:**
 
 - `acao: 'criar'`, com nome, login ou e-mail, tipo, unidades, auditor e senha inicial opcional (exige "Criar usuários");
-- `acao: 'redefinir_senha'`, com o `usuario_id` (exige "Redefinir senhas"; nunca a do administrador principal).
+- `acao: 'redefinir_senha'`, com o `usuario_id` (exige Usuários e acessos › Editar; nunca a do Administrador Mestre).
 
 Ele usa a chave secreta do provedor **só no servidor**.
 

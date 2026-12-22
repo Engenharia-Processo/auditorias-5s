@@ -11,20 +11,20 @@ import { autenticacao } from './servicos/autenticacao.js';
 export { dados, arquivos, autenticacao };
 
 export const PAPEIS = {
-  admin: 'Administrador principal',
+  admin: 'Administrador Mestre',
   analista: 'Analista',
   auditor: 'Auditor',
+  agente: 'Agente 5S',
 };
 
 // Permissoes que abrem cada tela (qualquer uma delas basta). O banco confere de novo.
 export const TELAS = {
-  auditar: ['auditorias.realizar'],
-  gestao: ['gestao.consultar'],
-  relatorios: ['relatorios.consultar'],
-  premiacoes: ['premiacoes.consultar', 'premiacoes.gerenciar'],
-  admin: ['cronograma.gerenciar', 'competencias.gerenciar', 'competencias.reabrir', 'premiacoes.gerenciar', 'padrinho.gerenciar',
-    'cadastros.setores', 'cadastros.auditores', 'cadastros.checklists', 'cadastros.unidades', 'auditorias.cancelar',
-    'usuarios.criar', 'usuarios.editar', 'usuarios.senhas', 'usuarios.permissoes', 'usuarios.unidades', 'seguranca.configurar'],
+  auditar: ['auditorias.cadastrar'],
+  gestao: ['gestao.visualizar'],
+  relatorios: ['relatorios.visualizar'],
+  premiacoes: ['premiacoes.visualizar'],
+  admin: ['cronograma.cadastrar', 'competencias.editar', 'premiacoes.administrar', 'padrinho.cadastrar', 'setores.cadastrar',
+    'auditores.cadastrar', 'checklists.cadastrar', 'unidades.cadastrar', 'auditorias.excluir', 'usuarios.visualizar', 'seguranca.visualizar'],
 };
 
 // ---------------------------------------------------------------------
@@ -171,21 +171,21 @@ export const local = {
 function montarPerfil(p) {
   const ativo = p.ativo && !p.bloqueado;
   const papel = ativo ? p.perfil : '';
-  const principal = ativo && Boolean(p.principal);
+  const mestre = ativo && Boolean(p.mestre);
   const unidades = (p.unidades || []).map(Number);
   const permissoes = new Set(ativo ? p.permissoes || [] : []);
-  const pode = (codigo) => principal || permissoes.has(codigo);
-  const naUnidade = (uid) => principal || unidades.includes(Number(uid));
+  const pode = (codigo) => mestre || permissoes.has(codigo);
+  const naUnidade = (uid) => mestre || unidades.includes(Number(uid));
   return {
-    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, principal, unidades, permissoes: [...permissoes],
+    id: p.id, login: p.login, email: p.email, nome: p.nome, papel, mestre, unidades, permissoes: [...permissoes],
     auditorId: p.auditor_id, auditor: p.auditor, trocarSenha: p.trocar_senha,
     pode,
     podeAlguma: (codigos) => codigos.some(pode),
     podeUnidade: (codigo, uid) => pode(codigo) && naUnidade(uid),
-    podeRegistrar: (uid) => pode('auditorias.realizar') && naUnidade(uid),
-    podeVerDetalhe: (uid) => pode('auditorias.detalhes') && naUnidade(uid),
+    podeRegistrar: (uid) => pode('auditorias.cadastrar') && naUnidade(uid),
+    podeVerDetalhe: (uid) => pode('auditorias.consultar') && naUnidade(uid),
     // compatibilidade: administra a unidade para a funcionalidade indicada
-    administra: (uid, codigo) => (codigo ? pode(codigo) : principal) && naUnidade(uid),
+    administra: (uid, codigo) => (codigo ? pode(codigo) : mestre) && naUnidade(uid),
   };
 }
 
@@ -222,7 +222,7 @@ export async function exigirLogin(raiz, permissoesAceitas) {
     trocar(raiz, h('section', { class: 'cartao centro' },
       mascote(),
       h('h2', null, 'Página não liberada para o seu acesso'),
-      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel] || '—'}. Para liberar, fale com o administrador principal do 5S.`),
+      h('p', null, `Seu acesso: ${PAPEIS[perfil.papel] || '—'}. Para liberar, fale com o Administrador Mestre do 5S.`),
       inicio ? h('a', { class: 'botao', href: inicio[0] }, `Ir para ${inicio[1]}`)
         : h('a', { class: 'botao', href: 'publico.html' }, 'Ir para o Painel Público')));
     return null;

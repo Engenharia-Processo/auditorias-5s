@@ -500,3 +500,16 @@ tr.destaque td { background: var(--laranja-claro); }
 .grupo-permissoes:last-child { grid-column: 1 / -1; }
 .grupo-permissoes:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 1rem; }
 .grupo-permissoes:last-child legend { grid-column: 1 / -1; }
+/* v1.4 · tipo de acesso e status por funcionalidade */
+.permissao-linha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--borda, #dde3ee); }
+.permissao-linha:last-child { border-bottom: 0; }
+.permissao-linha .permissao span { display: flex; flex-direction: column; }
+.permissao-linha .nota-permissao { color: var(--sutil); font-weight: 400; }
+.permissao-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; padding-left: 1.9rem; }
+.permissao-tipo select { min-height: 36px; padding: 0.25rem 0.5rem; font-size: 0.9rem; }
+.permissao-tipo select:disabled { opacity: 0.55; }
+.ajuda-nivel { color: var(--sutil); padding-left: 1.9rem; min-height: 0; }
+.ajuda-nivel:empty { display: none; }
+.lista-niveis { margin: 0; padding-left: 1rem; }
+.faixa-mestre { background: var(--laranja-claro); padding: 0.5rem 0.8rem; border-radius: 8px; }
+.grupo-permissoes:last-child { display: block; }

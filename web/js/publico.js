@@ -4,6 +4,9 @@
 // Somente leitura. Abas: andamento do mes, notas setoriais, resultados mensais e trimestrais.
 import { CONFIG } from './config.js';
 import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
+import { registrarValoresNosGraficos } from './graficos.js';
+
+registrarValoresNosGraficos();
 
 const raiz = document.getElementById('conteudo');
 const CORES = ['#0F234E', '#D98816', '#4A6FB5', '#F2B765', '#1E8A5A', '#8A95AE'];
@@ -75,7 +78,9 @@ function montarTela() {
 const lbl = (t, c) => h('label', null, t, c);
 const salvar = () => local.gravar('filtros-publico', { unidade: el.unidade.value, ano: el.ano.value, mes: el.mes.value, tri: el.tri.value, classif: el.classif.value });
 
+let carga = 0;
 async function carregar(silencioso = false) {
+  const minha = ++carga;   // so a carga mais recente desenha (troca rapida de ano)
   if (!silencioso) trocar(el.info, 'Atualizando...');
   try {
     // ano escolhido + ano anterior (comparativos com meses e trimestres anteriores)
@@ -88,6 +93,7 @@ async function carregar(silencioso = false) {
       todos.push(...data);
       if (data.length < 1000) break;
     }
+    if (minha !== carga) return;
     linhas = todos;
     const meses = [...new Set(linhas.map((l) => l.competencia))].filter((m) => m.startsWith(el.ano.value)).sort().reverse();
     const atual = el.mes.value || el.mesSalvo || (meses.includes(competenciaAtual()) ? competenciaAtual() : meses[0]);

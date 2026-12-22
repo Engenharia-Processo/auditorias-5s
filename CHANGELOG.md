@@ -1,27 +1,19 @@
 # Registro de alterações
 
-## 1.4.0 - Usuários, autenticação e controle individual de acessos
+## 1.4.0 - Administrador Mestre, Analistas, Auditores, Agentes 5S e controle individual de acessos
 
-Só as alterações do controle de acesso. Telas, cálculos, regras de auditoria, premiações e Painel Público foram preservados.
+Telas, cálculos, regras de auditoria, premiações e Painel Público foram preservados.
 
-- **Administrador principal:** um único usuário (marcado em `usuarios.administrador_principal`), com acesso total a todas as unidades e funcionalidades. É o único que concede permissões administrativas. Nenhum caminho (tela, API ou SQL comum) consegue desativá-lo, bloqueá-lo, rebaixá-lo, removê-lo ou criar outro principal.
-- **Tipos de usuário:** Administrador principal, Analista e Auditor. O tipo não dá nenhuma permissão sozinho.
-- **Permissões individuais** (tabelas `permissoes` e `usuarios_permissoes`): 22 permissões em 5 grupos (Consultas, Auditorias, Operação, Cadastros e Administração), marcadas uma a uma em caixas de seleção. Um usuário novo começa com tudo desmarcado.
-- **Regras no servidor** (banco e função `gerenciar-usuario`):
-  - cada tela e cada ação exige a sua permissão;
-  - ninguém altera o próprio acesso;
-  - ninguém concede uma permissão ou unidade que não tem;
-  - permissões administrativas só pelo administrador principal; "Conceder permissões administrativas" não pode ser concedida.
-- **Unidades por usuário:** a liberação vale em todas as consultas, relatórios, auditorias e cadastros.
-- **Situação do usuário:** Ativo, Bloqueado (temporário, mantém permissões) ou Inativo. Bloqueado e inativo não fazem login (bloqueio na conta de autenticação) e não leem nenhum dado.
-- **Primeiro acesso:** a senha inicial (digitada pelo administrador ou gerada pelo app) precisa ser trocada. Até a troca, o banco não entrega nenhum dado. A troca é conferida no servidor pela impressão do hash (a senha nunca é guardada).
-- **Registro:** toda alteração de tipo, situação, unidades e permissões fica em Registro de ações, com o responsável, o antes e depois e a data.
-- **Admin:** abas por permissão; Usuários com tipo, situação, unidades e permissões; nova aba **Permissões** com a relação das permissões e de quem tem cada uma.
-- **Conversão dos perfis antigos** (mesmas funções de antes):
-  - Administrador geral → Administrador principal;
-  - Administrador da unidade, Gestor, Leitor e Consulta → Analista;
-  - gerenciar usuários e o Registro de ações passam a ser só do administrador principal;
-  - o antigo perfil Consulta continua sem fotos: nova permissão "Detalhes e fotos das auditorias".
+- **Administrador Mestre:** usuário único e protegido no banco, com acesso total. É o único que concede funcionalidades administrativas.
+- **Áreas separadas no Admin:** Analistas, Auditores e Agentes 5S. Cada cadastro tem nome completo, login, senha inicial (digitada ou gerada), data de inclusão, situação (Ativo, Bloqueado ou Inativo), unidades autorizadas e permissões. Auditor e Agente 5S também têm setor e unidade de trabalho, que servem só para cadastro e consulta. O Agente 5S é independente dos Auditores: não realiza auditorias e não entra nas consultas de auditores.
+- **Permissões:** funcionalidade + tipo de acesso (Visualizar, Consultar, Cadastrar, Editar, Excluir, Administrar) + status (Ativa ou Suspensa), tudo conferido no banco. Nova aba **Permissões** para gerenciar por usuário, com a relação das funcionalidades.
+- **Regras:** ninguém amplia o próprio acesso nem concede o que não tem; funcionalidades administrativas só pelo Mestre; inativo ou bloqueado não faz login; primeiro acesso com troca obrigatória conferida no servidor; todo o histórico fica no Registro de ações, com o antes e depois.
+- **Gráficos:** valores escritos em todos os gráficos de Gestão, Painel Público e Premiações (barras, linhas e rosca), sem sobreposição. As notas aparecem com 3 casas, como nos indicadores.
+- **Correções:**
+  - Gestão: trocar um filtro enquanto a tela carregava fazia a troca ser ignorada. Agora a busca é refeita;
+  - Painel Público e Premiações: uma carga antiga não sobrescreve mais uma mais nova;
+  - desempenho: as regras de acesso passaram a ser calculadas uma vez por consulta, e as consultas da Gestão ficaram de 5 a 90 vezes mais rápidas.
+- **Conversão dos perfis antigos:** mesmas funções de antes (ver docs/PERMISSOES.md). Gerenciar usuários, Backups e Registro de ações passam a ser do Mestre.
 
 ## 1.3.0 - Premiações, filtro trimestral, acesso individual dos auditores, Painel Público ampliado e Áreas Padrinho
 

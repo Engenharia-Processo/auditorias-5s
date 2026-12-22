@@ -115,14 +115,14 @@ def aba(pg, nome):
     pg.wait_for_timeout(700)
 
 
-# v1.4: o perfil antigo vira tipo + permissoes individuais (mesmas funcoes de antes)
+# v1.4: o perfil antigo vira tipo + permissoes individuais com tipo de acesso (mesmas funcoes de antes)
 PERFIS_V14 = {
-    'Auditor': ('auditor', ['Gestão', 'Relatórios', 'Detalhes e fotos das auditorias', 'Realizar auditorias']),
-    'Administrador da unidade': ('analista', ['Gestão', 'Relatórios', 'Premiações (consultar)', 'Detalhes e fotos das auditorias', 'Realizar auditorias',
-                                              'Cancelar auditorias', 'Cronograma', 'Fechamento do mês', 'Premiações (administrar)', 'Áreas Padrinho',
-                                              'Setores e áreas comuns', 'Auditores']),
-    'Leitor': ('analista', ['Gestão', 'Relatórios', 'Premiações (consultar)', 'Detalhes e fotos das auditorias']),
-    'Consulta': ('analista', ['Gestão']),
+    'Auditor': ('auditor', 'Auditores', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Auditorias': 'Cadastrar'}),
+    'Administrador da unidade': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Premiações': 'Administrar',
+                                 'Auditorias': 'Excluir', 'Cronograma': 'Editar', 'Fechamento do mês': 'Editar', 'Áreas Padrinho': 'Editar',
+                                 'Setores, áreas comuns e parâmetros': 'Editar', 'Auditores do cronograma': 'Editar'}),
+    'Leitor': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar', 'Relatórios': 'Visualizar', 'Premiações': 'Visualizar', 'Auditorias': 'Consultar'}),
+    'Consulta': ('analista', 'Analistas', {'Gestão (painel principal)': 'Visualizar'}),
 }
 
 
@@ -132,20 +132,25 @@ def campo_x(escopo, nome):
 
 
 def criar_usuario(pg, nome, login, perfil, unidades, auditor='novo'):
-    aba(pg, 'Usuários')
+    tipo, area, perms = PERFIS_V14[perfil]
+    aba(pg, area)
     form = pg.locator('form.cartao').first
-    tipo, perms = PERFIS_V14[perfil]
-    campo_x(form, 'Nome').fill(nome)
-    campo_x(form, 'Usuário (nome + número do crachá)').fill(login)
-    campo_x(form, 'Tipo de usuário').select_option(tipo)
-    campo_x(form, 'Auditor').select_option(value=auditor)
+    campo_x(form, 'Nome completo').fill(nome)
+    campo_x(form, 'Login (nome + número do crachá)').fill(login)
+    if tipo == 'auditor':
+        campo_x(form, 'Auditor do cronograma').select_option(value=auditor)
+        campo_x(form, 'Unidade de trabalho').select_option(label=unidades[0]); pg.wait_for_timeout(300)
+        campo_x(form, 'Setor de trabalho').select_option(index=1)
     for lab in form.locator('.checks label').all():
         if perfil == 'Consulta' or lab.inner_text().strip() in unidades:
             lab.locator('input').check()
-    for lab in form.locator('label.permissao').all():
-        if lab.locator('span').first.inner_text().split(' · ')[0].strip() in perms:
-            lab.locator('input').check()
-    form.get_by_role('button', name='Criar usuário').click()
+    for linha in form.locator('.permissao-linha').all():
+        cb = linha.locator('input[type=checkbox]')
+        nomef = cb.get_attribute('aria-label').replace('Liberar ', '')
+        if nomef in perms:
+            cb.check()
+            linha.locator('select').first.select_option(label=perms[nomef])
+    form.get_by_role('button', name=re.compile('^Cadastrar')).click()
     pg.wait_for_selector('.senha-gerada', timeout=15000)
     senha = pg.locator('.senha-gerada').inner_text().strip()
     return senha
@@ -266,6 +271,7 @@ def main():
             cred['lia_login'] = 'lia9012'; cred['lia_senha'] = criar_usuario(pg, 'Lia Responsável da Área', 'lia9012', 'Leitor', ['Unidade de Homologação'], ''); fechar_modal(pg)
             cred['pedro_login'] = 'pedro3456'; cred['pedro_senha'] = criar_usuario(pg, 'Pedro Auditor Fabril', 'pedro3456', 'Auditor', ['Unidade Fabril']); fechar_modal(pg)
             cred['consulta_login'] = 'consulta.geral'; cred['consulta_senha'] = criar_usuario(pg, 'Consulta Geral', 'consulta.geral', 'Consulta', [], ''); fechar_modal(pg)
+            aba(pg, 'Auditores')
             pg.wait_for_selector('td:has-text("Pedro Auditor Fabril")')
             shot(pg, '08-cadastro-usuarios', 'desktop', full=True)
             n = sql("select count(*) from usuarios where login in ('ana1234','carlos5678','lia9012','pedro3456','consulta.geral') and trocar_senha")
@@ -273,7 +279,7 @@ def main():
         caso('Cadastros', 'Inclusão de usuários (5 perfis) pela função de servidor', 'desk', 'usuários criados, senha temporária exibida uma vez', usuarios)
 
         def auditores():
-            aba(pg, 'Auditores')
+            aba(pg, 'Auditores do cronograma')
             pg.get_by_label('Nome completo').fill('Bruno Auditor Reserva')
             pg.locator('.checks label', has_text='Unidade de Homologação').locator('input').check()
             pg.get_by_role('button', name='Cadastrar').click()
@@ -655,7 +661,7 @@ def main():
                 problemas = []
                 m.goto(f'{APP}/admin.html'); m.wait_for_selector('[role=tab]')
                 for nome, arq in [('Cronograma', '09-cronograma'), ('Unidades', '05-cadastro-unidades'), ('Setores', '06-cadastro-setores'),
-                                  ('Auditores', '07-cadastro-auditores'), ('Usuários', '08-cadastro-usuarios'), ('Backups', '17-historico-de-backups')]:
+                                  ('Auditores do cronograma', '07-cadastro-auditores'), ('Auditores', '08-cadastro-usuarios'), ('Backups', '17-historico-de-backups')]:
                     m.get_by_role('tab', name=nome, exact=True).tap(); m.wait_for_timeout(1200)
                     if nome in ('Cronograma', 'Setores'):
                         m.get_by_label('Unidade').first.select_option(label='Unidade de Homologação'); m.wait_for_timeout(900)

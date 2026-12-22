@@ -27,7 +27,7 @@ async function iniciar() {
     dados.executar('classificacoes_area'),
   ]);
   for (const r of [u, s, t, c]) if (r.error) throw r.error;
-  const unidades = u.data.filter((x) => perfil.podeUnidade('relatorios.consultar', x.id));
+  const unidades = u.data.filter((x) => perfil.podeUnidade('relatorios.visualizar', x.id));
   const setores = s.data;
   const salvo = local.ler('filtros-relatorio', {});
   const hoje = new Date();
@@ -62,7 +62,7 @@ async function iniciar() {
   };
   el.fotos.addEventListener('change', () => { el.fotos.dataset.tocado = '1'; });
   // sem "Detalhes e fotos das auditorias" o relatorio sai so com as notas
-  if (!perfil.pode('auditorias.detalhes')) { el.fotos.checked = false; el.fotos.disabled = true; el.fotos.dataset.tocado = '1'; }
+  if (!perfil.pode('auditorias.consultar')) { el.fotos.checked = false; el.fotos.disabled = true; el.fotos.dataset.tocado = '1'; }
   el.periodo.addEventListener('change', ajustar);
   const preencherSetores = () => {
     const lista = setores.filter((x) => unidades.some((un) => un.id === x.unidade_id) && (!el.unidade.value || String(x.unidade_id) === el.unidade.value)

@@ -4,99 +4,93 @@
 
 | Tipo | Quem é | O que pode |
 | --- | --- | --- |
-| **Administrador principal** | Um único usuário, marcado em `usuarios.administrador_principal = true`. Na produção: o usuário de Edison Ferreira. | Tudo, em todas as unidades. É o único que concede ou retira permissões administrativas. |
-| **Analista** | Quem consulta, analisa ou administra partes do app. | Só as permissões marcadas para ele, só nas unidades liberadas. |
-| **Auditor** | Quem executa as auditorias. | Só as permissões marcadas para ele, nas unidades liberadas. Vê apenas as auditorias e agendamentos dele (regra da v1.3). |
+| **Administrador Mestre** | Um único usuário (`usuarios.administrador_mestre = true`). Na produção: Edison Ferreira (edison.ferreira@hennings.com.br). | Tudo, em todas as unidades. Único que concede funcionalidades administrativas. |
+| **Analista** | Consulta, analisa ou administra partes do app. | Só o que o Mestre liberar, nas unidades autorizadas. |
+| **Auditor** | Executa as auditorias. Tem setor e unidade de trabalho. | Só o que o Mestre liberar, nas unidades autorizadas. Vê só as auditorias e agendamentos dele (regra da v1.3). |
+| **Agente 5S** | Cadastro próprio, independente dos Auditores. Tem setor e unidade de trabalho. | Só o que o Mestre liberar. Não realiza auditorias e nunca é vinculado a um auditor do cronograma. |
 
-O tipo **não dá nenhuma permissão sozinho**. Um usuário novo começa com tudo desmarcado. O Painel Público continua aberto, sem login.
+O tipo de usuário **não libera nada sozinho**. Usuário novo começa sem nenhuma permissão. O Painel Público continua aberto, sem login.
 
-## Proteção do administrador principal
+## Como funciona uma permissão
 
-Valem em qualquer caminho (tela, chamada direta à API ou SQL comum), por gatilho no banco (`tg_usuarios_protege_principal`):
+Permissão = **funcionalidade liberada** + **tipo de acesso** + **status**.
 
-- não pode ser desativado, bloqueado, rebaixado nem removido;
-- não pode existir um segundo principal (índice único e gatilho);
-- as permissões e unidades dele não são gravadas: ele tem todas;
-- só ele mesmo altera o próprio nome, e só o nome;
-- nenhuma outra pessoa vê o principal na lista de usuários dela, nem redefine a senha dele.
+- **Tipos de acesso**, do menor para o maior: Visualizar, Consultar, Cadastrar, Editar, Excluir, Administrar. Cada funcionalidade mostra só os tipos que fazem sentido nela, e cada tipo inclui os anteriores da mesma funcionalidade (Editar inclui Cadastrar).
+- **Status**: Ativa ou Suspensa. Uma permissão suspensa continua cadastrada, mas não vale até ser reativada.
+- Tudo é conferido no banco. Exemplo: com Setores › Cadastrar, a pessoa inclui um setor, mas o banco recusa a alteração de um setor existente.
 
-Uma transferência futura só pode ser feita por manutenção direta no banco, por quem administra o Supabase:
+## Funcionalidades e tipos de acesso
+
+| Grupo | Funcionalidade | Tipos de acesso (o que cada um libera) | Concessão |
+| --- | --- | --- | --- |
+| Consultas | Gestão (painel principal) (`gestao`) | **Visualizar**: ver o painel, os gráficos e os indicadores | Livre |
+| Consultas | Relatórios (`relatorios`) | **Visualizar**: gerar e imprimir relatórios | Livre |
+| Consultas | Premiações (`premiacoes`) | **Visualizar**: ver as premiações<br>**Administrar**: participantes, apuração, sorteio, aprovação e pagamento | Livre |
+| Auditorias | Auditorias (`auditorias`) | **Consultar**: abrir as auditorias com respostas, observações e fotos<br>**Cadastrar**: realizar auditorias<br>**Excluir**: cancelar auditorias registradas | Livre (Agente 5S: até Consultar) |
+| Operação | Cronograma (`cronograma`) | **Cadastrar**: programar auditorias<br>**Editar**: reagendar, trocar o auditor e cancelar agendamentos | Livre |
+| Operação | Fechamento do mês (`competencias`) | **Editar**: fechar o mês e liberar as notas<br>**Administrar**: reabrir um mês fechado | Livre |
+| Operação | Áreas Padrinho (`padrinho`) | **Cadastrar**: cadastrar<br>**Editar**: editar, ativar e desativar | Livre |
+| Cadastros | Setores, áreas comuns e parâmetros (`setores`) | **Cadastrar**: cadastrar<br>**Editar**: editar, ativar e desativar | Livre |
+| Cadastros | Auditores do cronograma (`auditores`) | **Cadastrar**: cadastrar e liberar unidades<br>**Editar**: editar, ativar, desativar e retirar unidades | Livre |
+| Cadastros | Checklists e perguntas (`checklists`) | **Cadastrar**: cadastrar<br>**Editar**: editar, ativar e desativar | Livre |
+| Cadastros | Unidades (`unidades`) | **Cadastrar**: cadastrar<br>**Editar**: editar, ativar e desativar | Livre |
+| Administração | Usuários e acessos (`usuarios`) | **Visualizar**: ver os usuários<br>**Cadastrar**: cadastrar usuários<br>**Editar**: editar, ativar, desativar, bloquear e redefinir senhas<br>**Administrar**: alterar permissões e liberar unidades (só as que ele mesmo tem) | Só o Mestre concede |
+| Administração | Segurança e backups (`seguranca`) | **Visualizar**: consultar o histórico de alterações<br>**Administrar**: backups e configurações de segurança | Só o Mestre concede |
+| Administração | Conceder funcionalidades administrativas (`concessao`) | **Administrar**: conceder funcionalidades administrativas | Exclusiva do Mestre |
+
+## Regras de concessão (banco: `admin_salvar_usuario`)
+
+1. Ninguém altera o próprio acesso.
+2. Nome, situação, unidade e setor de trabalho e vínculo de auditor exigem **Usuários e acessos › Editar**. Tipo de usuário, permissões e unidades exigem **› Administrar**.
+3. Funcionalidades administrativas só o Mestre concede ou retira. "Conceder funcionalidades administrativas" não pode ser concedida a ninguém.
+4. Quem não é o Mestre só concede o que ele mesmo tem (funcionalidade e tipo), só nas suas unidades, e só gerencia usuários dessas unidades.
+5. Agente 5S: no máximo "Consultar" em Auditorias.
+6. Auditor e Agente 5S exigem unidade e setor de trabalho, e o setor precisa ser da unidade.
+
+## Proteção do Administrador Mestre
+
+Um gatilho no banco (`tg_usuarios_protege_mestre`) garante que o Mestre não pode ser criado, alterado, desativado, bloqueado nem removido pelo app ou por SQL comum. Ele também não pode ser rebaixado nem duplicado. Só o próprio Mestre altera o próprio nome. A transferência só pode ser feita por manutenção direta no banco:
 
 ```sql
 begin;
-set local app.transferir_principal = 'sim';
-update public.usuarios set administrador_principal = false, perfil = 'analista' where administrador_principal;
-update public.usuarios set administrador_principal = true,  perfil = 'admin'    where login = 'novo.login';
+set local app.transferir_mestre = 'sim';
+update public.usuarios set administrador_mestre = false, perfil = 'analista' where administrador_mestre;
+update public.usuarios set administrador_mestre = true,  perfil = 'admin'    where login = 'novo.login';
 commit;
 ```
 
-## Permissões disponíveis
+## Como fazer (Admin)
 
-| Grupo | Permissão | Código | O que libera | Concessão |
-| --- | --- | --- | --- | --- |
-| Consultas | Gestão | `gestao.consultar` | Painel de gestão: indicadores, notas, conformidade e auditores das unidades liberadas. | Quem tem “Alterar permissões” e a própria permissão |
-| Consultas | Relatórios | `relatorios.consultar` | Relatórios mensal, trimestral, semestral e anual, com fotos. | Quem tem “Alterar permissões” e a própria permissão |
-| Consultas | Premiações (consultar) | `premiacoes.consultar` | Painel, linha do tempo, troféu e histórico das premiações. | Quem tem “Alterar permissões” e a própria permissão |
-| Consultas | Detalhes e fotos das auditorias | `auditorias.detalhes` | Abrir cada auditoria: respostas, observações e fotos (Gestão, Relatórios e Auditar). | Quem tem “Alterar permissões” e a própria permissão |
-| Auditorias | Realizar auditorias | `auditorias.realizar` | Fazer Auditoria do Mês programada e Auto Auditoria. | Quem tem “Alterar permissões” e a própria permissão |
-| Auditorias | Cancelar auditorias | `auditorias.cancelar` | Cancelar uma auditoria registrada (com motivo). | Quem tem “Alterar permissões” e a própria permissão |
-| Operação | Cronograma | `cronograma.gerenciar` | Programar, reagendar e cancelar auditorias do cronograma. | Quem tem “Alterar permissões” e a própria permissão |
-| Operação | Fechamento do mês | `competencias.gerenciar` | Fechar o mês e publicar os resultados. | Quem tem “Alterar permissões” e a própria permissão |
-| Operação | Reabrir mês fechado | `competencias.reabrir` | Reabrir um mês já fechado (com motivo). | Quem tem “Alterar permissões” e a própria permissão |
-| Operação | Premiações (administrar) | `premiacoes.gerenciar` | Participantes, apuração, sorteio do troféu, aprovação e pagamento. | Quem tem “Alterar permissões” e a própria permissão |
-| Operação | Áreas Padrinho | `padrinho.gerenciar` | Cadastrar, editar e desativar Áreas Padrinho. | Quem tem “Alterar permissões” e a própria permissão |
-| Cadastros | Setores e áreas comuns | `cadastros.setores` | Setores, áreas comuns e parâmetros de penalização. | Quem tem “Alterar permissões” e a própria permissão |
-| Cadastros | Auditores | `cadastros.auditores` | Cadastro de auditores e das unidades em que auditam. | Quem tem “Alterar permissões” e a própria permissão |
-| Cadastros | Checklists e perguntas | `cadastros.checklists` | Perguntas dos checklists. | Quem tem “Alterar permissões” e a própria permissão |
-| Cadastros | Unidades | `cadastros.unidades` | Cadastro de unidades. | Quem tem “Alterar permissões” e a própria permissão |
-| Administração | Criar usuários | `usuarios.criar` | Cadastrar novos usuários (login e senha inicial ou convite por e-mail). | Só o principal concede |
-| Administração | Editar e bloquear usuários | `usuarios.editar` | Alterar nome e vínculo de auditor, ativar, desativar e bloquear usuários. | Só o principal concede |
-| Administração | Redefinir senhas | `usuarios.senhas` | Gerar uma nova senha temporária para outro usuário. | Só o principal concede |
-| Administração | Alterar permissões | `usuarios.permissoes` | Alterar o tipo e as permissões não administrativas de outros usuários (só as que ele mesmo tem). | Só o principal concede |
-| Administração | Liberar e bloquear unidades | `usuarios.unidades` | Liberar ou retirar unidades de outros usuários (só as unidades que ele mesmo tem). | Só o principal concede |
-| Administração | Segurança e backups | `seguranca.configurar` | Backups, registro de ações e configurações de segurança. | Só o principal concede |
-| Administração | Conceder permissões administrativas | `permissoes.conceder` | Exclusiva do administrador principal. Não pode ser concedida a outro usuário. | Exclusiva do principal (não pode ser concedida) |
-
-Regras de concessão, conferidas no banco por `admin_salvar_usuario`:
-
-1. Ninguém altera o próprio acesso.
-2. Cada parte da edição exige a sua permissão administrativa:
-   - nome, situação (Ativo, Bloqueado, Inativo) e vínculo de auditor: "Editar e bloquear usuários";
-   - tipo e permissões: "Alterar permissões";
-   - unidades: "Liberar e bloquear unidades".
-3. Permissões administrativas: só o principal concede ou retira.
-4. Quem não é o principal só concede permissões e unidades que ele mesmo tem, e só gerencia usuários das suas unidades.
-5. "Conceder permissões administrativas" não pode ser concedida a ninguém.
+- **Cadastrar Analistas, Auditores e Agentes 5S:** Admin › aba do tipo › formulário "Novo…". Preencha nome completo e login (ou e-mail). Informe a senha inicial ou deixe o app gerar uma. Para Auditor e Agente 5S, informe a unidade e o setor de trabalho. Depois marque as unidades autorizadas, libere as funcionalidades e escolha o tipo de acesso e o status de cada uma. A data de inclusão é gravada automaticamente.
+- **Editar, ativar, desativar, bloquear e redefinir senha:** na lista do tipo › Editar.
+- **Configurar permissões e liberar unidades de um usuário já cadastrado:** Admin › Permissões. Escolha o perfil e o usuário, ajuste e clique em **Salvar acessos**. A mesma aba mostra todas as funcionalidades e quem tem cada uma.
+- **Histórico:** Admin › Registro de ações. A coluna "O que mudou" mostra o antes e depois.
 
 ## Estrutura de dados (migration 12)
 
-| Tabela | O que guarda |
-| --- | --- |
-| `permissoes` (nova) | Catálogo: código, grupo, nome, descrição, se é administrativa e se é exclusiva. |
-| `usuarios_permissoes` (nova) | Permissões de cada usuário, com quem concedeu e quando. Sem escrita direta pela API. |
-| `trocas_senha_pendentes` (nova) | Senha temporária aguardando troca. Guarda só a impressão (md5) do hash, nunca a senha. Sem acesso pelo app. |
-| `usuarios` (ajustada) | + `administrador_principal`, `bloqueado`, `bloqueado_em`. Tipo (`perfil`): `admin`, `analista` ou `auditor`. Sem escrita direta pela API. |
-| `usuarios_unidades` (já existia) | Unidades liberadas para cada usuário. O principal vê todas. |
-| `registro_acoes` (já existia) | Toda alteração de acesso, com responsável, antes e depois, e data. |
-
-Funções de acesso usadas pelas políticas: `e_principal`, `tem_permissao`, `tem_permissao_unidade`, `minhas_permissoes`, `minhas_unidades`, `pode_ver_unidade`, `pode_registrar`, `pode_ver_premiacoes` e `gerencia_usuarios`.
+| Tabela | Situação | O que guarda |
+| --- | --- | --- |
+| `niveis_acesso` | nova | Os 6 tipos de acesso e a ordem. |
+| `permissoes` | nova | Funcionalidades, tipos aplicáveis, o que cada tipo libera, se é administrativa, exclusiva e o limite do Agente 5S. |
+| `usuarios_permissoes` | nova | Permissão de cada usuário: funcionalidade, tipo, status, quem concedeu, quando concedeu e quando alterou. Sem escrita direta pela API. |
+| `trocas_senha_pendentes` | nova | Senha temporária aguardando troca. Guarda só a impressão do hash, nunca a senha. |
+| `usuarios` | ajustada | + `administrador_mestre`, `bloqueado`, `bloqueado_em`, `unidade_trabalho_id`, `setor_trabalho_id`. `perfil`: admin, analista, auditor ou agente. `criado_em` = data de inclusão. |
+| `usuarios_unidades` | já existia | Unidades autorizadas. O Mestre vê todas. |
+| `registro_acoes` | já existia | Toda alteração de acesso, com responsável, antes e depois, e data. |
 
 ## Login e senha
 
-- **Senhas:** só no serviço de autenticação, com hash bcrypt. O app nunca guarda nem mostra uma senha depois de criada.
-- **Senha inicial:** digitada pelo administrador (8 a 72 caracteres, com letras e números) ou gerada pelo app. A troca no primeiro acesso é obrigatória para Analistas e Auditores. Enquanto ela não acontece, o banco não entrega nenhum dado (`meu_papel` vazio). `confirmar_troca_senha` só libera se a senha realmente mudou.
-- **Inativo ou bloqueado:** o login é bloqueado na conta de autenticação (`banned_until`) e o banco não entrega nenhum dado, mesmo com uma sessão aberta. Ao reativar, o login volta com as mesmas permissões e unidades.
+- **Senhas:** só no serviço de autenticação, com hash bcrypt. Nada de senha no app nem no banco do app.
+- **Primeiro acesso:** obrigatório para todos. Enquanto a senha temporária não for trocada, o banco não entrega nenhum dado. A troca é conferida no servidor.
+- **Inativo ou bloqueado:** o login é bloqueado na conta de autenticação, e o banco não entrega dados mesmo com uma sessão aberta.
 
 ## Conversão dos perfis antigos
 
-| Perfil antigo | Novo tipo | Permissões |
-| --- | --- | --- |
-| Administrador geral (o primeiro cadastrado) | Administrador principal | Todas |
-| Administrador geral (outros) | Analista | Todas as não administrativas, em todas as unidades |
-| Administrador da unidade | Analista | Gestão, Relatórios, Premiações (consultar e administrar), Detalhes e fotos, Realizar e cancelar auditorias, Cronograma, Fechamento do mês, Áreas Padrinho, Setores e Auditores |
-| Gestor | Analista | Gestão, Relatórios, Premiações (consultar), Detalhes e fotos, Realizar auditorias |
-| Leitor | Analista | Gestão, Relatórios, Premiações (consultar), Detalhes e fotos |
-| Consulta | Analista | Gestão, em todas as unidades (sem fotos, como antes) |
-| Auditor | Auditor | Gestão, Relatórios, Detalhes e fotos, Realizar auditorias |
-
-Gerenciar usuários, Backups e Registro de ações passam a ser só do principal, até que ele conceda essas permissões a alguém.
+| Antes | Depois |
+| --- | --- |
+| Administrador geral (o primeiro) | Administrador Mestre |
+| Administrador da unidade | Analista: Gestão, Relatórios (Visualizar); Premiações (Administrar); Auditorias (Excluir); Cronograma, Fechamento do mês, Áreas Padrinho, Setores e Auditores do cronograma (Editar) |
+| Gestor | Analista: Gestão, Relatórios, Premiações (Visualizar); Auditorias (Cadastrar) |
+| Leitor | Analista: Gestão, Relatórios, Premiações (Visualizar); Auditorias (Consultar) |
+| Consulta | Analista: Gestão (Visualizar), em todas as unidades, sem fotos |
+| Auditor | Auditor: Gestão, Relatórios (Visualizar); Auditorias (Cadastrar) |

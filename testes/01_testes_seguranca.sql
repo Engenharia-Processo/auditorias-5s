@@ -176,7 +176,7 @@ do $$ begin
   begin perform fechar_competencia(2::smallint, pg_temp.mes(), true); raise exception 'FALHA 10c: fechou outra unidade';
   exception when insufficient_privilege then null; end;
   -- v1.4: gerenciar usuarios e exclusivo do administrador principal (sem permissao concedida)
-  begin perform admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao', 'analista', true, false, '{1}', null, '{}');
+  begin perform admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao', 'analista', true, false, '{1}', null, null, null, '[]');
     raise exception 'FALHA 10d: admin local alterou usuario sem autorizacao'; exception when insufficient_privilege then null; end;
   begin perform 1 from admin_listar_usuarios(); raise exception 'FALHA 10e: admin local listou usuarios sem autorizacao';
   exception when insufficient_privilege then null; end;
@@ -294,7 +294,8 @@ end $$;
 -- 19) Usuario desativado perde o acesso na hora (v1.4: o administrador principal desativa)
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select admin_salvar_usuario('00000000-0000-0000-0000-00000000000b', 'Joao Silva', 'auditor', false, false, '{1}', (select id from auditores where nome = 'Joao Silva'),
-  array['gestao.consultar','relatorios.consultar','auditorias.realizar']);
+  1::smallint, (select id from setores where unidade_id = 1 order by id limit 1),
+  '[{"permissao": "gestao", "nivel": "visualizar"}, {"permissao": "relatorios", "nivel": "visualizar"}, {"permissao": "auditorias", "nivel": "cadastrar"}]');
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   if (select count(*) from vw_auditorias) + (select count(*) from unidades) <> 0 then raise exception 'FALHA 19'; end if;

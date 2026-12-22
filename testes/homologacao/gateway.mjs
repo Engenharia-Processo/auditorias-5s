@@ -196,8 +196,12 @@ async function rest(req, res, caminho, params, corpo) {
       if (!info) return enviar(res, 404, { code: 'PGRST202', message: `Could not find the function public.${nome}` });
       const args = corpo && typeof corpo === 'object' ? corpo : {};
       const valores = []; const lista = [];
+      // como o PostgREST: argumento json/jsonb recebe o JSON (inclusive listas); os demais, o valor
+      const { rows: tiposArg } = await pool.query(`select unnest(p.proargnames) nome, unnest(p.proargtypes::regtype[]::text[]) tipo
+        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1`, [nome]);
+      const json = new Set(tiposArg.filter((t) => ['json', 'jsonb'].includes(t.tipo)).map((t) => t.nome));
       for (const [k, v] of Object.entries(args)) {
-        valores.push(v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v);
+        valores.push(v !== null && typeof v === 'object' && (!Array.isArray(v) || json.has(k)) ? JSON.stringify(v) : v);
         lista.push(`${ident(k)} => $${valores.length}`);
       }
       const chamada = `public.${ident(nome)}(${lista.join(', ')})`;
