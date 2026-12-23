@@ -340,5 +340,5 @@ do $$ declare r record; begin
 end $$;
 \echo    OK
 
-do $$ begin if public.versao_banco() <> '1.7.0' then raise exception 'FALHA: versao'; end if; end $$;
+do $$ begin if public.versao_banco() <> '1.8.0' then raise exception 'FALHA: versao'; end if; end $$;
 select 'TESTES DA V1.7 PASSARAM' as resultado;

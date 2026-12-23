@@ -1,0 +1,77 @@
+{
+ "casos": [
+  {
+   "grupo": "1/validações",
+   "caso": "Cadastro do link e validações",
+   "ambiente": "desk",
+   "esperado": "não salva vazio nem inválido",
+   "status": "APROVADO",
+   "obs": "sem link: aviso; vazio e formatos inválidos (www…, abc, ftp://, javascript:) recusados na tela e no servidor; nada gravado"
+  },
+  {
+   "grupo": "2",
+   "caso": "Salvamento do endereço",
+   "ambiente": "desk",
+   "esperado": "salvo e confirmado",
+   "status": "APROVADO",
+   "obs": "confirmação \"Link do aplicativo salvo.\"; banco = http://127.0.0.1:8080/; mostrado em Link cadastrado"
+  },
+  {
+   "grupo": "3",
+   "caso": "Recuperação após novo acesso",
+   "ambiente": "android",
+   "esperado": "link continua salvo",
+   "status": "APROVADO",
+   "obs": "novo acesso (outro dispositivo, celular) mostra o link salvo"
+  },
+  {
+   "grupo": "4",
+   "caso": "Cópia do link",
+   "ambiente": "desk",
+   "esperado": "copiado com um clique",
+   "status": "APROVADO",
+   "obs": "área de transferência = http://127.0.0.1:8080/"
+  },
+  {
+   "grupo": "5",
+   "caso": "Compartilhamento pelo dispositivo",
+   "ambiente": "desk + android",
+   "esperado": "compartilha ou copia",
+   "status": "APROVADO",
+   "obs": "celular: abre o compartilhar do aparelho com título \"Auditorias 5S · Hennings\" e o link; computador sem esse recurso: copia o link e explica"
+  },
+  {
+   "grupo": "6",
+   "caso": "Atualização do endereço",
+   "ambiente": "desk",
+   "esperado": "substitui e registra",
+   "status": "APROVADO",
+   "obs": "atualizado para http://127.0.0.1:8080/index.html; Registro de ações guarda antes e depois"
+  },
+  {
+   "grupo": "7",
+   "caso": "Restrição ao Administrador Mestre",
+   "ambiente": "desk",
+   "esperado": "só o Mestre lê e altera",
+   "status": "APROVADO",
+   "obs": "sem aba e servidor recusa (403) para dani.analista, eva.analista, ana.auditora, gil.agente (inclui analista que gerencia usuários); anônimo recusado (403); link inalterado"
+  },
+  {
+   "grupo": "8",
+   "caso": "Link recebido por outro usuário",
+   "ambiente": "android",
+   "esperado": "exige login e respeita permissões",
+   "status": "APROVADO",
+   "obs": "link recebido abre a tela de login; após entrar, a auditora vê só o menu dela: Auditar, Gestão, Relatórios, Público"
+  },
+  {
+   "grupo": "9",
+   "caso": "Preservação da autenticação e permissões",
+   "ambiente": "desk",
+   "esperado": "nada muda",
+   "status": "APROVADO",
+   "obs": "catálogo de permissões igual (16); permissões dos usuários inalteradas (ex.: dani.analista = relatorios:visualizar)"
+  }
+ ],
+ "erros_js": []
+}

@@ -1,4 +1,4 @@
-# Manual do Administrador Mestre — Auditorias 5S v1.7
+# Manual do Administrador Mestre — Auditorias 5S v1.8
 
 Dec 22, 2026 · @Edison
 
@@ -93,6 +93,17 @@ Onde acompanhar na Gestão:
 **Departamento Técnico.** A nota consolidada é a média das notas finais da Auditoria do Mês dos 4 setores: CQ Depto. Técnico, Depto. Técnico Interno, Depto. Técnico Externo e Retrabalho Depto. Técnico. Enquanto algum dos 4 não tiver nota no mês, aparece **pendente**, com a nota parcial.
 
 Use o filtro **Tipo** para separar Auto Auditoria e Auditoria do Mês em qualquer aba; nos detalhes, a autoauditoria do Painel Público mostra quem a fez.
+
+## Compartilhamento do aplicativo
+
+Em **Admin > Compartilhamento** (só o Mestre vê esta aba) fica o endereço oficial do aplicativo, para enviar aos colaboradores.
+
+1. Digite o endereço completo em **Endereço (URL) do aplicativo**, começando com https:// (por exemplo, o endereço que aparece no navegador quando você abre o app).
+2. Clique em **Salvar link**. O link aparece em Link cadastrado, com a data e quem salvou.
+3. Use **Copiar link** para colar no e-mail ou no Teams, ou **Compartilhar aplicativo** para abrir o compartilhar do celular (WhatsApp, Teams, e-mail). Onde o aparelho não tem esse recurso, o link é copiado.
+4. Se o endereço mudar (por exemplo, um domínio da empresa), digite o novo e salve de novo.
+
+O sistema não salva endereço vazio ou incompleto. Cada troca fica no Registro de ações, com o antes e o depois. Compartilhar o link não libera acesso: quem abre passa pelo login e só vê o que as permissões dele permitem.
 
 ## Segurança, backups e versões
 

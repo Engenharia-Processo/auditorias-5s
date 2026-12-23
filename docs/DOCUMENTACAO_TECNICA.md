@@ -1,8 +1,8 @@
-# Auditorias 5S Hennings — Documentação técnica v1.7
+# Auditorias 5S Hennings — Documentação técnica v1.8
 
 Dec 22, 2026 · @Edison
 
-O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.7.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
+O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.8.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
 
 ## Arquitetura
 
@@ -147,6 +147,7 @@ Cada regra é garantida no servidor; a tela só mostra o resultado. Os testes ci
 | RN20 | Histórico de correções | Cada correção grava pergunta, alternativa, nota, penalização e nota final antes e depois, outros setores afetados, justificativa, responsável, data e se o mês estava fechado; nunca é alterado nem apagado; leitura só com Consultar histórico de alterações | historico\_respostas, vw\_historico\_respostas | Detalhe da auditoria, Gestão > Correções | 10 (8), homologação v1.7 11.2-17 e 11.3-23 |
 | RN21 | Permissões de conferência | Alterar alternativas das respostas e Consultar histórico de alterações são independentes e só o Mestre concede; nenhuma vem do tipo Analista; a conferência usa Auditorias: Consultar; o ajuste manual da nota foi desativado | permissoes, admin\_salvar\_usuario | Admin > Analistas | 10 (3, 9), homologação v1.7 11.3 |
 | RN22 | Autoauditoria igual à oficial | Mesmas perguntas, alternativas, instruções e fórmula do checklist do setor; campo de observação em todas as perguntas; Não conforme exige observação ou foto | publico\_formulario\_autoauditoria, registrar\_autoauditoria\_publica | Realizar autoauditoria | 10 (1, 2), homologação v1.7 11.1 |
+| RN23 | Link oficial do aplicativo | Só o Administrador Mestre lê e altera; não aceita vazio nem endereço inválido (exige https:// ou http:// completo); uma linha só; cada troca no Registro de ações com antes e depois; o link não concede acesso | configuracao\_compartilhamento, link\_aplicativo, salvar\_link\_aplicativo | Admin > Compartilhamento | 11 (1 a 5), homologação v1.8 |
 
 A fórmula da nota:
 
@@ -214,6 +215,7 @@ A documentação e os três manuais (Administrador Mestre, Analistas e Painel P�
 
 | Data | Versão | O que mudou |
 | --- | --- | --- |
+| 22/12/2026 | 1.8.0 | Compartilhamento do aplicativo (RN23): o Mestre cadastra, copia e compartilha o link oficial em Admin > Compartilhamento; manual do Mestre atualizado |
 | 22/12/2026 | 1.7.0 | Correção de respostas com recálculo (RN19), histórico de correções (RN20), permissões de conferência (RN21), autoauditoria igual à oficial (RN22), fim do ajuste manual da nota e Limpar filtros em Relatórios, Premiações e Painel Público; manuais atualizados |
 | 22/12/2026 | 1.6.0 | Fotos na autoauditoria do Painel Público (RN16), recálculo automático das premiações (RN17) e regularização de premiação paga (RN18); novas tabelas, fluxos, segurança das fotos sem login e testes; manuais do Mestre, dos Analistas e do Painel Público atualizados |
 | 22/12/2026 | 1.5.0 | Primeira edição completa: arquitetura, módulos, banco, fluxos, regras RN01 a RN15, indicadores, segurança e testes; inclui autoauditoria pelo Painel Público, consolidação do Departamento Técnico, ranking de auditores, NC por item e ajuste de nota |

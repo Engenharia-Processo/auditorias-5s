@@ -5,7 +5,7 @@
 // O servidor confere tudo (setor de suporte, respostas, limites de envio).
 import { CONFIG } from './config.js';
 import { dados, arquivos, h, trocar, aviso, mensagemErro, fmtNota, fmtData, fmtCompetencia, classeNota, mascote, carregando } from './comum.js';
-import { MAX_FOTOS_POR_PERGUNTA } from './regras/index.js';
+import { MAX_FOTOS_POR_PERGUNTA, calcularNota } from './regras/index.js';
 import { comprimirImagem } from './fotos.js';
 
 const MAX_FOTOS = MAX_FOTOS_POR_PERGUNTA;
@@ -75,12 +75,20 @@ async function telaFormulario(setor, nome) {
   if (aberta.error) { aviso(mensagemErro(aberta.error), 'erro', 8000); telaEscolha({ unidade: setor.unidade_id, setor: setor.setor_id, nome }); return; }
   const id = Array.isArray(aberta.data) ? aberta.data[0] : aberta.data;
   const estado = new Map(data.map((p) => [p.pergunta_id, { resultado: null, observacao: '', fotos: [] }]));
-  const progresso = h('div', { class: 'progresso-auditoria', role: 'status' });
+  // Mesma barra fixa da Auditoria do Mes: respondidas, pendentes e nota parcial
+  // (mesma funcao de calculo da auditoria oficial; o servidor recalcula no envio).
+  const progresso = h('div', { class: 'progresso', role: 'status' });
   const atualizar = () => {
     const v = [...estado.values()];
     const resp = v.filter((x) => x.resultado).length;
     const fotos = v.reduce((n, x) => n + x.fotos.length, 0);
-    trocar(progresso, `${resp} de ${v.length} respondidas · ${v.filter((x) => x.resultado === 'C').length} C · ${v.filter((x) => x.resultado === 'NC').length} NC · ${v.filter((x) => x.resultado === 'NA').length} N/A${fotos ? ` · ${fotos} foto(s)` : ''}`);
+    const c = v.filter((x) => x.resultado === 'C').length;
+    const nc = v.filter((x) => x.resultado === 'NC').length;
+    const na = v.filter((x) => x.resultado === 'NA').length;
+    const parcial = calcularNota(c, nc);
+    trocar(progresso,
+      h('span', null, `${resp} de ${v.length} respondidas · ${v.length - resp} pendentes · ${c} C · ${nc} NC · ${na} N/A · ${fotos} foto(s)`),
+      h('span', null, 'Nota parcial: ', h('strong', { class: classeNota(parcial) }, fmtNota(parcial))));
   };
   const cards = new Map();
   const secoes = [...new Set(data.map((p) => p.secao || ''))];
@@ -149,6 +157,7 @@ async function telaFormulario(setor, nome) {
       return card;
     }))),
   h('section', { class: 'cartao' }, lbl('Observações gerais', obsGeral)),
+  progresso,
   h('button', { class: 'botao botao-primario largo', type: 'submit' }, 'Concluir e registrar a autoauditoria'));
   atualizar();
   trocar(raiz,
@@ -156,7 +165,7 @@ async function telaFormulario(setor, nome) {
     h('section', { class: 'cartao' }, h('h2', null, `2. Formulário · ${setor.setor}`),
       h('p', { class: 'sutil' }, `${setor.unidade} · ${data[0].checklist_nome || ''} · respondido por ${nome}. Marque cada item. Em "Não conforme", descreva o que encontrou ou anexe uma foto; a observação pode ser usada em qualquer item. `
         + `Se quiser, anexe fotos pela câmera ou pela galeria (até ${MAX_FOTOS} por item).`)),
-    progresso, form);
+    form);
   window.scrollTo(0, 0);
 }
 

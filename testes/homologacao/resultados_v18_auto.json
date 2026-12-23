@@ -1,0 +1,133 @@
+{
+ "casos": [
+  {
+   "grupo": "1",
+   "caso": "Quantidade total de perguntas",
+   "ambiente": "desk",
+   "esperado": "total igual ao checklist, nota vazia",
+   "status": "APROVADO",
+   "obs": "\"0 de 34 respondidas · 34 pendentes · 0 C · 0 NC · 0 N/A · 0 foto(s)\" · nota parcial \"—\" (banco: 34 perguntas no checklist do setor)"
+  },
+  {
+   "grupo": "2/3",
+   "caso": "Respondidas e pendentes em tempo real",
+   "ambiente": "desk",
+   "esperado": "contadores mudam a cada clique",
+   "status": "APROVADO",
+   "obs": "a cada resposta: 1 de 34 respondidas / 33 pendentes; 2 de 34 respondidas / 32 pendentes; 3 de 34 respondidas / 31 pendentes"
+  },
+  {
+   "grupo": "4/5",
+   "caso": "Nota parcial e critérios de pontuação",
+   "ambiente": "desk",
+   "esperado": "nota muda com cada resposta, inclusive ao trocar",
+   "status": "APROVADO",
+   "obs": "2C+1NC=6,667; troca NC→C=10,000; volta C→NC=6,667 (iguais à fórmula C ÷ (C+NC) × 10)"
+  },
+  {
+   "grupo": "6",
+   "caso": "Tratamento das respostas N/A",
+   "ambiente": "desk",
+   "esperado": "N/A conta como respondida e não entra na nota",
+   "status": "APROVADO",
+   "obs": "N/A numa pergunta nova: nota continua 6,667 e conta como respondida (\"4 de 34 respondidas\"); trocar um Conforme por N/A tira o item da conta: 6,667 → 5,000 (1 C ÷ (1 C + 1 NC))"
+  },
+  {
+   "grupo": "6b",
+   "caso": "Só respostas N/A",
+   "ambiente": "desk",
+   "esperado": "nota parcial vazia",
+   "status": "APROVADO",
+   "obs": "só N/A: \"2 de 34 respondidas\", nota parcial \"—\" (igual à Auditoria do Mês)"
+  },
+  {
+   "grupo": "7",
+   "caso": "Barra sempre visível no rodapé",
+   "ambiente": "desk",
+   "esperado": "fixa ao rolar, no computador e no celular",
+   "status": "APROVADO",
+   "obs": "no meio do formulário a barra fica no rodapé da tela (y=856 de 900px)"
+  },
+  {
+   "grupo": "8",
+   "caso": "Persistência das respostas e da nota",
+   "ambiente": "desk",
+   "esperado": "nota gravada pelo servidor = nota parcial",
+   "status": "APROVADO",
+   "obs": "nota parcial no fim = 9,688; banco gravou 9,688 (31 C, 1 NC, 2 N/A, 34 respostas, 1 foto); tela final 9,688"
+  },
+  {
+   "grupo": "9",
+   "caso": "Comparação com a Auditoria do Mês",
+   "ambiente": "desk",
+   "esperado": "mesma contagem e mesma nota parcial",
+   "status": "APROVADO",
+   "obs": "mesmas 5 respostas: oficial \"5 de 34 respondidas · 0 foto(s)\" nota 6,667 · autoauditoria \"5 de 34 respondidas · 29 pendentes\" nota 6,667"
+  },
+  {
+   "grupo": "1",
+   "caso": "Quantidade total de perguntas",
+   "ambiente": "android",
+   "esperado": "total igual ao checklist, nota vazia",
+   "status": "APROVADO",
+   "obs": "\"0 de 34 respondidas · 34 pendentes · 0 C · 0 NC · 0 N/A · 0 foto(s)\" · nota parcial \"—\" (banco: 34 perguntas no checklist do setor)"
+  },
+  {
+   "grupo": "2/3",
+   "caso": "Respondidas e pendentes em tempo real",
+   "ambiente": "android",
+   "esperado": "contadores mudam a cada clique",
+   "status": "APROVADO",
+   "obs": "a cada resposta: 1 de 34 respondidas / 33 pendentes; 2 de 34 respondidas / 32 pendentes; 3 de 34 respondidas / 31 pendentes"
+  },
+  {
+   "grupo": "4/5",
+   "caso": "Nota parcial e critérios de pontuação",
+   "ambiente": "android",
+   "esperado": "nota muda com cada resposta, inclusive ao trocar",
+   "status": "APROVADO",
+   "obs": "2C+1NC=6,667; troca NC→C=10,000; volta C→NC=6,667 (iguais à fórmula C ÷ (C+NC) × 10)"
+  },
+  {
+   "grupo": "6",
+   "caso": "Tratamento das respostas N/A",
+   "ambiente": "android",
+   "esperado": "N/A conta como respondida e não entra na nota",
+   "status": "APROVADO",
+   "obs": "N/A numa pergunta nova: nota continua 6,667 e conta como respondida (\"4 de 34 respondidas\"); trocar um Conforme por N/A tira o item da conta: 6,667 → 5,000 (1 C ÷ (1 C + 1 NC))"
+  },
+  {
+   "grupo": "6b",
+   "caso": "Só respostas N/A",
+   "ambiente": "android",
+   "esperado": "nota parcial vazia",
+   "status": "APROVADO",
+   "obs": "só N/A: \"2 de 34 respondidas\", nota parcial \"—\" (igual à Auditoria do Mês)"
+  },
+  {
+   "grupo": "7",
+   "caso": "Barra sempre visível no rodapé",
+   "ambiente": "android",
+   "esperado": "fixa ao rolar, no computador e no celular",
+   "status": "APROVADO",
+   "obs": "no meio do formulário a barra fica no rodapé da tela (y=820 de 915px)"
+  },
+  {
+   "grupo": "8",
+   "caso": "Persistência das respostas e da nota",
+   "ambiente": "android",
+   "esperado": "nota gravada pelo servidor = nota parcial",
+   "status": "APROVADO",
+   "obs": "nota parcial no fim = 9,688; banco gravou 9,688 (31 C, 1 NC, 2 N/A, 34 respostas, 1 foto); tela final 9,688"
+  },
+  {
+   "grupo": "9",
+   "caso": "Comparação com a Auditoria do Mês",
+   "ambiente": "android",
+   "esperado": "mesma contagem e mesma nota parcial",
+   "status": "APROVADO",
+   "obs": "mesmas 5 respostas: oficial \"5 de 34 respondidas · 0 foto(s)\" nota 6,667 · autoauditoria \"5 de 34 respondidas · 29 pendentes\" nota 6,667"
+  }
+ ],
+ "erros_js": []
+}
