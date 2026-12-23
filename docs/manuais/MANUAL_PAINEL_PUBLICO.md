@@ -1,4 +1,4 @@
-# Manual do Painel Público — Auditorias 5S v1.7
+# Manual do Painel Público — Auditorias 5S v1.8
 
 Dec 22, 2026 · @Edison
 
@@ -30,7 +30,7 @@ Funciona no computador e no celular, sem login e sem código.
 1. No topo do Painel Público, clique em **Realizar autoauditoria** (ao lado de “Painel público”).
 2. Escolha a **Unidade**, o **Setor** (aparecem só as áreas de suporte) e escreva **Seu nome** completo.
 3. Clique em **Abrir o formulário do setor**. É o mesmo formulário da auditoria oficial: mesmas perguntas, alternativas e instruções.
-4. Marque cada item: **Conforme**, **Não conforme** ou **N/A**. O contador no topo mostra quantos faltam.
+4. Marque cada item: **Conforme**, **Não conforme** ou **N/A**. A barra azul no rodapé da tela acompanha o preenchimento, como na Auditoria do Mês: total de perguntas, respondidas, pendentes, contagem de C, NC, N/A e fotos e a nota parcial, que muda a cada resposta.
 5. Em **Não conforme**, descreva o que encontrou na caixa de observação ou anexe uma foto, como na auditoria oficial. Sem observação nem foto, o envio é bloqueado e o item fica destacado. Todo item tem a caixa de observação, para anotar algo mesmo quando está conforme. Se quiser, anexe fotos do item: “Tirar foto” abre a câmera do celular e “Galeria” escolhe várias de uma vez, até 20 por item. Cada foto aparece em miniatura, com legenda e os botões Trocar e Remover.
 6. Se quiser, escreva observações gerais e clique em **Concluir e registrar a autoauditoria**.
 7. A tela mostra a nota, o número da autoauditoria e a contagem de conformes, não conformes e N/A. Clique em **Ver no Painel Público** para conferir o marcador Autoauditoria do seu setor.
