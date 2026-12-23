@@ -1,6 +1,6 @@
 # Registro de alterações
 
-## 1.8.0 - Compartilhamento do aplicativo
+## 1.8.0 - Compartilhamento do aplicativo e acompanhamento na Autoauditoria
 
 Só a inclusão pedida; login, cadastros, permissões, painéis, formulários, indicadores, gráficos, filtros e regras não mudaram.
 
@@ -9,6 +9,7 @@ Só a inclusão pedida; login, cadastros, permissões, painéis, formulários, i
 - Compartilhar usa o recurso do aparelho (WhatsApp, Teams, e-mail no celular); onde não existe, copia o link e avisa.
 - O link fica guardado no banco até o Mestre trocar; cada troca vai para o Registro de ações com o antes e o depois.
 - O link não libera nada: quem o abre passa pelo login e só vê o que as permissões dele permitem.
+- **Autoauditoria (Painel Público):** a linha de contagem do topo virou a mesma barra fixa no rodapé da Auditoria do Mês, com total, respondidas, pendentes, C, NC, N/A, fotos e **nota parcial** em tempo real (mesma função de cálculo da auditoria oficial; o servidor continua calculando a nota gravada). Só a tela de autoauditoria mudou.
 
 ## 1.7.0 - Correção de respostas, permissões de conferência, autoauditoria igual à oficial e Limpar filtros
 
