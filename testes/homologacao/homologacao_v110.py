@@ -569,6 +569,20 @@ def main():
             return 'nenhuma chave secreta, conexão do banco ou regra do servidor no código enviado ao navegador (a regra da liberação roda no banco)'
         caso('S5', 'Nada sensível no código do navegador', 'build', 'Segurança', s5)
 
+        def s6():
+            # ajuste aprovado: quem tem so "Indicadores: configurar" (v1.9) passa a abrir o Admin
+            sql("insert into usuarios_permissoes (usuario_id, permissao, nivel) select id, 'indicadores', 'editar' from usuarios where login = 'joana.historico' on conflict do nothing")
+            outras = sql("select string_agg(permissao, ',') from usuarios_permissoes up join usuarios u on u.id = up.usuario_id where u.login = 'joana.historico'")
+            c7, w = contexto(nav, b.DESK)
+            entrar(w, 'joana.historico')
+            menus = b.menus(w)
+            w.goto(f'{APP}/admin.html'); w.wait_for_timeout(3000)
+            abas = [t.inner_text().strip() for t in w.locator('h1 + .abas [role=tab]').all()]
+            c7.close()
+            exigir('Admin' in menus and 'Indicadores' in abas and 'Padrões 5S' not in abas, f'menus {menus} abas {abas}')
+            return f'usuário com {outras}: menu Admin aparece e abre só nas abas liberadas ({", ".join(abas)})'
+        caso('S6', 'Admin para quem só tem Indicadores: configurar', 'desk', 'ajuste aprovado', s6)
+
         # ================================================================ CELULAR
         def m1():
             c6, k = contexto(nav, CEL)
