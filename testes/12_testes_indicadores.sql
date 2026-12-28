@@ -87,10 +87,10 @@ end $$;
 \echo    OK
 \echo 6. Catalogo: 17 permissoes; a nova e administrativa e nao vem para ninguem automaticamente
 do $$ begin
-  if (select count(*) from permissoes) <> 17 then raise exception 'FALHA 6a'; end if;
+  if (select count(*) from permissoes) <> 18 then raise exception 'FALHA 6a'; end if;
   if not (select administrativa from permissoes where codigo = 'indicadores') then raise exception 'FALHA 6b'; end if;
   if (select count(*) from usuarios_permissoes where permissao = 'indicadores') <> 1 then raise exception 'FALHA 6c'; end if;
 end $$;
 \echo    OK
-do $$ begin if public.versao_banco() <> '1.9.0' then raise exception 'FALHA: versao'; end if; end $$;
+do $$ begin if public.versao_banco() <> '1.10.0' then raise exception 'FALHA: versao'; end if; end $$;
 select 'TESTES DA V1.9 PASSARAM' as resultado;

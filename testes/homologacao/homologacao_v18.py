@@ -149,7 +149,7 @@ def main():
 
         def t9():
             # v1.9 acrescentou 1 permissao aprovada (Indicadores: configurar); as 16 anteriores seguem iguais
-            perms = sql("select count(*) from permissoes where codigo <> 'indicadores'")
+            perms = sql("select count(*) from permissoes where codigo not in ('indicadores', 'padroes')")
             mestre = b.perms_bd('edison.admin') if hasattr(b, 'perms_bd') else ''
             dani = b.perms_bd('dani.analista')
             exigir(perms == '16', perms)

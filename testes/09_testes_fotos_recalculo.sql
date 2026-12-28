@@ -81,7 +81,8 @@ do $$ declare c text; begin
         raise exception 'FALHA 1f: 21a foto'; exception when insufficient_privilege then null; end;
   insert into storage.objects (bucket_id, name) values ('fotos', pg_temp.cam(current_setting('t.envio'), current_setting('t.p2')));
   -- anonimo nao le nem apaga fotos
-  begin perform 1 from storage.objects; raise exception 'FALHA 1g: anon leu fotos'; exception when insufficient_privilege then null; end;
+  -- (como no Supabase, o anonimo tem acesso a tabela e o RLS decide: nao ve nenhuma foto)
+  begin if exists (select 1 from storage.objects where bucket_id = 'fotos') then raise exception 'FALHA 1g: anon leu fotos'; end if; exception when insufficient_privilege then null; end;
   begin delete from storage.objects; raise exception 'FALHA 1h: anon apagou'; exception when insufficient_privilege then null; end;
   begin perform 1 from autoauditorias_publicas_envios; raise exception 'FALHA 1i'; exception when insufficient_privilege then null; end;
 end $$;

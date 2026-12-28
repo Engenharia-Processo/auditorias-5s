@@ -38,3 +38,7 @@ configuracao_indicadores|codigo|semeada
 consolidacoes|id|semeada
 consolidacoes_setores|consolidacao_id, setor_id|semeada
 versoes_sistema|versao|semeada
+padroes_fotos|id
+padroes_etiquetas|id
+padroes_versoes|tipo, padrao_id, versao
+padroes_uso|dia, tipo, padrao_id, acao

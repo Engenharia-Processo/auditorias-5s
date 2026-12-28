@@ -19,7 +19,8 @@ function montarCabecalho() {
   trocar(document.getElementById('cabecalho'),
     h('div', { class: 'marca' }, h('img', { src: CONFIG.LOGO, alt: '' }), h('div', null, CONFIG.EMPRESA, h('small', null, 'Programa 5S · autoauditoria'))),
     h('nav', null, h('a', { href: 'publico.html' }, 'Painel público'),
-      h('a', { href: 'autoauditoria.html', class: 'ativo destaque-auto', 'aria-current': 'page' }, 'Realizar autoauditoria')),
+      h('a', { href: 'autoauditoria.html', class: 'ativo destaque-auto', 'aria-current': 'page' }, 'Realizar autoauditoria'),
+      h('a', { href: 'padroes.html', class: 'destaque-auto' }, 'Padrões 5S')),
     h('div', { class: 'usuario' }, h('a', { class: 'botao botao-leve', href: 'index.html' }, 'Entrar')));
 }
 

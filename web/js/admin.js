@@ -7,6 +7,7 @@ import {
   TELAS, lerConfigIndicadores,
 } from './comum.js';
 import { CONFIG } from './config.js';
+import { abaPadroes } from './admin_padroes.js';
 
 const raiz = document.getElementById('conteudo');
 let perfil;
@@ -38,6 +39,7 @@ const ABAS = [
   ['versoes', 'Versões', abaVersoes, null],
   ['compartilhamento', 'Compartilhamento', abaCompartilhamento, 'mestre'],
   ['indicadores', 'Indicadores', abaIndicadores, ['indicadores.editar']],
+  ['padroes', 'Padrões 5S', () => abaPadroes({ painel, unidades, nomeUnidade }), ['padroes.editar']],
 ];
 // 'mestre' = so o Administrador Mestre ve a aba
 const abaLiberada = (a) => (a[3] === 'mestre' ? perfil.mestre : !a[3] || perfil.podeAlguma(a[3]));
