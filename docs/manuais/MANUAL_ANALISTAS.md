@@ -1,4 +1,4 @@
-# Manual dos Analistas — Auditorias 5S v1.7
+# Manual dos Analistas — Auditorias 5S v1.9
 
 Dec 22, 2026 · @Edison
 
@@ -45,6 +45,17 @@ Como ler os números:
 - **Autoauditoria** não entra no resultado oficial nem no ranking de auditores; use o filtro Tipo para vê-la.
 - **Ranking de auditores** conta só Auditorias do Mês programadas no cronograma e concluídas; quantidades iguais ficam na mesma posição.
 - **Departamento Técnico** fica pendente até os 4 setores técnicos terem a Auditoria do Mês.
+
+## Novidades da v1.9 na Gestão e nos Relatórios
+
+| Onde | O que mostra |
+| --- | --- |
+| Gestão › Trimestres (logo depois de Semestres) | Nota final média por trimestre e unidade, penalizações por trimestre e tabelas por unidade, classificação e setor, com a variação contra o trimestre anterior |
+| Gestão › Notas setoriais › Comparativo completo | O mapa de calor: nota de cada mês e trimestre, nota do período (ANO no ano inteiro), NC e taxa de NC, do melhor para o pior. As cores seguem as faixas definidas no Admin; os melhores e os piores aparecem marcados. Passe o mouse na nota para ver a original. |
+| Gestão › Auditores › Cumprimento por auditor planejado | Para cada auditor: feitas por ele ÷ planejadas para ele. Auditoria feita por outra pessoa não conta para o planejado e aparece na coluna Feitas por outro. Cancelados não entram. |
+| Relatórios › Indicadores de não conformidades | NC por mês e por trimestre do ano escolhido e os rankings de setores com mais NC e com maior taxa de NC no período do relatório. Seguem Unidade, Classificação, Setor e Tipo e saem na impressão. |
+
+Taxa de NC = NC ÷ (conformes + não conformes) × 100, sem contar os N/A. Quais desses indicadores aparecem, a ordem e as cores são definidos pelo Administrador Mestre em Admin › Indicadores.
 
 ## Relatórios, detalhe da auditoria e correção de respostas
 

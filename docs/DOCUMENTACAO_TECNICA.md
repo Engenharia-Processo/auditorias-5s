@@ -1,8 +1,8 @@
-# Auditorias 5S Hennings — Documentação técnica v1.8
+# Auditorias 5S Hennings — Documentação técnica v1.9
 
 Dec 22, 2026 · @Edison
 
-O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.8.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
+O aplicativo de auditorias 5S roda no navegador (GitHub Pages) e guarda tudo no Supabase (banco, login e fotos). Esta é a referência técnica da versão 1.9.0: como o sistema é montado, onde cada dado mora e quais regras o servidor garante.
 
 ## Arquitetura
 
@@ -148,6 +148,9 @@ Cada regra é garantida no servidor; a tela só mostra o resultado. Os testes ci
 | RN21 | Permissões de conferência | Alterar alternativas das respostas e Consultar histórico de alterações são independentes e só o Mestre concede; nenhuma vem do tipo Analista; a conferência usa Auditorias: Consultar; o ajuste manual da nota foi desativado | permissoes, admin\_salvar\_usuario | Admin > Analistas | 10 (3, 9), homologação v1.7 11.3 |
 | RN22 | Autoauditoria igual à oficial | Mesmas perguntas, alternativas, instruções e fórmula do checklist do setor; campo de observação em todas as perguntas; Não conforme exige observação ou foto | publico\_formulario\_autoauditoria, registrar\_autoauditoria\_publica | Realizar autoauditoria | 10 (1, 2), homologação v1.7 11.1 |
 | RN23 | Link oficial do aplicativo | Só o Administrador Mestre lê e altera; não aceita vazio nem endereço inválido (exige https:// ou http:// completo); uma linha só; cada troca no Registro de ações com antes e depois; o link não concede acesso | configuracao\_compartilhamento, link\_aplicativo, salvar\_link\_aplicativo | Admin > Compartilhamento | 11 (1 a 5), homologação v1.8 |
+| RN24 | Configuração dos indicadores novos | Leitura para quem tem login; gravação só pelas funções, com Indicadores: configurar (administrativa, só o Mestre concede); cores #RRGGBB, até 6 faixas em ordem decrescente com a última em 0, quantidade de 1 a 50; Restaurar padrão; cada alteração no Registro de ações; não guarda fórmulas | configuracao\_indicadores, salvar\_configuracao\_indicador, restaurar\_configuracao\_indicador, validar\_opcoes\_indicador | Admin > Indicadores | 12 (1 a 6), homologação v1.9 |
+| RN25 | Cumprimento do cronograma por auditor planejado | Feitas = agendamentos não cancelados do auditor planejado cuja auditoria vinculada foi feita por ele mesmo; feita por outro auditor não conta e aparece em Feitas por outro; só na Gestão | vw\_cronograma (auditoria\_id) + vw\_auditorias (auditor\_id) | Gestão > Auditores | homologação v1.9 (G4) |
+| RN26 | Taxa de NC | NC ÷ (conformes + não conformes) × 100, sem N/A; rankings da aba Relatórios no período do relatório; NC por mês e por trimestre no ano escolhido; seguem Unidade, Classificação, Setor e Tipo | auditorias (qtd\_conforme, qtd\_nao\_conforme) | Relatórios, Gestão > Comparativo completo | homologação v1.9 (G2, R1 a R3) |
 
 A fórmula da nota:
 
@@ -215,6 +218,7 @@ A documentação e os três manuais (Administrador Mestre, Analistas e Painel P�
 
 | Data | Versão | O que mudou |
 | --- | --- | --- |
+| 28/12/2026 | 1.9.0 | Gestão: aba Trimestres, Comparativo completo (mapa de calor) e cumprimento por auditor planejado (RN25). Relatórios: 4 gráficos de NC (RN26). Admin > Indicadores (RN24). Migration 17 só acrescenta; manuais do Mestre e dos Analistas atualizados |
 | 22/12/2026 | 1.8.0 | Compartilhamento do aplicativo (RN23): o Mestre cadastra, copia e compartilha o link oficial em Admin > Compartilhamento; manual do Mestre atualizado |
 | 22/12/2026 | 1.7.0 | Correção de respostas com recálculo (RN19), histórico de correções (RN20), permissões de conferência (RN21), autoauditoria igual à oficial (RN22), fim do ajuste manual da nota e Limpar filtros em Relatórios, Premiações e Painel Público; manuais atualizados |
 | 22/12/2026 | 1.6.0 | Fotos na autoauditoria do Painel Público (RN16), recálculo automático das premiações (RN17) e regularização de premiação paga (RN18); novas tabelas, fluxos, segurança das fotos sem login e testes; manuais do Mestre, dos Analistas e do Painel Público atualizados |

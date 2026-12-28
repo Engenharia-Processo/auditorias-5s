@@ -1,4 +1,4 @@
-# Manual do Administrador Mestre — Auditorias 5S v1.8
+# Manual do Administrador Mestre — Auditorias 5S v1.9
 
 Dec 22, 2026 · @Edison
 
@@ -93,6 +93,25 @@ Onde acompanhar na Gestão:
 **Departamento Técnico.** A nota consolidada é a média das notas finais da Auditoria do Mês dos 4 setores: CQ Depto. Técnico, Depto. Técnico Interno, Depto. Técnico Externo e Retrabalho Depto. Técnico. Enquanto algum dos 4 não tiver nota no mês, aparece **pendente**, com a nota parcial.
 
 Use o filtro **Tipo** para separar Auto Auditoria e Auditoria do Mês em qualquer aba; nos detalhes, a autoauditoria do Painel Público mostra quem a fez.
+
+## Indicadores (Admin › Indicadores)
+
+A aba define como aparecem os indicadores novos da v1.9, para todos os usuários e todas as unidades. Ela não muda fórmulas nem regras.
+
+| Indicador | Onde aparece | O que dá para configurar |
+| --- | --- | --- |
+| Aba Trimestres | Gestão | Mostrar ou ocultar e a posição (1 = logo depois de Semestres) |
+| Comparativo completo (mapa de calor) | Gestão › Notas setoriais | Faixas de nota e cores (até 6, a última começa em 0), quantos melhores e piores destacar, ordenação, coluna Média original |
+| Cumprimento por auditor planejado | Gestão › Auditores | Mostrar ou ocultar e as faixas de percentual e cores |
+| NC por mês, NC por trimestre, Setores com mais NC, Setores com maior taxa de NC | Relatórios | Mostrar ou ocultar, ordem, cor das barras, valores nas barras e quantidade de setores nos rankings |
+
+1. Abra **Admin › Indicadores** e ajuste o indicador.
+2. Clique em **Salvar**. A mudança vale na próxima vez que a tela for aberta ou atualizada.
+3. Para voltar ao início, clique em **Restaurar padrão** no indicador.
+
+Os valores iniciais são os de antes da v1.9 (notas: verde a partir de 9, amarelo a partir de 7; cumprimento: 90% e 70%). Cada alteração fica no Registro de ações. Para liberar a aba a um Analista, conceda **Indicadores: configurar** em Admin › Permissões: ninguém recebe essa permissão automaticamente.
+
+**Regra do cumprimento por auditor:** conta só o que o próprio auditor planejado fez. Se a auditoria for registrada com outro auditor, ela aparece em Feitas por outro e não entra no percentual do planejado.
 
 ## Compartilhamento do aplicativo
 
