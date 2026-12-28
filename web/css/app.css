@@ -301,7 +301,8 @@ body.pagina-login main { padding: 0; max-width: none; }
 /* Cabecalho compacto no celular: nao fica fixo, para sobrar tela para o formulario */
 @media (max-width: 719px) {
   .cabecalho { position: static; padding: 0.5rem 0.8rem; gap: 0.4rem 0.6rem; }
-  .cabecalho .usuario span { display: none; }
+  .cabecalho .usuario .usuario-id { display: inline-block; max-width: 42vw; font-size: 0.8rem; vertical-align: middle; }
+  .cabecalho .usuario .usuario-papel { display: none; }
   .cabecalho nav a { padding: 0.45rem 0.6rem; min-height: 40px; }
   .cabecalho .marca { font-size: 1rem; }
   .opcao { font-size: 0.85rem; }
