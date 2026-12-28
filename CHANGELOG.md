@@ -10,6 +10,7 @@ Só a inclusão pedida; login, cadastros, permissões, painéis, formulários, i
 - O link fica guardado no banco até o Mestre trocar; cada troca vai para o Registro de ações com o antes e o depois.
 - O link não libera nada: quem o abre passa pelo login e só vê o que as permissões dele permitem.
 - **Autoauditoria (Painel Público):** a linha de contagem do topo virou a mesma barra fixa no rodapé da Auditoria do Mês, com total, respondidas, pendentes, C, NC, N/A, fotos e **nota parcial** em tempo real (mesma função de cálculo da auditoria oficial; o servidor continua calculando a nota gravada). Só a tela de autoauditoria mudou.
+- **Cabeçalho:** o nome do usuário logado aparece também no celular, ao lado de Sair (o perfil fica oculto no celular por espaço; no computador continua "Nome · Perfil"). Telas públicas continuam só com Entrar. Sem mudança no banco nem no login.
 
 ## 1.7.0 - Correção de respostas, permissões de conferência, autoauditoria igual à oficial e Limpar filtros
 

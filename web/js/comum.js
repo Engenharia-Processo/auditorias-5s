@@ -378,7 +378,7 @@ export function montarCabecalho(perfil, atual) {
     h('nav', null, links.map(([href, txt]) =>
       h('a', { href, class: href === atual ? 'ativo' : null, 'aria-current': href === atual ? 'page' : null }, txt))),
     h('div', { class: 'usuario' },
-      h('span', { title: perfil.email }, `${perfil.nome} · ${PAPEIS[perfil.papel]}`),
+      h('span', { class: 'usuario-id', title: `${perfil.nome} · ${PAPEIS[perfil.papel] || ''}` }, h('span', { class: 'usuario-nome' }, perfil.nome), h('span', { class: 'usuario-papel' }, ` · ${PAPEIS[perfil.papel] || ''}`)),
       h('button', { class: 'botao botao-leve', onclick: sair }, 'Sair')));
 }
 
