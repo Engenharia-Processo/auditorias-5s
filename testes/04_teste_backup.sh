@@ -49,6 +49,14 @@ conf "$($ROBO --verificar 2>/dev/null | head -1)" "devido=false" "apos 3 falhas 
 $SQL -c "update configuracao_backup set solicitado_em = now()" > /dev/null
 conf "$($ROBO --verificar 2>/dev/null | head -1)" "devido=true" "pedido manual do administrador libera nova tentativa"
 
+# v1.10: um padrao 5S com 2 versoes (foto antiga e foto atual) e uma etiqueta com original e imagem do modelo
+$SQL -c "set session_replication_role = replica;
+  insert into padroes_fotos (id, nome, categoria, imagens, versao) values ('aaaaaaaa-0000-4000-8000-000000000001', 'Sala', 'Ambiente', '[{\"caminho\": \"fotos/aaaaaaaa-0000-4000-8000-000000000001/v2/1.jpg\"}]', 2) on conflict do nothing;
+  insert into padroes_versoes (tipo, padrao_id, versao, dados, motivo) values ('foto', 'aaaaaaaa-0000-4000-8000-000000000001', 1, '{\"imagens\": [{\"caminho\": \"fotos/aaaaaaaa-0000-4000-8000-000000000001/v1/1.jpg\"}]}', 'Cadastro') on conflict do nothing;
+  insert into padroes_etiquetas (id, nome, categoria, largura_mm, altura_mm, orientacao, arquivo_caminho, arquivo_nome, arquivo_tipo, arquivo_tamanho, modelo, leitura)
+    values ('bbbbbbbb-0000-4000-8000-000000000001', 'Etiqueta', 'Piso', 180, 30, 'retrato', 'etiquetas/bbbbbbbb-0000-4000-8000-000000000001/v1/original.xlsx', 'e.xlsx', 'xlsx', 10,
+            '{\"elementos\": [{\"tipo\": \"texto\", \"id\": \"t1\"}], \"imagens\": [{\"id\": \"img1\", \"caminho\": \"etiquetas/bbbbbbbb-0000-4000-8000-000000000001/v1/img1.png\"}]}', '{\"status\": \"interpretado\"}') on conflict do nothing;" > /dev/null
+
 echo "4. Execucao completa (destino em pasta / compartilhamento de rede)"
 $ROBO > "$TMP/exec.log" 2>&1; conf "$?" "0" "robo conclui"
 D=$(find "$TMP/destino" -name '*.dump' -printf '%h\n' | head -1)
@@ -56,7 +64,9 @@ for ext in dump sql; do ls "$D"/BACKUP_AUDITORIAS_TESTE_*_COMP-*_v*.$ext > /dev/
 ls "$D"/BACKUP_IMAGENS_TESTE_*.zip > /dev/null 2>&1 && ok "arquivo .zip das fotografias" || nok "zip ausente"
 pg_restore --list "$D"/*.dump > /dev/null 2>&1 && ok ".dump legivel pelo pg_restore" || nok ".dump ilegivel"
 unzip -tq "$D"/BACKUP_IMAGENS_*.zip > /dev/null && ok ".zip integro" || nok ".zip corrompido"
-conf "$(unzip -Z1 "$D"/BACKUP_IMAGENS_*.zip | grep -c '\.jpg$')" "$($SQL -c 'select count(*) from imagens')" "todas as fotografias registradas estao no zip"
+conf "$(unzip -Z1 "$D"/BACKUP_IMAGENS_*.zip | grep -c '^fotos/.*\.jpg$')" "$($SQL -c 'select count(*) from imagens')" "todas as fotografias registradas estao no zip"
+conf "$(unzip -Z1 "$D"/BACKUP_IMAGENS_*.zip | grep '^padroes/' | grep -v '/$' | sort | tr '\n' ' ')" "padroes/etiquetas/bbbbbbbb-0000-4000-8000-000000000001/v1/img1.png padroes/etiquetas/bbbbbbbb-0000-4000-8000-000000000001/v1/original.xlsx padroes/fotos/aaaaaaaa-0000-4000-8000-000000000001/v1/1.jpg padroes/fotos/aaaaaaaa-0000-4000-8000-000000000001/v2/1.jpg " "Padroes 5S: originais e imagens de todas as versoes no zip (v1.10)"
+conf "$(unzip -p "$D"/BACKUP_IMAGENS_*.zip padroes_manifesto.csv | grep -c ',150000,')" "4" "manifesto dos Padroes 5S com tamanho e sha256"
 conf "$($SQL -c "select count(*) from historico_backups h join (select execucao_id from historico_backups where status='concluido' and tipo='banco_dump' order by id desc limit 1) e using (execucao_id) where h.status='concluido'")" "5" "historico: dump, sql, zip, identidades e teste de restauracao concluidos"
 conf "$($SQL -c "select count(*) from historico_backups where status='concluido' and tipo in ('banco_dump','banco_sql','imagens_zip') and sha256 is not null and tamanho_bytes > 0 and caminho like '$TMP/destino/%'")" "3" "historico com tamanho, sha256 e local de armazenamento"
 $SQL -c "select resultado_validacao from historico_backups where tipo='teste_restauracao' and status='concluido'" | grep -q "registros identicos" && ok "restauracao em servidor separado com registros identicos" || nok "teste de restauracao sem confirmacao"

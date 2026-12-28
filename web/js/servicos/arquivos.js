@@ -28,6 +28,24 @@ export const arquivos = {
     return adaptadorArquivos.urlsTemporarias(caminhos, segundos);
   },
 
+  // ---- Padroes 5S (bucket proprio "padroes"; ver migration 18)
+  BUCKET_PADROES: 'padroes',
+
+  /** Envia um arquivo dos Padroes 5S (foto padrao, original ou imagem do modelo). Arquivo enviado nao muda. */
+  async enviarPadrao(caminho, blob, tipo) {
+    await pronto;
+    const { error } = await adaptadorArquivos.enviar(caminho, blob, tipo, 'padroes');
+    if (error) throw error;
+    return caminho;
+  },
+
+  /** Links temporarios das imagens dos Padroes 5S (sem login: so de padrao ativo). { caminho: url } */
+  async urlsPadroes(caminhos, segundos = 3600) {
+    if (!caminhos.length) return {};
+    await pronto;
+    return adaptadorArquivos.urlsTemporarias(caminhos, segundos, 'padroes');
+  },
+
   /** Exclusao autorizada (o provedor confere a permissao). */
   async excluir(caminhos) {
     await pronto;

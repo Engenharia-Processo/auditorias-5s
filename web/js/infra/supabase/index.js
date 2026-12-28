@@ -122,19 +122,20 @@ export const dados = { iniciar, executarConsulta, executarOperacao, chamarServic
 // Arquivos (Supabase Storage)
 // ---------------------------------------------------------------------
 export const arquivos = {
-  async enviar(caminho, blob, tipo) {
+  // bucket opcional: sem ele, o bucket das fotos de evidencia (config.STORAGE_BUCKET)
+  async enviar(caminho, blob, tipo, bucket) {
     await iniciar(config);
-    const { error } = await cliente.storage.from(config.STORAGE_BUCKET).upload(caminho, blob, { contentType: tipo, upsert: false });
+    const { error } = await cliente.storage.from(bucket || config.STORAGE_BUCKET).upload(caminho, blob, { contentType: tipo, upsert: false });
     // Arquivo ja enviado (reenvio apos falha) nao e erro
     if (error && !/exists|duplicate|409/i.test(`${error.message} ${error.statusCode ?? ''}`)) return { error: normalizar(error) };
     return { error: null };
   },
-  async urlsTemporarias(caminhos, segundos) {
+  async urlsTemporarias(caminhos, segundos, bucket) {
     await iniciar(config);
     const mapa = {};
     for (let i = 0; i < caminhos.length; i += 100) {
       const lote = caminhos.slice(i, i + 100);
-      const { data } = await cliente.storage.from(config.STORAGE_BUCKET).createSignedUrls(lote, segundos);
+      const { data } = await cliente.storage.from(bucket || config.STORAGE_BUCKET).createSignedUrls(lote, segundos);
       for (const x of data || []) if (x.signedUrl) mapa[x.path] = x.signedUrl;
     }
     return mapa;

@@ -18,7 +18,7 @@ O nome de cada arquivo leva o sistema, o ambiente, a data, a competência (o mê
 | --- | --- |
 | `BACKUP_AUDITORIAS_PRODUCAO_2027-01-01_COMP-2026-12_v1.2.0.dump` | Banco completo no formato customizado do `pg_dump`: tabelas, colunas e tipos, chaves primárias e estrangeiras, índices, restrições, funções, visões, gatilhos, políticas de acesso e todos os dados |
 | `BACKUP_AUDITORIAS_..._v1.2.0.sql` | Estrutura completa em SQL legível, com os comandos de restauração no cabeçalho |
-| `BACKUP_IMAGENS_..._v1.2.0.zip` | Todas as fotografias, com os mesmos caminhos gravados na tabela `imagens`, mais um `fotos_manifesto.csv` (caminho, tamanho, sha256, auditoria e pergunta) |
+| `BACKUP_IMAGENS_..._v1.2.0.zip` | Todas as fotografias, com os mesmos caminhos gravados na tabela `imagens`, mais um `fotos_manifesto.csv` (caminho, tamanho, sha256, auditoria e pergunta). Desde a v1.10 também os arquivos dos Padrões 5S (bucket `padroes`: originais e imagens de todas as versões guardadas) na pasta `padroes/`, com `padroes_manifesto.csv` (caminho, tamanho, sha256) |
 | `BACKUP_IDENTIDADES_..._v1.2.0.csv` | Identidades do login (id, e-mail e datas), necessárias para restaurar os vínculos de `usuarios`. Por padrão, sem hash de senha. |
 | `MANIFESTO_..._v1.2.0.json` | Identificação, sha256 e tamanho de cada arquivo, linhas e checksum de cada tabela, e o resultado da validação e do teste de restauração |
 

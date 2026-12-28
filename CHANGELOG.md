@@ -1,5 +1,14 @@
 # Registro de alterações
 
+## 1.10.0 - Padrões 5S e impressão no Painel Público
+
+Só acrescenta; as telas, fórmulas, regras de fechamento e de liberação das notas não mudaram.
+
+- **Padrões 5S no Painel Público** (botão ao lado de Realizar autoauditoria, sem login): Foto Padrão (consulta, ampliação, impressão e exportação; folha Padrão × Atual com a foto do próprio ambiente quando o Mestre libera, sem gravar a foto do usuário) e Etiqueta Padrão de Identificação (modelo oficial, tamanhos do arquivo, só os campos liberados, prévia, impressão no tamanho real).
+- **Admin › Padrões 5S:** cadastrar, editar, consultar, ativar e desativar fotos e etiquetas; leitura do arquivo oficial (.xlsx e .pptx interpretados; .docx e .pdf guardados, mas não disponibilizados); versões com histórico; utilização; situação da impressão por unidade e mês. Permissão nova **Padrões 5S: gerenciar** (administrativa).
+- **Painel Público › Imprimir/Exportar auditoria** (aba Histórico) e **Imprimir/Exportar indicadores** (demais abas, A4 paisagem, com PLANO DE AÇÃO de 4 linhas), liberados só quando todas as avaliações previstas do período estão concluídas e o resultado do mês foi liberado. Sem login, o documento não traz nomes nem observações; fotografias nunca entram.
+- Banco: migration 18 (tabelas padroes_*, bucket privado `padroes`, funções públicas e de gravação; `vw_publico_historico` ganha `documento_id` no fim). Catálogo com 18 permissões.
+
 ## 1.9.0 - Gestão, Relatórios e Admin › Indicadores
 
 Só o que foi aprovado no planejamento técnico; fórmulas de nota, penalizações, premiações, cronograma, formulários e demais telas não mudaram.

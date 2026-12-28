@@ -24,7 +24,7 @@ export const TELAS = {
   relatorios: ['relatorios.visualizar'],
   premiacoes: ['premiacoes.visualizar'],
   admin: ['cronograma.cadastrar', 'competencias.editar', 'premiacoes.administrar', 'padrinho.cadastrar', 'setores.cadastrar',
-    'auditores.cadastrar', 'checklists.cadastrar', 'unidades.cadastrar', 'auditorias.excluir', 'usuarios.visualizar', 'seguranca.visualizar'],
+    'auditores.cadastrar', 'checklists.cadastrar', 'unidades.cadastrar', 'auditorias.excluir', 'usuarios.visualizar', 'seguranca.visualizar', 'padroes.editar', 'indicadores.editar'],
 };
 
 // ---------------------------------------------------------------------

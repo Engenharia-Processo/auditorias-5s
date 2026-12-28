@@ -5,6 +5,7 @@
 import { CONFIG } from './config.js';
 import { dados, h, trocar, aviso, mensagemErro, fmtNota, fmtPct, fmtData, fmtCompetencia, classeNota, mascote, carregando, local, competenciaAtual } from './comum.js';
 import { registrarValoresNosGraficos } from './graficos.js';
+import { imprimirDocumento, documentoAuditoria, documentoIndicadores, situacaoLiberacao, MSG_BLOQUEIO } from './impressao.js';
 
 registrarValoresNosGraficos();
 
@@ -41,7 +42,8 @@ function montarCabecalho() {
   trocar(cab,
     h('div', { class: 'marca' }, h('img', { src: CONFIG.LOGO, alt: '' }), h('div', null, CONFIG.EMPRESA, h('small', null, 'Programa 5S · acompanhamento'))),
     h('nav', null, h('a', { href: 'publico.html', class: 'ativo', 'aria-current': 'page' }, 'Painel público'),
-      h('a', { href: 'autoauditoria.html', class: 'destaque-auto' }, 'Realizar autoauditoria')),
+      h('a', { href: 'autoauditoria.html', class: 'destaque-auto' }, 'Realizar autoauditoria'),
+      h('a', { href: 'padroes.html', class: 'destaque-auto' }, 'Padrões 5S')),
     h('div', { class: 'usuario' }, h('a', { class: 'botao botao-leve', href: 'index.html' }, 'Entrar')));
 }
 
@@ -62,6 +64,7 @@ function montarTela() {
   for (const c of [el.unidade, el.mes, el.tri, el.classif, el.status]) c.addEventListener('change', () => { salvar(); desenhar(); });
   el.ano.addEventListener('change', () => { salvar(); el.mesSalvo = null; trocar(el.mes); carregar(); });
   el.info = h('p', { class: 'sutil' });
+  el.docs = h('div', { class: 'barra-documentos nao-imprimir' });
   el.saida = h('div');
   el.cxMes = lbl('Mês', el.mes); el.cxTri = lbl('Trimestre', el.tri); el.cxStatus = lbl('Status', el.status);
   const botoes = ABAS.map(([id, nome]) => h('button', { class: 'botao', role: 'tab', 'aria-selected': String(id === aba), dataset: { aba: id },
@@ -74,7 +77,7 @@ function montarTela() {
     h('section', { class: 'cartao' }, h('div', { class: 'filtros' },
       lbl('Unidade', el.unidade), lbl('Ano', el.ano), el.cxMes, el.cxTri, lbl('Classificação', el.classif), el.cxStatus),
       h('div', { class: 'acoes' }, h('button', { class: 'botao', type: 'button', onclick: limparFiltros }, 'Limpar filtros'))),
-    el.abas, el.info, el.saida);
+    el.abas, el.docs, el.info, el.saida);
 }
 
 const lbl = (t, c) => h('label', null, t, c);
@@ -106,28 +109,34 @@ function graficoAutoauditorias(doMes) {
 // ---------------------------------------------------------------- historico (autoauditorias e oficiais)
 async function abaHistorico() {
   trocar(el.saida, carregando());
-  let q = dados.de('vw_publico_historico').campos('unidade, setor, classificacao, competencia, data_realizacao, identificacao, nota, nota_a_liberar')
+  let q = dados.de('vw_publico_historico').campos('unidade_id, unidade, setor, classificacao, competencia, data_realizacao, identificacao, nota, nota_a_liberar, documento_id')
     .maiorIgual('competencia', `${el.ano.value}-01-01`).menorIgual('competencia', `${el.ano.value}-12-01`);
   if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
   if (el.classif.value) q = q.igual('classificacao', el.classif.value);
   if (el.mes.value) q = q.igual('competencia', el.mes.value);
-  const { data, error } = await q.ordenar('data_realizacao', { desc: true }).limite(2000);
+  const [{ data, error }, libs] = await Promise.all([q.ordenar('data_realizacao', { desc: true }).limite(2000), lerLiberacoes().catch(() => [])]);
   if (aba !== 'historico') return;
   if (error) { trocar(el.saida, h('p', { class: 'erro' }, mensagemErro(error))); return; }
+  const liberado = new Set(libs.filter((l) => l.liberado).map((l) => `${l.unidade_id}|${l.competencia}`));
   const tipo = h('select', { 'aria-label': 'Origem' }, h('option', { value: '' }, 'Autoauditorias e oficiais'),
     h('option', { value: 'Autoauditoria' }, 'Só autoauditorias'), h('option', { value: 'Auditoria oficial do mês' }, 'Só auditorias oficiais'));
   const corpo = h('div');
   const desenharLista = () => {
     const l = data.filter((x) => !tipo.value || x.identificacao === tipo.value);
-    trocar(corpo, tabela([['Data'], ['Unidade'], ['Setor'], ['Classificação'], ['Origem do resultado'], ['Nota', true]],
+    trocar(corpo, tabela([['Data'], ['Unidade'], ['Setor'], ['Classificação'], ['Origem do resultado'], ['Nota', true], ['Documento']],
       l.map((x) => h('tr', null, td('Data', fmtData(x.data_realizacao)), td('Unidade', x.unidade), td('Setor', x.setor), td('Classificação', x.classificacao),
         td('Origem do resultado', marcadorOrigem({ origem_resultado: x.identificacao, data_auto: x.data_realizacao, qtd_auto: 1 })),
-        td('Nota', x.nota !== null ? fmtNota(x.nota) : x.nota_a_liberar ? 'a liberar' : '—', true)))));
+        td('Nota', x.nota !== null ? fmtNota(x.nota) : x.nota_a_liberar ? 'a liberar' : '—', true),
+        td('Documento', liberado.has(`${x.unidade_id}|${x.competencia}`)
+          ? h('div', { class: 'doc-botoes' }, h('button', { class: 'botao', type: 'button', onclick: () => documento(x, false) }, 'Imprimir auditoria'),
+            h('button', { class: 'botao', type: 'button', onclick: () => documento(x, true) }, 'Exportar auditoria'))
+          : h('span', { class: 'sutil', title: MSG_BLOQUEIO }, 'Bloqueado até concluir o mês'))))));
   };
   tipo.addEventListener('change', desenharLista);
   desenharLista();
   trocar(el.saida, cartao(`Histórico de autoauditorias e auditorias oficiais · ${el.mes.value ? fmtCompetencia(el.mes.value) : el.ano.value}`,
     h('p', { class: 'sutil' }, 'A Auditoria oficial do mês prevalece no resultado do mês. As autoauditorias continuam guardadas para consulta. Notas oficiais aparecem quando liberadas pela administração.'),
+    h('p', { class: 'sutil' }, `Imprimir e exportar a auditoria: liberados quando todas as avaliações previstas do mês estão concluídas e o resultado do mês foi liberado. ${MSG_BLOQUEIO} O documento não traz fotografias e, sem login, não traz nomes nem observações.`),
     lbl('Origem', tipo), corpo));
 }
 // Limpar filtros: todas as unidades, ano e trimestre atuais, mes mais recente e o resto em "Todos"
@@ -208,6 +217,7 @@ function desenhar() {
     el.opTodosMeses.hidden = aba !== 'historico'; el.opTodosMeses.disabled = aba !== 'historico';
     if (aba !== 'historico' && !el.mes.value && el.mesPadrao) el.mes.value = el.mesPadrao;
   }
+  atualizarBarraDocumentos();
   if (aba === 'setoriais') return abaSetoriais();
   if (aba === 'mensal') return abaMensal();
   if (aba === 'trimestral') return abaTrimestral();
@@ -468,4 +478,63 @@ function abaTrimestral() {
     cartao('Resultado por unidade', porUnidadeTabela(doTri)),
     cartao('Resultado individual de cada setor (média do trimestre)', porSetorTabela(doTri,
       mesesTri.map((m) => ({ rotulo: fmtCompetencia(m), valor: (g) => { const x = g.find((y) => y.competencia === m); return x ? notaSp(x.nota_final) : '—'; } })))));
+}
+
+// =====================================================================
+// IMPRIMIR / EXPORTAR (v1.10): liberados so com todas as avaliacoes previstas
+// do periodo concluidas e o resultado do mes liberado pela administracao.
+// =====================================================================
+let liberacoes = { chave: null, linhas: [], em: 0 };
+async function lerLiberacoes() {
+  const chave = `${el.ano.value}|${el.unidade.value}`;
+  if (liberacoes.chave === chave && Date.now() - liberacoes.em < 60000) return liberacoes.linhas;
+  const { data, error } = await dados.executar('publico_liberacao_impressao', { p_ano: Number(el.ano.value), p_unidade: el.unidade.value ? Number(el.unidade.value) : null, p_mes: null });
+  if (error) throw error;
+  liberacoes = { chave, linhas: data || [], em: Date.now() };
+  return liberacoes.linhas;
+}
+function mesesDoEscopo() {
+  const ano = el.ano.value;
+  if (aba === 'andamento' || aba === 'mensal') return el.mes.value ? [el.mes.value] : [];
+  if (aba === 'trimestral') { const t = Number(el.tri.value); return [0, 1, 2].map((i) => `${ano}-${String((t - 1) * 3 + 1 + i).padStart(2, '0')}-01`); }
+  return mesesDoAno(ano).filter((m) => m <= competenciaAtual());
+}
+let barraVez = 0;
+async function atualizarBarraDocumentos() {
+  const vez = ++barraVez;
+  if (aba === 'historico') { trocar(el.docs); return; }
+  const meses = mesesDoEscopo();
+  let linhasL = [];
+  try { linhasL = (await lerLiberacoes()).filter((l) => meses.includes(l.competencia) && Number(l.previstas) > 0); } catch { linhasL = []; }
+  if (vez !== barraVez) return;
+  const sit = situacaoLiberacao(linhasL);
+  const b1 = h('button', { class: 'botao', type: 'button', disabled: !sit.liberado, onclick: () => imprimirIndicadores(false) }, 'Imprimir indicadores');
+  const b2 = h('button', { class: 'botao botao-primario', type: 'button', disabled: !sit.liberado, onclick: () => imprimirIndicadores(true) }, 'Exportar indicadores (PDF)');
+  trocar(el.docs, b1, b2, sit.liberado ? h('span', { class: 'sutil' }, sit.detalhe)
+    : h('p', { class: 'aviso-bloqueio', role: 'status' }, h('strong', null, MSG_BLOQUEIO), sit.detalhe));
+}
+function filtrosTexto() {
+  const nomeAba = ABAS.find(([id]) => id === aba)?.[1] || '';
+  const un = el.unidade.value ? el.unidade.selectedOptions[0]?.textContent : 'Todas as unidades';
+  const periodo = aba === 'trimestral' ? `${TRI[Number(el.tri.value) - 1]} de ${el.ano.value}`
+    : aba === 'setoriais' ? `Ano ${el.ano.value}` : el.mes.value ? fmtCompetencia(el.mes.value) : el.ano.value;
+  const f = [`Unidade: ${un}`, `Período: ${periodo}`, `Classificação: ${el.classif.value || 'Todas'}`];
+  if (aba === 'andamento') f.push(`Status: ${el.status.value || 'Todos'}`);
+  return { nomeAba, filtros: [nomeAba, ...f] };
+}
+async function imprimirIndicadores(exportar) {
+  // confere de novo no servidor antes de gerar (a situacao pode ter mudado)
+  liberacoes.em = 0;
+  const meses = mesesDoEscopo();
+  const linhasL = (await lerLiberacoes().catch(() => [])).filter((l) => meses.includes(l.competencia) && Number(l.previstas) > 0);
+  const sit = situacaoLiberacao(linhasL);
+  if (!sit.liberado) { aviso(`${MSG_BLOQUEIO} ${sit.detalhe}`, 'erro', 8000); atualizarBarraDocumentos(); return; }
+  const { nomeAba, filtros } = filtrosTexto();
+  imprimirDocumento(documentoIndicadores({ titulo: `Relatório de indicadores · ${nomeAba}`, filtros, conteudo: el.saida }),
+    { pagina: 'paisagem', titulo: `Indicadores 5S - ${nomeAba} - ${filtros[2].replace('Período: ', '')}`, exportar });
+}
+async function documento(x, exportar) {
+  const { data, error } = await dados.executar('publico_documento_auditoria', { p_auditoria: x.documento_id });
+  if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+  imprimirDocumento(documentoAuditoria(data), { pagina: 'retrato', titulo: `Auditoria 5S - ${x.setor} - ${fmtCompetencia(x.competencia)} - ${x.identificacao}`, exportar });
 }

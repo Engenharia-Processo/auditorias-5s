@@ -46,6 +46,8 @@ const CFG = {
   supabaseUrl: env.SUPABASE_URL,
   supabaseChave: env.SUPABASE_SERVICE_ROLE_KEY,
   bucket: env.STORAGE_BUCKET || 'fotos',
+  bucketPadroes: env.BACKUP_BUCKET_PADROES || 'padroes',
+  padroesPasta: env.BACKUP_PADROES_PASTA,
   restauracao: env.BACKUP_RESTAURACAO_URL,                   // servidor SEPARADO para o teste de restauracao
   testeRestauracao: env.BACKUP_TESTE_RESTAURACAO || 'obrigatorio', // obrigatorio | desligado
   incluirSenhas: env.BACKUP_INCLUIR_SENHAS === 'sim',
@@ -120,10 +122,11 @@ const DESTINOS = {
 // ---------------------------------------------------------------------
 // Fotografias (fonte independente do provedor)
 // ---------------------------------------------------------------------
-async function baixarFoto(caminho, destinoArq) {
+// bucket/pasta opcionais: sem eles, as fotos de evidencia; os Padroes 5S (v1.10) usam o bucket "padroes"
+async function baixarFoto(caminho, destinoArq, bucket = CFG.bucket, pasta = CFG.fotosPasta) {
   mkdirSync(dirname(destinoArq), { recursive: true });
-  if (CFG.fotosOrigem === 'pasta') { copyFileSync(join(CFG.fotosPasta, caminho), destinoArq); return; }
-  const url = `${CFG.supabaseUrl}/storage/v1/object/${CFG.bucket}/${caminho.split('/').map(encodeURIComponent).join('/')}`;
+  if (CFG.fotosOrigem === 'pasta') { copyFileSync(join(pasta, caminho), destinoArq); return; }
+  const url = `${CFG.supabaseUrl}/storage/v1/object/${bucket}/${caminho.split('/').map(encodeURIComponent).join('/')}`;
   let ultimoErro;
   for (let t = 1; t <= 3; t++) {
     try {
@@ -331,12 +334,25 @@ async function main() {
     // ---- 1. Instantaneo consistente: contagens, checksums, fotos e dump do MESMO momento
     const snap = new pg.Client({ connectionString: CFG.origem, application_name: 'backup-5s-snapshot' });
     await snap.connect();
-    let assin; let imagens; let identidades = null;
+    let assin; let imagens; let identidades = null; let arquivosPadroes = [];
     try {
       await snap.query('begin isolation level repeatable read read only');
       const { rows: [{ s }] } = await snap.query('select pg_export_snapshot() as s');
       assin = await assinaturas(snap);
       ({ rows: imagens } = await snap.query('select caminho, tamanho_bytes, auditoria_id, pergunta_id from public.imagens order by caminho'));
+      // v1.10: arquivos dos Padroes 5S (originais e imagens de todas as versoes guardadas)
+      const { rows: [{ temPadroes }] } = await snap.query("select to_regclass('public.padroes_versoes') is not null as \"temPadroes\"");
+      if (temPadroes) {
+        ({ rows: arquivosPadroes } = await snap.query(`
+          select distinct c as caminho from (
+            select i ->> 'caminho' as c from public.padroes_fotos f, jsonb_array_elements(f.imagens) i
+            union select e.arquivo_caminho from public.padroes_etiquetas e
+            union select i ->> 'caminho' from public.padroes_etiquetas e, jsonb_array_elements(coalesce(e.modelo -> 'imagens', '[]'::jsonb)) i
+            union select i ->> 'caminho' from public.padroes_versoes v, jsonb_array_elements(coalesce(v.dados -> 'imagens', '[]'::jsonb)) i
+            union select v.dados ->> 'arquivo_caminho' from public.padroes_versoes v
+            union select i ->> 'caminho' from public.padroes_versoes v, jsonb_array_elements(coalesce(v.dados -> 'modelo' -> 'imagens', '[]'::jsonb)) i
+          ) x where c is not null order by 1`));
+      }
       const { rows: [{ tem }] } = await snap.query("select to_regclass('auth.users') is not null as tem");
       if (tem) {
         const cols = CFG.incluirSenhas ? 'id, email, encrypted_password, created_at, last_sign_in_at' : 'id, email, created_at, last_sign_in_at';
@@ -371,7 +387,20 @@ async function main() {
       }));
     }
     writeFileSync(join(trab, 'fotos_manifesto.csv'), linhasManif.sort().join('\n') + '\n');
-    rodar('zip', ['-q', '-r', '-0', arquivos.imagens, 'fotos', 'fotos_manifesto.csv'], { cwd: trab });
+    // v1.10: Padroes 5S (bucket proprio) no mesmo .zip, pasta padroes/ e manifesto com sha256
+    const linhasPadroes = ['caminho,tamanho_bytes,sha256'];
+    if (CFG.fotosOrigem !== 'nenhuma') {
+      log(`Copiando ${arquivosPadroes.length} arquivos dos Padroes 5S...`);
+      const pastaPad = CFG.padroesPasta || (CFG.fotosPasta ? join(dirname(CFG.fotosPasta.replace(/\/$/, '')), CFG.bucketPadroes) : null);
+      for (const { caminho } of arquivosPadroes) {
+        const arq = join(trab, 'padroes', caminho);
+        await baixarFoto(caminho, arq, CFG.bucketPadroes, pastaPad);
+        linhasPadroes.push(`${caminho},${tamanho(arq)},${sha256(arq)}`);
+      }
+    }
+    writeFileSync(join(trab, 'padroes_manifesto.csv'), linhasPadroes.sort().join('\n') + '\n');
+    const pastasZip = ['fotos', 'fotos_manifesto.csv', 'padroes_manifesto.csv', ...(existsSync(join(trab, 'padroes')) ? ['padroes'] : [])];
+    rodar('zip', ['-q', '-r', '-0', arquivos.imagens, ...pastasZip], { cwd: trab });
     if (identidades) {
       const cab = Object.keys(identidades[0] || { id: 1, email: 1 });
       const esc = (v) => (v === null || v === undefined ? '' : `"${String(v instanceof Date ? v.toISOString() : v).replace(/"/g, '""')}"`);
@@ -391,9 +420,9 @@ async function main() {
     val.sql = `${Object.keys(assin).length} tabelas, ${(sqlTexto.match(/CREATE FUNCTION/g) || []).length} funcoes, ${(sqlTexto.match(/CREATE (OR REPLACE )?VIEW/g) || []).length} visoes, ${(sqlTexto.match(/CREATE POLICY/g) || []).length} politicas`;
     rodar('unzip', ['-tq', join(trab, arquivos.imagens)]);
     const noZip = rodar('unzip', ['-Z1', join(trab, arquivos.imagens)]).split('\n').filter((l) => l && !l.endsWith('/')).length;
-    const esperado = (CFG.fotosOrigem === 'nenhuma' ? 0 : imagens.length) + 1;
+    const esperado = (CFG.fotosOrigem === 'nenhuma' ? 0 : imagens.length + arquivosPadroes.length) + 2;
     if (noZip !== esperado) throw new Error(`.zip com ${noZip} arquivos, esperado ${esperado}`);
-    val.imagens = `zip integro; ${noZip - 1} fotografias + manifesto com sha256`;
+    val.imagens = `zip integro; ${noZip - 2 - (CFG.fotosOrigem === 'nenhuma' ? 0 : arquivosPadroes.length)} fotografias + ${CFG.fotosOrigem === 'nenhuma' ? 0 : arquivosPadroes.length} arquivos dos Padroes 5S + 2 manifestos com sha256`;
     for (const k of ['dump', 'sql', 'imagens']) if (tamanho(join(trab, arquivos[k])) < 100) throw new Error(`${arquivos[k]} pequeno demais`);
 
     // ---- 4. Teste de restauracao em ambiente separado
