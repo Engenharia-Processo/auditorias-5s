@@ -142,6 +142,34 @@ export function competenciaAtual() {
   const h0 = new Date();
   return `${h0.getFullYear()}-${String(h0.getMonth() + 1).padStart(2, '0')}-01`;
 }
+// ---------------------------------------------------------------------
+// Configuracao dos indicadores novos (v1.9, Admin > Indicadores).
+// Os padroes abaixo sao os mesmos gravados pela migration 17: se a leitura
+// falhar, a tela continua igual a de antes.
+// ---------------------------------------------------------------------
+const FAIXAS_NOTA = [{ de: 9, fundo: '#E3F4EC', texto: '#1E8A5A' }, { de: 7, fundo: '#FDF3E1', texto: '#B7791F' }, { de: 0, fundo: '#FBE7E6', texto: '#C2362F' }];
+export const INDICADORES_PADRAO = {
+  gestao_trimestres: { visivel: true, ordem: 1, opcoes: { posicao: 'depois_semestres' } },
+  gestao_comparativo: { visivel: true, ordem: 1, opcoes: { faixas: FAIXAS_NOTA, destaque: 3, ordenacao: 'nota_desc', media_original: true } },
+  gestao_cumprimento_auditor: { visivel: true, ordem: 1, opcoes: { faixas: [{ de: 90, fundo: '#E3F4EC', texto: '#1E8A5A' }, { de: 70, fundo: '#FDF3E1', texto: '#B7791F' }, { de: 0, fundo: '#FBE7E6', texto: '#C2362F' }] } },
+  relatorio_nc_mes: { visivel: true, ordem: 1, opcoes: { cor: '#C0504D', valores: true } },
+  relatorio_nc_trimestre: { visivel: true, ordem: 2, opcoes: { cor: '#C0504D', valores: true } },
+  relatorio_setores_nc: { visivel: true, ordem: 3, opcoes: { cor: '#C0504D', valores: true, quantidade: 15 } },
+  relatorio_setores_taxa: { visivel: true, ordem: 4, opcoes: { cor: '#E8A000', valores: true, quantidade: 15 } },
+};
+export async function lerConfigIndicadores() {
+  const cfg = JSON.parse(JSON.stringify(INDICADORES_PADRAO));
+  const { data, error } = await dados.de('configuracao_indicadores').campos('codigo, nome, aba, visivel, ordem, opcoes, padrao, atualizado_em, atualizado_por');
+  if (error || !data) return cfg;
+  for (const r of data) cfg[r.codigo] = { ...(cfg[r.codigo] || {}), ...r, opcoes: { ...(cfg[r.codigo]?.opcoes || {}), ...(r.opcoes || {}) } };
+  return cfg;
+}
+// Faixa de cor de um valor (nota de 0 a 10 ou percentual de 0 a 100)
+export function faixaDe(valor, faixas) {
+  if (valor === null || valor === undefined || Number.isNaN(Number(valor))) return null;
+  return faixas.find((f) => Number(valor) >= Number(f.de)) || faixas[faixas.length - 1];
+}
+
 export function classeNota(n) {
   if (n === null || n === undefined) return 'nota-sem';
   if (n >= 9) return 'nota-boa';

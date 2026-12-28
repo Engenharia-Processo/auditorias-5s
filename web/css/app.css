@@ -535,3 +535,28 @@ tr.destaque td { background: var(--laranja-claro); }
 
 /* Compartilhamento do aplicativo (Admin) */
 .link-atual { font-size: 1.05rem; font-weight: 600; word-break: break-all; margin: .25rem 0; }
+/* v1.9: Comparativo completo (mapa de calor), cumprimento por auditor e graficos de NC nos Relatorios */
+.legenda-faixas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.6rem; }
+.legenda-faixas .nota { font-size: 0.8rem; padding: 0.2rem 0.55rem; }
+table.matriz .nota { font-size: 0.85rem; padding: 0.15rem 0.4rem; }
+tr.linha-melhor td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+tr.linha-pior td:first-child { box-shadow: inset 4px 0 0 var(--erro); }
+.etiqueta.destaque-melhor { background: var(--ok-claro); color: var(--ok); margin-left: 0.3rem; }
+.etiqueta.destaque-pior { background: var(--erro-claro); color: var(--erro); margin-left: 0.3rem; }
+.graficos-nc { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.graficos-nc .grafico { position: relative; }
+@media (min-width: 1024px) { .graficos-nc { grid-template-columns: 1fr 1fr; } }
+@media print {
+  .graficos-nc { grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .graficos-nc .cartao { break-inside: avoid; }
+  .graficos-nc canvas { max-width: 100%; }
+  tr.linha-melhor td:first-child, tr.linha-pior td:first-child, .legenda-faixas .nota, table.matriz .nota { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.lista-indicadores { display: grid; gap: 0.8rem; }
+.indicador-config h3 { margin: 0; }
+.faixas-editor { display: grid; gap: 0.4rem; margin: 0.4rem 0; }
+.faixa-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.faixa-linha label { margin: 0; font-size: 0.82rem; }
+.faixa-linha input[type="color"] { width: 3.2rem; min-height: 40px; padding: 0.15rem; }
+.faixa-linha .nota { align-self: center; }
+.campo-curto { max-width: 7rem; }

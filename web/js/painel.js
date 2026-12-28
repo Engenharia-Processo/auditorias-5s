@@ -4,7 +4,7 @@
 import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local, abrirModal,
   fmtNota, fmtPct, fmtData, fmtPontos, fmtCompetencia, classeNota, mostrarDetalheAuditoria, carregando, mascote, MESES_LONGOS,
-  TELAS,
+  TELAS, lerConfigIndicadores, faixaDe,
 } from './comum.js';
 import { registrarValoresNosGraficos } from './graficos.js';
 
@@ -17,6 +17,7 @@ const LOTE = 1000;
 let perfil;
 const ref = { unidades: [], setores: [], auditores: [], tipos: [], classificacoes: [] };
 let D = { aud: [], perg: [], crono: [], pen: [], oc: [] };
+let CFG = {};
 let graficos = [];
 let abaAtual = 'geral';
 let carregandoAgora = false;
@@ -41,6 +42,7 @@ async function iniciar() {
   ]);
   for (const r of [u, s, a, t, c]) if (r.error) throw r.error;
   Object.assign(ref, { unidades: u.data, setores: s.data, auditores: a.data, tipos: t.data || [], classificacoes: c.data || [] });
+  CFG = await lerConfigIndicadores();
 
   montarTela();
   await atualizar();
@@ -85,6 +87,12 @@ function montarTela() {
   el.conteudo = h('div');
   // a aba Correções so aparece para quem recebeu "Consultar histórico de alterações"
   const abasVisiveis = ABAS.filter(([id]) => id !== 'correcoes' || perfil.pode('historico_alteracoes.visualizar'));
+  // v1.9: aba Trimestres (Admin > Indicadores: mostrar e posicao; ordem 1 = logo depois de Semestres)
+  if (CFG.gestao_trimestres?.visivel !== false) {
+    const iSem = abasVisiveis.findIndex(([id]) => id === 'semestres');
+    const pos = Math.min(abasVisiveis.length, iSem + Math.max(1, Number(CFG.gestao_trimestres?.ordem) || 1));
+    abasVisiveis.splice(pos, 0, ['trimestres', 'Trimestres']);
+  }
   if (!abasVisiveis.some(([id]) => id === abaAtual)) abaAtual = 'geral';
   const botoes = abasVisiveis.map(([id, nome]) => h('button', {
     class: 'botao', role: 'tab', 'aria-selected': String(id === abaAtual), dataset: { aba: id },
@@ -175,7 +183,7 @@ async function atualizar(silencioso = false) {
         .ordenar('data_auditoria', { desc: true }).ordenar('numero', { desc: true })),
       buscarTudo(() => filtrar(dados.de('vw_conformidade_perguntas').campos('unidade_id, unidade, setor_id, setor, classificacao, checklist, tipo_auditoria, competencia, pergunta_id, ordem, secao, pergunta, qtd_conforme, qtd_nao_conforme, qtd_na'), 'competencia').ordenar('pergunta_id')),
       perfil.papel === 'consulta' ? Promise.resolve([])
-        : buscarTudo(() => { let q = filtrar(dados.de('vw_cronograma').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao'), 'competencia'); if (el.status.value) q = q.igual('situacao', el.status.value); return q.ordenar('id'); }),
+        : buscarTudo(() => { let q = filtrar(dados.de('vw_cronograma').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, data_programada, auditor_id, auditor, tipo_auditoria, status, situacao, data_realizacao, auditoria_id'), 'competencia'); if (el.status.value) q = q.igual('situacao', el.status.value); return q.ordenar('id'); }),
       buscarTudo(() => filtrar(dados.de('vw_penalizacoes').campos('id, auditoria_id, numero, unidade_id, unidade, competencia, setor_id, setor, classificacao, nota_original, pontos, nota_final, causas, competencia_status'), 'competencia', { auditor: false, tipo: false }).ordenar('id')),
       buscarTudo(() => { let q = dados.de('vw_penalizacao_ocorrencias').campos('id, unidade_id, unidade, competencia, setor_id, setor, classificacao, numero, nota, nota_minima, areas_penalizadas, competencia_status'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('id'); }),
       buscarTudo(() => { let q = dados.de('vw_consolidacoes').campos('consolidacao_id, nome, unidade_id, unidade, competencia, nota, nota_parcial, situacao, setores_total, setores_com_nota, composicao'); const p = periodo(); q = q.maiorIgual('competencia', p.de).menorIgual('competencia', p.ate); if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value)); return q.ordenar('competencia'); }),
@@ -253,7 +261,7 @@ function desenhar() {
   for (const g of graficos) g.destroy();
   graficos = [];
   const fn = { geral: abaGeral, setores: abaSetores, semestres: abaSemestres, auditores: abaAuditores, conformidade: abaConformidade,
-    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico, autoauditorias: abaAutoauditorias, correcoes: abaCorrecoes }[abaAtual];
+    recorrencia: abaRecorrencia, penalizacoes: abaPenalizacoes, historico: abaHistorico, autoauditorias: abaAutoauditorias, correcoes: abaCorrecoes, trimestres: abaTrimestres }[abaAtual];
   trocar(el.conteudo, fn());
 }
 
@@ -390,7 +398,7 @@ function abaSetores() {
   const meses = mesesDoPeriodo();
   const porSetor = [...agrupar(A, 'setor_id').values()].map((l) => {
     const pm = agrupar(l, 'competencia');
-    return { setor: l[0].setor, unidade: l[0].unidade, classif: l[0].classificacao, original: media(l.map((a) => a.nota)), final: media(l.map((a) => a.nota_final)), n: l.length,
+    return { id: l[0].setor_id, setor: l[0].setor, unidade: l[0].unidade, classif: l[0].classificacao, original: media(l.map((a) => a.nota)), final: media(l.map((a) => a.nota_final)), n: l.length,
       mes: Object.fromEntries(meses.map((m) => [m, pm.has(m) ? { o: media(pm.get(m).map((a) => a.nota)), f: media(pm.get(m).map((a) => a.nota_final)) } : null])) };
   }).filter((x) => x.final !== null);
   const ord = [...porSetor].sort((a, b) => a.final - b.final);
@@ -423,12 +431,57 @@ function abaSetores() {
         labels: [...anos.keys()].sort(), datasets: [{ label: 'Nota final', data: [...anos.keys()].sort().map((a) => media(anos.get(a).map((x) => x.nota_final))), backgroundColor: '#0F234E', borderRadius: 6 }],
       }, { extra: { scales: { y: { min: 0, max: 10 } } } })) : null),
     cartaoConsolidacoes(meses),
-    cartao('Histórico mensal por setor (nota final; passe o mouse para ver a original)',
-      tabela([['Setor'], ['Classificação'], ...meses.map((m) => [rotuloMes(m), true]), ['Média original', true], ['Média final', true]],
-        [...porSetor].sort((a, b) => a.unidade.localeCompare(b.unidade) || a.setor.localeCompare(b.setor)).map((x) => h('tr', null,
-          td('Setor', variasU ? `${x.setor} · ${x.unidade}` : x.setor), td('Classificação', x.classif),
-          meses.map((m) => td(rotuloMes(m), x.mes[m] ? notaSpan(x.mes[m].f, `Original ${fmtNota(x.mes[m].o)}`) : '—', true)),
-          td('Média original', fmtNota(x.original), true), td('Média final', notaSpan(x.final), true))), 'matriz')));
+    cfgVisivel('gestao_comparativo') ? comparativoCompleto(porSetor, meses, A, variasU) : null);
+}
+
+// v1.9: Comparativo completo (mapa de calor). Mesmos dados da tabela antiga
+// (Historico mensal por setor) + trimestres, nota do periodo, NC e taxa de NC.
+// Cores e destaques vem de Admin > Indicadores.
+const cfgVisivel = (cod) => CFG[cod]?.visivel !== false;
+// Cores pelo CSSOM (el.style): a politica de seguranca da pagina bloqueia o atributo style.
+function pintar(el, f) { if (f) { el.style.backgroundColor = f.fundo; el.style.color = f.texto; } return el; }
+function notaFaixa(n, faixas, titulo) {
+  return pintar(h('span', { class: 'nota', title: titulo || null }, fmtNota(n)), faixaDe(n, faixas));
+}
+function comparativoCompleto(porSetor, meses, A, variasU) {
+  const op = CFG.gestao_comparativo?.opcoes || {};
+  const faixas = op.faixas || [];
+  const tris = [...new Map(meses.map((m) => [`${m.slice(0, 4)}|${triDe(m)}`, { ano: m.slice(0, 4), t: triDe(m) }])).values()];
+  const varAnos = new Set(meses.map((m) => m.slice(0, 4))).size > 1;
+  const rotTri = (x) => (varAnos ? `${x.t}º tri/${x.ano}` : `${x.t}º TRI`);
+  const p = periodo();
+  const rotPeriodo = p.rotulo === 'ano' ? 'ANO' : 'Período';
+  const porId = agrupar(A, 'setor_id');
+  const linhas = porSetor.map((x) => {
+    const l = porId.get(x.id) || [];
+    const c = soma(l, 'qtd_conforme'); const nc = soma(l, 'qtd_nao_conforme');
+    const tri = tris.map((t) => { const lt = l.filter((a) => String(a.ano) === t.ano && triDe(a.competencia) === t.t);
+      return lt.length ? { o: media(lt.map((a) => a.nota)), f: media(lt.map((a) => a.nota_final)) } : null; });
+    return { ...x, tri, nc, taxa: c + nc ? nc / (c + nc) : null };
+  });
+  const ord = op.ordenacao || 'nota_desc';
+  linhas.sort((a, b) => (ord === 'nome' ? a.setor.localeCompare(b.setor)
+    : ord === 'nota_asc' ? a.final - b.final || a.setor.localeCompare(b.setor) : b.final - a.final || a.setor.localeCompare(b.setor)));
+  const n = Math.max(0, Number(op.destaque) || 0);
+  const porNota = [...linhas].sort((a, b) => b.final - a.final);
+  const melhores = new Set(porNota.slice(0, Math.min(n, Math.floor(linhas.length / 2))).map((x) => x.id));
+  const piores = new Set(porNota.slice(-Math.min(n, Math.floor(linhas.length / 2))).map((x) => x.id).filter(() => n > 0));
+  const comOriginal = op.media_original !== false;
+  const marca = (x) => (melhores.has(x.id) ? h('span', { class: 'etiqueta destaque-melhor' }, 'melhor') : piores.has(x.id) ? h('span', { class: 'etiqueta destaque-pior' }, 'pior') : null);
+  const cel = (v, titulo) => (v ? notaFaixa(v.f, faixas, titulo || `Original ${fmtNota(v.o)}`) : '—');
+  return cartao(`Comparativo completo (ordenado pela nota do ${p.rotulo === 'ano' ? 'ano' : 'período'})`,
+    h('p', { class: 'sutil' }, 'Nota final de cada mês e trimestre; passe o mouse sobre a nota para ver a original. NC = não conformidades; taxa de NC = NC ÷ (conformes + não conformes) × 100, sem os N/A.'),
+    h('div', { class: 'legenda-faixas' }, faixas.map((f, i) => pintar(h('span', { class: 'nota' },
+      i === 0 ? `${fmtNota(f.de)} ou mais` : `${fmtNota(f.de)} a ${fmtNota(faixas[i - 1].de)}`), f))),
+    tabela([['Setor'], ['Grupo'], ...meses.map((m) => [rotuloMes(m), true]), ...tris.map((t) => [rotTri(t), true]), [rotPeriodo, true],
+      ...(comOriginal ? [['Média original', true]] : []), ['NC', true], ['Taxa NC', true]],
+    linhas.map((x) => h('tr', { class: melhores.has(x.id) ? 'linha-melhor' : piores.has(x.id) ? 'linha-pior' : null },
+      td('Setor', h('span', null, variasU ? `${x.setor} · ${x.unidade}` : x.setor, marca(x) ? ' ' : null, marca(x))), td('Grupo', x.classif),
+      meses.map((m) => td(rotuloMes(m), cel(x.mes[m]), true)),
+      x.tri.map((t, i) => td(rotTri(tris[i]), cel(t), true)),
+      td(rotPeriodo, notaFaixa(x.final, faixas, `Original ${fmtNota(x.original)}`), true),
+      comOriginal ? td('Média original', fmtNota(x.original), true) : null,
+      td('NC', String(x.nc), true), td('Taxa NC', fmtPct(x.taxa), true))), 'matriz'));
 }
 
 function cartaoConsolidacoes(meses) {
@@ -477,18 +530,58 @@ function abaSemestres() {
 }
 
 // ---------------------------------------------------------------------
+// 3b. TRIMESTRES (v1.9): mesma estrutura da aba Semestres, por trimestre
+// ---------------------------------------------------------------------
+const triDe = (comp) => Math.ceil(Number(comp.slice(5, 7)) / 3);
+function abaTrimestres() {
+  const A = D.aud.filter((a) => a.tipo_auditoria === 'Auditoria do Mês' || el.tipo.value);
+  const anos = [...new Set(A.map((a) => a.ano))].sort();
+  const colunas = anos.flatMap((ano) => [1, 2, 3, 4].map((t) => ({ ano, t, rotulo: `${t}º tri/${ano}` })))
+    .filter((c) => A.some((a) => a.ano === c.ano && triDe(a.competencia) === c.t));
+  const linhaPor = (grupoKey, rotulo) => [...agrupar(A, grupoKey).values()].map((l) => {
+    const v = colunas.map((c) => media(l.filter((a) => a.ano === c.ano && triDe(a.competencia) === c.t).map((a) => a.nota_final)));
+    const validos = v.filter((x) => x !== null);
+    const variacao = validos.length >= 2 ? validos.at(-1) - validos.at(-2) : null;
+    return { nome: rotulo(l[0]), v, variacao };
+  }).sort((a, b) => a.nome.localeCompare(b.nome));
+  const tab = (titulo, linhas) => cartao(titulo, tabela([[titulo.split(' ')[2] || 'Item'], ...colunas.map((c) => [c.rotulo, true]), ['Variação', true]],
+    linhas.map((x) => h('tr', null, td('Item', x.nome), x.v.map((n, i) => td(colunas[i].rotulo, n === null ? '—' : notaSpan(n), true)),
+      td('Variação', x.variacao === null ? '—' : h('span', { class: x.variacao >= 0 ? 'positivo' : 'negativo' }, `${x.variacao >= 0 ? '+' : ''}${fmtNota(x.variacao)}`), true)))));
+  const penTri = [...agrupar(D.pen, (p) => `${p.competencia.slice(0, 4)}|${triDe(p.competencia)}`)];
+  return h('div', null,
+    h('p', { class: 'sutil' }, '1º trimestre: janeiro a março. 2º: abril a junho. 3º: julho a setembro. 4º: outubro a dezembro. Variação: em relação ao trimestre anterior com nota.'),
+    h('div', { class: 'graficos' },
+      cartao('Nota final média por trimestre e unidade', colunas.length ? grafico('bar', {
+        labels: colunas.map((c) => c.rotulo),
+        datasets: [...agrupar(A, 'unidade')].sort((a, b) => a[0].localeCompare(b[0])).map(([u, l], i) => ({
+          label: u, backgroundColor: CORES[i % CORES.length], borderRadius: 5,
+          data: colunas.map((c) => media(l.filter((a) => a.ano === c.ano && triDe(a.competencia) === c.t).map((a) => a.nota_final))) })),
+      }, { extra: { scales: { y: { min: 0, max: 10 } } } }) : vazio()),
+      cartao('Penalizações por trimestre', penTri.length ? tabela([['Trimestre'], ['Áreas penalizadas', true], ['Pontos descontados', true], ['Unidades', false]],
+        penTri.sort().map(([k, l]) => h('tr', null, td('Trimestre', `${k.split('|')[1]}º tri/${k.split('|')[0]}`), td('Áreas penalizadas', String(l.length), true),
+          td('Pontos descontados', fmtNota(soma(l, 'pontos')), true), td('Unidades', [...new Set(l.map((p) => p.unidade))].join(', '))))) : vazio('Nenhuma penalização no período.'))),
+    tab('Nota por unidade', linhaPor('unidade', (a) => a.unidade)),
+    tab('Nota por classificação', linhaPor('classificacao', (a) => a.classificacao)),
+    tab('Nota por setor', linhaPor('setor_id', (a) => `${a.setor} · ${a.unidade}`)));
+}
+
+// ---------------------------------------------------------------------
 // 4. AUDITORES (produtividade; nao confundir com a nota do setor)
 // ---------------------------------------------------------------------
 function abaAuditores() {
   if (perfil.papel === 'consulta') return vazio('Indicadores de auditores não estão disponíveis para o acesso de consulta.');
   const nomes = Object.fromEntries(ref.auditores.map((a) => [a.id, a.nome]));
+  const audPorId = new Map(D.aud.map((a) => [a.id, a]));
   const ids = [...new Set([...D.crono.map((c) => c.auditor_id), ...D.aud.map((a) => a.auditor_id)])].filter((x) => x !== null && x !== undefined);
   const linhas = ids.map((id) => {
     const C = D.crono.filter((c) => c.auditor_id === id && c.status !== 'cancelada');
     const A = D.aud.filter((a) => a.auditor_id === id);
     const n = (s) => C.filter((c) => c.situacao === s).length;
+    // v1.9: cumprimento = agendamentos do auditor planejado feitos por ele mesmo
+    const realizadas = C.filter((c) => c.situacao === 'Realizada');
+    const feitas = realizadas.filter((c) => audPorId.get(c.auditoria_id)?.auditor_id === id).length;
     return { id, nome: nomes[id] || '—', prog: C.length, real: n('Realizada'), pend: n('Pendente') + n('Em andamento'), atras: n('Atrasada'),
-      cumpr: C.length ? n('Realizada') / C.length : null, total: A.length, fora: A.filter((a) => !D.crono.some((c) => c.auditor_id === id && c.setor_id === a.setor_id && c.competencia === a.competencia)).length,
+      feitas, outro: realizadas.length - feitas, cumpr: C.length ? feitas / C.length : null, total: A.length, fora: A.filter((a) => !D.crono.some((c) => c.auditor_id === id && c.setor_id === a.setor_id && c.competencia === a.competencia)).length,
       setores: new Set(A.map((a) => a.setor_id)).size, unidades: new Set(A.map((a) => a.unidade_id)).size };
   }).sort((a, b) => b.real - a.real || b.total - a.total);
   const meses = mesesDoPeriodo();
@@ -496,11 +589,12 @@ function abaAuditores() {
   return h('div', null,
     h('p', { class: 'sutil' }, 'Produtividade e cumprimento do cronograma. A nota é do setor auditado, não do auditor, por isso não aparece aqui.'),
     auditoriasPorAuditor(),
-    cartao('Desempenho dos auditores', tabela([['Auditor'], ['Programadas', true], ['Realizadas', true], ['Pendentes', true], ['Atrasadas', true], ['Cumprimento', true],
+    cfgVisivel('gestao_cumprimento_auditor') ? cumprimentoPorAuditor(linhas) : null,
+    cartao('Desempenho dos auditores', tabela([['Auditor'], ['Programadas', true], ['Realizadas', true], ['Feitas por outro', true], ['Pendentes', true], ['Atrasadas', true], ['Cumprimento', true],
       ['Total registradas', true], ['Sem agendamento', true], ['Setores', true], ['Unidades', true]],
-    linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Programadas', String(x.prog), true), td('Realizadas', String(x.real), true),
+    linhas.map((x) => h('tr', null, td('Auditor', x.nome), td('Programadas', String(x.prog), true), td('Realizadas', String(x.real), true), td('Feitas por outro', String(x.outro), true),
       td('Pendentes', String(x.pend), true), td('Atrasadas', String(x.atras), true),
-      td('Cumprimento', h('span', { class: `nota ${x.cumpr === null ? 'nota-sem' : x.cumpr >= 0.9 ? 'nota-boa' : x.cumpr >= 0.7 ? 'nota-media' : 'nota-ruim'}` }, fmtPct(x.cumpr)), true),
+      td('Cumprimento', corCumprimento(x.cumpr), true),
       td('Total registradas', String(x.total), true), td('Sem agendamento', String(x.fora), true), td('Setores', String(x.setores), true), td('Unidades', String(x.unidades), true))))),
     h('div', { class: 'graficos' },
       cartao('Comparativo de produtividade', top.length ? grafico('bar', {
@@ -513,6 +607,26 @@ function abaAuditores() {
         datasets: top.map((x, i) => ({ label: x.nome, borderColor: CORES[i % CORES.length], backgroundColor: CORES[i % CORES.length], tension: 0.3,
           data: meses.map((m) => D.aud.filter((a) => a.auditor_id === x.id && a.competencia === m).length) })),
       }, { extra: { scales: { y: { ticks: { precision: 0 }, beginAtZero: true } } } }) : vazio())));
+}
+
+// v1.9: cumprimento do cronograma por auditor planejado (% feitas por ele).
+// So na Gestao. Faixas e cores: Admin > Indicadores.
+function corCumprimento(v) {
+  const f = v === null ? null : faixaDe(v * 100, CFG.gestao_cumprimento_auditor?.opcoes?.faixas || []);
+  return pintar(h('span', { class: `nota${f ? '' : ' nota-sem'}` }, fmtPct(v)), f);
+}
+function cumprimentoPorAuditor(linhas) {
+  const faixas = CFG.gestao_cumprimento_auditor?.opcoes?.faixas || [];
+  const L = linhas.filter((x) => x.prog > 0).sort((a, b) => b.prog - a.prog || a.nome.localeCompare(b.nome));
+  return cartao('Cumprimento do cronograma por auditor planejado (% feitas por ele)',
+    h('p', { class: 'sutil' }, `Período: ${rotuloPeriodo()}. Feitas = agendamentos do auditor que ele mesmo realizou; auditoria feita por outra pessoa não conta para ele. Cancelados não entram.`),
+    L.length ? grafico('bar', {
+      labels: L.map((x) => `${x.nome} · ${x.feitas}/${x.prog}`),
+      datasets: [{ label: '% feitas por ele', formato: 'pct', data: L.map((x) => (x.cumpr === null ? null : Math.round(x.cumpr * 1000) / 10)),
+        backgroundColor: L.map((x) => faixaDe(x.cumpr * 100, faixas)?.texto || '#8A95AE'), borderRadius: 5, maxBarThickness: 26 }],
+    }, { plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (ctx) => { const x = L[ctx.dataIndex]; return `${x.feitas} feitas por ele de ${x.prog} planejadas · ${x.outro} feitas por outro · ${x.pend + x.atras} em aberto`; } } } },
+      extra: { indexAxis: 'y', scales: { x: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, y: { ticks: { autoSkip: false } } } } }, Math.max(220, L.length * 34 + 60))
+      : vazio('Nenhum agendamento no filtro.'));
 }
 
 // Auditorias realizadas por auditor: so auditorias concluidas (registradas e nao

@@ -4,7 +4,7 @@ import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, carregando,
   PAPEIS, fmtNota, fmtPontos, fmtData, abrirModal, mostrarDetalheAuditoria,
   fmtCompetencia, competenciaAtual, classeNota, fmtMoeda,
-  TELAS,
+  TELAS, lerConfigIndicadores,
 } from './comum.js';
 import { CONFIG } from './config.js';
 
@@ -37,6 +37,7 @@ const ABAS = [
   ['backups', 'Backups', abaBackups, ['seguranca.administrar']],
   ['versoes', 'Versões', abaVersoes, null],
   ['compartilhamento', 'Compartilhamento', abaCompartilhamento, 'mestre'],
+  ['indicadores', 'Indicadores', abaIndicadores, ['indicadores.editar']],
 ];
 // 'mestre' = so o Administrador Mestre ve a aba
 const abaLiberada = (a) => (a[3] === 'mestre' ? perfil.mestre : !a[3] || perfil.podeAlguma(a[3]));
@@ -1594,3 +1595,83 @@ async function abaCompartilhamento() {
         h('div', { class: 'acoes' }, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar link')))));
 }
 
+
+// ---------------------------------------------------------------------
+// INDICADORES (v1.9): exibicao dos indicadores novos da Gestao e dos
+// Relatorios. Nao muda formulas: so mostrar, ordem, faixas, cores e
+// quantidades. O servidor confere a permissao e os valores de novo.
+// ---------------------------------------------------------------------
+async function abaIndicadores() {
+  const cfg = await lerConfigIndicadores();
+  const lista = Object.entries(cfg).filter(([, c]) => c.nome).sort((a, b) => a[1].aba.localeCompare(b[1].aba) || a[1].ordem - b[1].ordem);
+  trocar(painel, h('section', { class: 'cartao' },
+    h('h2', null, 'Indicadores'),
+    h('p', { class: 'sutil' }, 'Exibição dos indicadores novos da Gestão e dos Relatórios. Vale para todos os usuários e todas as unidades. Fórmulas e regras não mudam aqui. Cada alteração vai para o Registro de ações.'),
+    lista.length ? h('div', { class: 'lista-indicadores' }, lista.map(([cod, c]) => formIndicador(cod, c)))
+      : h('p', { class: 'erro' }, 'As configurações dos indicadores não foram encontradas no banco (aplique a atualização 17).')));
+}
+
+function formIndicador(cod, c) {
+  const op = c.opcoes || {};
+  const visivel = h('input', { type: 'checkbox', checked: c.visivel !== false });
+  const ordem = h('input', { type: 'number', min: '1', max: '99', step: '1', required: true, value: String(c.ordem ?? 1), class: 'campo-curto' });
+  const campos = [];
+  const valoresOp = {};
+  if ('cor' in op) { const x = h('input', { type: 'color', value: op.cor }); valoresOp.cor = () => x.value.toUpperCase(); campos.push(campo('Cor das barras', x)); }
+  if ('quantidade' in op) { const x = h('input', { type: 'number', min: '1', max: '50', step: '1', value: String(op.quantidade) }); valoresOp.quantidade = () => Number(x.value); campos.push(campo('Quantidade de setores no ranking', x)); }
+  if ('destaque' in op) { const x = h('input', { type: 'number', min: '0', max: '10', step: '1', value: String(op.destaque) }); valoresOp.destaque = () => Number(x.value); campos.push(campo('Destacar os N melhores e os N piores (0 = sem destaque)', x)); }
+  if ('ordenacao' in op) {
+    const x = h('select', null, [['nota_desc', 'Pela nota do período, da maior para a menor'], ['nota_asc', 'Pela nota do período, da menor para a maior'], ['nome', 'Pelo nome do setor']]
+      .map(([v, t]) => h('option', { value: v, selected: op.ordenacao === v }, t)));
+    valoresOp.ordenacao = () => x.value; campos.push(campo('Ordenação', x));
+  }
+  const checks = [];
+  if ('valores' in op) { const x = h('input', { type: 'checkbox', checked: op.valores !== false }); valoresOp.valores = () => x.checked; checks.push(h('label', null, x, 'Mostrar os valores nas barras')); }
+  if ('media_original' in op) { const x = h('input', { type: 'checkbox', checked: op.media_original !== false }); valoresOp.media_original = () => x.checked; checks.push(h('label', null, x, 'Mostrar a coluna Média original')); }
+  let faixasEl = null;
+  if (Array.isArray(op.faixas)) {
+    const pct = cod === 'gestao_cumprimento_auditor';
+    const linhas = h('div', { class: 'faixas-editor' });
+    const novaLinha = (f) => {
+      const de = h('input', { type: 'number', min: '0', max: pct ? '100' : '10', step: pct ? '1' : '0.01', value: String(f.de), 'aria-label': 'A partir de', class: 'campo-curto' });
+      const fundo = h('input', { type: 'color', value: f.fundo, 'aria-label': 'Cor de fundo' });
+      const texto = h('input', { type: 'color', value: f.texto, 'aria-label': 'Cor do texto' });
+      const amostra = h('span', { class: 'nota' }, pct ? '90%' : '9,000');
+      const pintar = () => { amostra.style.background = fundo.value; amostra.style.color = texto.value; amostra.textContent = pct ? `${de.value || 0}%` : Number(de.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); };
+      for (const i of [de, fundo, texto]) i.addEventListener('input', pintar);
+      pintar();
+      const linha = h('div', { class: 'faixa-linha' }, h('label', null, `A partir de${pct ? ' (%)' : ''}`, de), h('label', null, 'Fundo', fundo), h('label', null, 'Texto', texto), amostra,
+        h('button', { type: 'button', class: 'botao botao-leve', onclick: () => { if (linhas.children.length > 1) linha.remove(); else aviso('Deixe ao menos uma faixa.', 'alerta'); } }, 'Remover'));
+      linha.ler = () => ({ de: Number(de.value), fundo: fundo.value.toUpperCase(), texto: texto.value.toUpperCase() });
+      return linha;
+    };
+    for (const f of op.faixas) linhas.append(novaLinha(f));
+    valoresOp.faixas = () => [...linhas.children].map((l) => l.ler()).sort((a, b) => b.de - a.de);
+    faixasEl = h('div', null, h('h4', null, pct ? 'Faixas de percentual e cores' : 'Faixas de nota e cores'),
+      h('p', { class: 'sutil' }, `Cada ${pct ? 'percentual' : 'nota'} recebe a cor da primeira faixa em que é maior ou igual ao início. A última faixa deve começar em 0. Até 6 faixas.`),
+      linhas, h('button', { type: 'button', class: 'botao botao-leve', onclick: () => { if (linhas.children.length >= 6) { aviso('No máximo 6 faixas.', 'alerta'); return; } linhas.append(novaLinha({ de: 0, fundo: '#FFFFFF', texto: '#14203D' })); } }, '+ Faixa'));
+  }
+  const info = h('p', { class: 'sutil' }, c.atualizado_por && c.atualizado_em ? `Alterado em ${new Date(c.atualizado_em).toLocaleString('pt-BR')}.` : '');
+  const salvar = async (ev) => {
+    ev.preventDefault();
+    const opcoes = Object.fromEntries(Object.entries(valoresOp).map(([k, f]) => [k, f()]));
+    const { error } = await dados.executar('salvar_configuracao_indicador', { p_codigo: cod, p_visivel: visivel.checked, p_ordem: Number(ordem.value), p_opcoes: opcoes });
+    if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+    aviso(`Configuração salva: ${c.nome}.`, 'ok');
+    abaIndicadores();
+  };
+  const restaurar = async () => {
+    if (!confirm(`Voltar "${c.nome}" para a configuração inicial?`)) return;
+    const { error } = await dados.executar('restaurar_configuracao_indicador', { p_codigo: cod });
+    if (error) { aviso(mensagemErro(error), 'erro', 8000); return; }
+    aviso(`Padrão restaurado: ${c.nome}.`, 'ok');
+    abaIndicadores();
+  };
+  return h('form', { class: 'cartao indicador-config', dataset: { codigo: cod }, onsubmit: salvar },
+    h('div', { class: 'filtros-topo' }, h('h3', null, c.nome), h('span', { class: 'etiqueta' }, c.aba)),
+    h('div', { class: 'checks' }, h('label', null, visivel, 'Mostrar este indicador'), ...checks),
+    h('div', { class: 'linha-form' }, campo(cod === 'gestao_trimestres' ? 'Posição (1 = logo depois de Semestres)' : 'Ordem', ordem), ...campos),
+    faixasEl, info,
+    h('div', { class: 'acoes inicio' }, h('button', { class: 'botao botao-primario', type: 'submit' }, 'Salvar'),
+      h('button', { class: 'botao', type: 'button', onclick: restaurar }, 'Restaurar padrão')));
+}

@@ -217,8 +217,10 @@ def main():
             exigir(q.locator('input[type=checkbox]').first.is_checked(), 'fotos no relatório desmarcado')
             q.get_by_role('button', name='Gerar relatório').click(); q.wait_for_selector('.kpi', timeout=30000); q.wait_for_timeout(5000)
             bloco = q.locator('article.rel-auditoria', has_text='Marina Colaboradora').first
+            # as fotos carregam quando chegam na tela (loading=lazy): rola ate o bloco antes de contar
+            bloco.scroll_into_view_if_needed(); q.wait_for_timeout(3000)
             ok = imagens_ok(bloco.element_handle())
-            bloco.scroll_into_view_if_needed(); print_(q, '04_relatorio_fotos_autoauditoria')
+            print_(q, '04_relatorio_fotos_autoauditoria')
             c.close()
             exigir(ok >= 1, f'{ok} fotos no relatório')
             return f'relatório mensal com a autoauditoria do Painel Público e {ok} foto(s) carregada(s) (só para quem tem Auditorias: Consultar)'

@@ -1,5 +1,16 @@
 # Registro de alterações
 
+## 1.9.0 - Gestão, Relatórios e Admin › Indicadores
+
+Só o que foi aprovado no planejamento técnico; fórmulas de nota, penalizações, premiações, cronograma, formulários e demais telas não mudaram.
+
+- **Gestão › Trimestres:** aba nova logo depois de Semestres, com a mesma estrutura (nota final média por trimestre e unidade, penalizações por trimestre e tabelas por unidade, classificação e setor com variação). A aba Semestres e o filtro Trimestre continuam iguais.
+- **Gestão › Notas setoriais › Comparativo completo** (mapa de calor): a tabela Histórico mensal por setor passa a ter meses, trimestres, nota do período (ANO no ano inteiro), Média original (opcional), NC e taxa de NC, ordenada pela nota do período, com cores por faixas configuráveis e destaque dos melhores e piores. Faixas iniciais iguais às de antes (9 e 7).
+- **Gestão › Auditores › Cumprimento do cronograma por auditor planejado (% feitas por ele):** gráfico novo e coluna Feitas por outro. Correção aprovada: o cumprimento conta só os agendamentos que o próprio auditor planejado realizou (antes, uma auditoria registrada com outro auditor contava para o planejado).
+- **Relatórios › Indicadores de não conformidades:** NC por mês e por trimestre (ano inteiro escolhido) e rankings de setores por quantidade de NC e por taxa de NC (NC ÷ (C + NC) × 100, sem N/A) no período do relatório; seguem Unidade, Classificação, Setor e Tipo; aparecem na tela e na impressão.
+- **Admin › Indicadores:** mostrar/ocultar, ordem, faixas e cores, quantidade nos rankings, valores nas barras e Restaurar padrão. Permissão nova **Indicadores: configurar** (administrativa: só o Administrador Mestre concede). Cada alteração vai para o Registro de ações.
+- Banco: migration 17 só acrescenta a tabela `configuracao_indicadores`, duas funções e a permissão (catálogo com 17 permissões).
+
 ## 1.8.0 - Compartilhamento do aplicativo e acompanhamento na Autoauditoria
 
 Só a inclusão pedida; login, cadastros, permissões, painéis, formulários, indicadores, gráficos, filtros e regras não mudaram.

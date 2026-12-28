@@ -4,13 +4,18 @@
 import {
   dados, h, trocar, aviso, mensagemErro, exigirLogin, montarCabecalho, local,
   fmtNota, fmtPontos, fmtData, fmtCompetencia, classeNota, carregando, mascote, urlsAssinadas, galeria, MESES_LONGOS,
-  TELAS,
+  TELAS, lerConfigIndicadores,
 } from './comum.js';
+import { registrarValoresNosGraficos } from './graficos.js';
+
+registrarValoresNosGraficos();
 
 const raiz = document.getElementById('conteudo');
 const ROTULO = { C: 'Conforme', NC: 'Não conforme', NA: 'N/A' };
 let perfil;
 const el = {};
+let CFG = {};
+let graficos = [];
 
 iniciar().catch((e) => trocar(raiz, h('p', { class: 'erro' }, mensagemErro(e))));
 
@@ -19,6 +24,8 @@ async function iniciar() {
   perfil = await exigirLogin(raiz, TELAS.relatorios);
   if (!perfil) return;
   montarCabecalho(perfil, 'relatorio.html');
+  if (window.Chart) { Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily; Chart.defaults.color = '#5B6782'; }
+  CFG = await lerConfigIndicadores();
 
   const [u, s, t, c] = await Promise.all([
     dados.de('unidades').campos('id, nome').ordenar('nome'),
@@ -162,7 +169,7 @@ async function gerar() {
   local.gravar('filtros-relatorio', { periodo: el.periodo.value, ano: el.ano.value, mes: el.mes.value, semestre: el.semestre.value, trimestre: el.trimestre.value, unidade: el.unidade.value, tipo: el.tipo.value });
   trocar(el.saida, carregando('Montando o relatório...'));
   try {
-    const auds = await buscarAuditorias();
+    const [auds, ncAno] = await Promise.all([buscarAuditorias(), buscarNcAno()]);
     const ids = auds.map((a) => a.id);
     const [imagens, penal, ocorr, cons] = await Promise.all([
       el.fotos.checked ? emLotes(ids, (lote) => dados.de('imagens').campos('auditoria_id, pergunta_id, caminho, legenda, criado_em').em('auditoria_id', lote).ordenar('criado_em')) : Promise.resolve([]),
@@ -173,17 +180,19 @@ async function gerar() {
         const { data, error } = await q.ordenar('competencia'); return error ? [] : data; })(),
     ]);
     const urls = imagens.length ? await urlsAssinadas(imagens.map((i) => i.caminho), 3600) : {};
-    desenhar(auds, imagens, penal, ocorr, urls, cons);
+    desenhar(auds, imagens, penal, ocorr, urls, cons, ncAno);
   } catch (e) {
     trocar(el.saida, h('p', { class: 'erro' }, mensagemErro(e)));
   }
 }
 
-function desenhar(auds, imagens, penal, ocorr, urls, cons = []) {
+function desenhar(auds, imagens, penal, ocorr, urls, cons = [], ncAno = []) {
   const p = intervalo();
   const titulo = `Relatório 5S · ${p.titulo}`;
+  for (const g of graficos) g.destroy();
+  graficos = [];
   if (!auds.length) {
-    trocar(el.saida, h('section', { class: 'cartao centro' }, mascote(), h('h2', null, titulo), h('p', null, 'Nenhuma auditoria no período e filtros escolhidos.')));
+    trocar(el.saida, h('section', { class: 'cartao centro' }, mascote(), h('h2', null, titulo), h('p', null, 'Nenhuma auditoria no período e filtros escolhidos.')), blocoNc(ncAno));
     return;
   }
   const imgPor = new Map();
@@ -280,6 +289,7 @@ function desenhar(auds, imagens, penal, ocorr, urls, cons = []) {
         kpi('Auditorias', String(auds.length)), kpi('Nota final média', fmtNota(notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null)),
         kpi('Conformidades', String(c)), kpi('Não conformidades', String(nc)),
         kpi('Fotos', el.fotos.checked ? String(imagens.length) : '—'), kpi('Áreas penalizadas', String(penal.length)))),
+    blocoNc(ncAno),
     el.periodo.value === 'trimestral' ? resumoUnidades() : null,
     multiMes ? resumoSetores() : null,
     cons.length ? h('section', { class: 'cartao' }, h('h2', null, 'Resultados consolidados'),
@@ -294,6 +304,91 @@ function desenhar(auds, imagens, penal, ocorr, urls, cons = []) {
     blocoPenalizacoes,
     blocos,
     h('p', { class: 'sutil centro' }, `Gerado em ${new Date().toLocaleString('pt-BR')} por ${perfil.nome}.`));
+}
+
+// ---------------------------------------------------------------------
+// v1.9: indicadores de nao conformidades (4 graficos). Mesmos totais da
+// Gestao > Conformidade: NC = qtd_nao_conforme das auditorias; taxa de NC =
+// NC / (C + NC) x 100, sem N/A. Seguem Unidade, Classificacao, Setor e Tipo.
+// Mes e trimestre: o ano inteiro escolhido. Rankings: o periodo do relatorio.
+// ---------------------------------------------------------------------
+async function buscarNcAno() {
+  const a = Number(el.ano.value);
+  const linhas = [];
+  for (let de = 0; de < 50000; de += 1000) {
+    let q = dados.de('auditorias').campos('id, competencia, unidade_id, setor_id, tipo_auditoria, qtd_conforme, qtd_nao_conforme, unidades(nome), setores(nome, classificacao)')
+      .nulo('cancelada_em').maiorIgual('competencia', `${a}-01-01`).menorIgual('competencia', `${a}-12-01`);
+    if (el.unidade.value) q = q.igual('unidade_id', Number(el.unidade.value));
+    if (el.setor.value) q = q.igual('setor_id', Number(el.setor.value));
+    if (el.tipo.value) q = q.igual('tipo_auditoria', el.tipo.value);
+    const { data, error } = await q.ordenar('competencia').ordenar('id').faixa(de, de + 999);
+    if (error) throw error;
+    linhas.push(...data);
+    if (data.length < 1000) break;
+  }
+  return linhas.filter((x) => (!el.classif.value || x.setores?.classificacao === el.classif.value)
+    && (!el.unidade.value || String(x.unidade_id) === el.unidade.value) && (!el.setor.value || String(x.setor_id) === el.setor.value));
+}
+
+const MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+function graficoRel(tipo, dadosG, opcoes, altura) {
+  const canvas = h('canvas', { role: 'img', 'aria-label': opcoes.titulo || 'Gráfico' });
+  const caixa = h('div', { class: 'grafico' }, canvas);
+  caixa.style.height = `${altura}px`;
+  requestAnimationFrame(() => {
+    if (!window.Chart || !canvas.isConnected) return;
+    graficos.push(new Chart(canvas, { type: tipo, data: dadosG, options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false }, valoresNoGrafico: opcoes.valores === false ? false : undefined, ...(opcoes.plugins || {}) },
+      ...(opcoes.extra || {}) } }));
+  });
+  return caixa;
+}
+function blocoNc(L) {
+  const cfg = (c) => CFG[c] || { visivel: true, ordem: 9, opcoes: {} };
+  const p = intervalo();
+  const soma = (l, k) => l.reduce((s, x) => s + Number(x[k] || 0), 0);
+  const variasU = new Set(L.map((x) => x.unidade_id)).size > 1;
+  const nomeSetor = (x) => `${x.setores?.nome ?? '—'}${variasU ? ` · ${x.unidades?.nome ?? ''}` : ''}`;
+  const doPeriodo = L.filter((x) => x.competencia >= p.de && x.competencia <= p.ate);
+  const porSetor = new Map();
+  for (const x of doPeriodo) {
+    const k = `${x.unidade_id}|${x.setor_id}`;
+    if (!porSetor.has(k)) porSetor.set(k, { nome: nomeSetor(x), c: 0, nc: 0 });
+    const s = porSetor.get(k); s.c += Number(x.qtd_conforme || 0); s.nc += Number(x.qtd_nao_conforme || 0);
+  }
+  const setores = [...porSetor.values()].map((s) => ({ ...s, taxa: s.c + s.nc ? (s.nc / (s.c + s.nc)) * 100 : null }));
+  const vertical = (cod, titulo, rotulos, valores) => {
+    const op = cfg(cod).opcoes;
+    return { cod, el: h('section', { class: 'cartao' }, h('h2', null, titulo),
+      graficoRel('bar', { labels: rotulos, datasets: [{ label: 'Não conformidades', formato: 'inteiro', data: valores, backgroundColor: op.cor || '#C0504D', borderRadius: 3, maxBarThickness: 60 }] },
+        { titulo, valores: op.valores, extra: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } } }, 260)) };
+  };
+  const horizontal = (cod, titulo, lista, valor, formato, vazioTxt) => {
+    const op = cfg(cod).opcoes;
+    const top = lista.slice(0, Math.max(1, Number(op.quantidade) || 15));
+    return { cod, el: h('section', { class: 'cartao' }, h('h2', null, titulo),
+      h('p', { class: 'sutil' }, `${p.titulo} · ${top.length} de ${lista.length} setor(es) com NC`),
+      top.length ? graficoRel('bar', { labels: top.map((s) => s.nome.toUpperCase()), datasets: [{ label: titulo, formato, data: top.map(valor), backgroundColor: op.cor, borderRadius: 3, maxBarThickness: 22 }] },
+        { titulo, valores: op.valores, plugins: { tooltip: { callbacks: { title: (ctx) => top[ctx[0].dataIndex].nome, afterLabel: (ctx) => { const s = top[ctx.dataIndex]; return `${s.nc} NC em ${s.c + s.nc} itens avaliados (sem N/A)`; } } } },
+          extra: { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: formato === 'pct' ? { callback: (v) => `${v}%` } : { precision: 0 } }, y: { ticks: { autoSkip: false, font: { size: 11 }, callback(v) { const l = String(this.getLabelForValue(v)); return l.length > 34 ? `${l.slice(0, 33)}…` : l; } } } } } },
+        Math.max(160, top.length * 26 + 50)) : h('p', { class: 'vazio' }, vazioTxt)) };
+  };
+  const mes = MESES_CURTOS.map((_, i) => soma(L.filter((x) => Number(x.competencia.slice(5, 7)) === i + 1), 'qtd_nao_conforme'));
+  const tri = [1, 2, 3, 4].map((t) => mes.slice((t - 1) * 3, t * 3).reduce((a, b) => a + b, 0));
+  const ano = el.ano.value;
+  const comNc = setores.filter((s) => s.nc > 0);
+  const itens = [
+    vertical('relatorio_nc_mes', `Não conformidades por mês · ${ano}`, MESES_CURTOS, mes),
+    vertical('relatorio_nc_trimestre', `Não conformidades por trimestre · ${ano}`, ['1º TRI', '2º TRI', '3º TRI', '4º TRI'], tri),
+    horizontal('relatorio_setores_nc', 'Setores com mais NC (quantidade)', [...comNc].sort((a, b) => b.nc - a.nc || b.taxa - a.taxa || a.nome.localeCompare(b.nome)), (s) => s.nc, 'inteiro', 'Nenhuma não conformidade no período.'),
+    horizontal('relatorio_setores_taxa', 'Setores com maior taxa de NC (NC ÷ itens avaliados)', [...comNc].sort((a, b) => b.taxa - a.taxa || b.nc - a.nc || a.nome.localeCompare(b.nome)),
+      (s) => Math.round(s.taxa * 10) / 10, 'pct', 'Nenhuma não conformidade no período.'),
+  ].filter((x) => cfg(x.cod).visivel !== false).sort((a, b) => (cfg(a.cod).ordem || 9) - (cfg(b.cod).ordem || 9));
+  if (!itens.length) return null;
+  return h('div', { class: 'bloco-nc' }, h('h2', { class: 'rel-unidade' }, 'Indicadores de não conformidades'),
+    h('p', { class: 'sutil' }, `Unidade, classificação, setor e tipo conforme os filtros. Por mês e por trimestre: ano ${ano} inteiro. Rankings: ${p.titulo}. Taxa de NC = NC ÷ (conformes + não conformes) × 100, sem os N/A.`),
+    h('div', { class: 'graficos-nc' }, itens.map((x) => x.el)));
 }
 
 const kpi = (r, v) => h('div', { class: 'kpi' }, h('div', { class: 'rotulo' }, r), h('div', { class: 'valor' }, v));
