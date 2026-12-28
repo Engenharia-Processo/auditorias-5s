@@ -512,6 +512,6 @@ grant execute on function public.publico_padroes_fotos(), public.publico_padroes
   public.publico_liberacao_impressao(integer, smallint, date), public.publico_documento_auditoria(uuid) to anon, authenticated;
 
 insert into public.versoes_sistema (versao, lancada_em, descricao, migration) values
-  ('1.10.0', date '2026-12-29', 'Padrões 5S no Painel Público (Foto Padrão e Etiqueta Padrão de Identificação) e Admin › Padrões 5S; '
+  ('1.10.0', date '2026-12-28', 'Padrões 5S no Painel Público (Foto Padrão e Etiqueta Padrão de Identificação) e Admin › Padrões 5S; '
    || 'imprimir e exportar auditorias e indicadores no Painel Público, liberados quando o mês está concluído e o resultado liberado.', '20261229000018')
 on conflict (versao) do nothing;
