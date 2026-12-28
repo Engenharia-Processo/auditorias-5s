@@ -65,9 +65,9 @@ reset role;
 \echo    OK
 \echo 5. Nada mais mudou: permissoes e perfis iguais
 do $$ begin
-  if (select count(*) from permissoes) <> 16 then raise exception 'FALHA 5a: catalogo mudou'; end if;
+  if (select count(*) from permissoes) <> 17 then raise exception 'FALHA 5a: catalogo mudou'; end if;
   if (select administrador_mestre from usuarios where id = '00000000-0000-0000-0000-0000000000a3') then raise exception 'FALHA 5b'; end if;
 end $$;
 \echo    OK
-do $$ begin if public.versao_banco() <> '1.8.0' then raise exception 'FALHA: versao'; end if; end $$;
+do $$ begin if public.versao_banco() <> '1.9.0' then raise exception 'FALHA: versao'; end if; end $$;
 select 'TESTES DA V1.8 PASSARAM' as resultado;

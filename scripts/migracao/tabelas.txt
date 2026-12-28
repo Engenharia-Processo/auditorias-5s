@@ -34,6 +34,7 @@ premiacoes_regularizacoes|id
 historico_recalculos_premiacoes|id
 historico_respostas|id
 configuracao_compartilhamento|id
+configuracao_indicadores|codigo|semeada
 consolidacoes|id|semeada
 consolidacoes_setores|consolidacao_id, setor_id|semeada
 versoes_sistema|versao|semeada

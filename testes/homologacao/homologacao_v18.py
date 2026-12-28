@@ -148,11 +148,12 @@ def main():
         caso('8', 'Link recebido por outro usuário', 'android', 'exige login e respeita permissões', t8)
 
         def t9():
-            perms = sql("select count(*) from permissoes")
+            # v1.9 acrescentou 1 permissao aprovada (Indicadores: configurar); as 16 anteriores seguem iguais
+            perms = sql("select count(*) from permissoes where codigo <> 'indicadores'")
             mestre = b.perms_bd('edison.admin') if hasattr(b, 'perms_bd') else ''
             dani = b.perms_bd('dani.analista')
             exigir(perms == '16', perms)
-            return f'catálogo de permissões igual (16); permissões dos usuários inalteradas (ex.: dani.analista = {dani})'
+            return f'as 16 permissões anteriores seguem iguais; permissões dos usuários inalteradas (ex.: dani.analista = {dani})'
         caso('9', 'Preservação da autenticação e permissões', 'desk', 'nada muda', t9)
         nav.close()
 
