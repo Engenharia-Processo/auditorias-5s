@@ -50,8 +50,19 @@ def envio_anonimo(caminho):
         return e.code
 
 
+def exclusao_anonima(caminho, arquivo):
+    """Tenta apagar um arquivo sem login direto no armazenamento (fora do navegador)."""
+    import urllib.request, urllib.error
+    req = urllib.request.Request(b.API + caminho, data=json.dumps({'prefixes': [arquivo]}).encode(), method='DELETE',
+                                 headers={'apikey': b.ANON, 'Authorization': 'Bearer ' + b.ANON, 'Content-Type': 'application/json'})
+    try:
+        return urllib.request.urlopen(req).status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
 def sem_dialogo_impressao(pg):
-    pg.evaluate("window.print = () => { window.__impressoes = (window.__impressoes || 0) + 1; }")
+    pg.evaluate("window.__pilhas = []; window.print = () => { window.__impressoes = (window.__impressoes || 0) + 1; window.__pilhas.push(document.body.className + ' | ' + (document.querySelector('#area-impressao')?.textContent || '').slice(0, 30) + ' | ' + new Error().stack.split(String.fromCharCode(10)).slice(1, 5).join(' < ')); }; 0")
 
 
 def gerar_pdf(pg, nome):
@@ -201,7 +212,7 @@ def main():
             exigir(info2['texto'].count('MATERIAL PARA CQ') == 7, 'folha com 7 etiquetas')
             exigir(titulo == 'Etiqueta - material para cq', f'nome do PDF: {titulo}')
             n_imp = y.evaluate('window.__impressoes')
-            exigir(n_imp == 2, f'janela de impressão aberta {n_imp} vez(es)')
+            exigir(n_imp == 2, f'janela de impressão aberta {n_imp} vez(es): {y.evaluate("window.__pilhas")}')
             return f'impressa em tamanho real: {w} × {hh} mm (arquivo: 182,8 × 30,7 mm) numa folha A4; folha A4 com 7 etiquetas; Exportar abre a mesma folha para "Salvar como PDF" com o nome "{titulo}"'
         caso('P4', 'Imprimir e exportar a etiqueta no tamanho real', 'desk', 'Parte 3: imprimir e exportar', p4)
 
@@ -323,7 +334,7 @@ def main():
             info = pdf_info(gerar_pdf(y, 'foto_padrao_oficial'))
             caminho = json.loads(sql(f"select imagens::text from padroes_fotos where id = '{estado['foto']}'"))[0]['caminho']
             st_up = envio_anonimo(f'/storage/v1/object/padroes/{caminho}')
-            st_del, _ = api_anon(y, 'DELETE', '/storage/v1/object/padroes', {'prefixes': [caminho]})
+            st_del = exclusao_anonima('/storage/v1/object/padroes', caminho)
             # o Mestre tentando apagar direto no armazenamento (mesmas regras do banco que a API usa)
             mestre = sql("select id from usuarios where login = 'edison.admin'")
             st_x = sql(f"begin; select set_config('request.jwt.claims', '{{\"sub\": \"{mestre}\", \"role\": \"authenticated\"}}', true); set local role authenticated; "

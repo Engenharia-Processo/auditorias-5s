@@ -73,7 +73,8 @@ def main():
 
         def t1():
             nav_ = [a.inner_text().strip() for a in pub.locator('.cabecalho nav a').all()]
-            exigir(nav_ == ['Painel público', 'Realizar autoauditoria'], f'menu: {nav_}')
+            # v1.10 acrescentou o botão Padrões 5S logo depois (Parte 1 aprovada); os dois botões anteriores seguem iguais
+            exigir(nav_[:2] == ['Painel público', 'Realizar autoauditoria'] and nav_[2:] in ([], ['Padrões 5S']), f'menu: {nav_}')
             print_(pub, '01_botao_realizar_autoauditoria')
             return 'botão ao lado de "Painel público", sem login'
         caso('1. Botão', 'REALIZAR AUTOAUDITORIA ao lado do Painel Público', 'desk', 'botão visível', t1)
